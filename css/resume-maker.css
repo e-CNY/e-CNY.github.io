@@ -30,7 +30,7 @@
 .dropdown { position: relative; display: inline-block; }
 .dropdown-menu {
   display: none; position: absolute; right: 0; top: 100%;
-  background: #fff; min-width: 160px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  background: #fff; min-width: 170px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);
   border-radius: 8px; border: 1px solid #ddcfb3; z-index: 100;
   margin-top: 4px; overflow: hidden;
 }
@@ -105,12 +105,17 @@
 .rm-preview-content em { font-style: italic; color: #555; }
 .rm-preview-content a { color: var(--theme-color, #3498db); text-decoration: none; border-bottom: 1px dashed; }
 .rm-preview-content code { background: #f1f1f1; padding: 2px 6px; border-radius: 4px; font-family: monospace; font-size: 0.9em; }
+.rm-preview-content pre { background: #f8f8f8; padding: 12px; border-radius: 6px; overflow-x: auto; border: 1px solid #eee; }
+.rm-preview-content pre code { background: transparent; padding: 0; border-radius: 0; color: #333; }
 .rm-preview-content hr { border: none; border-top: 1px dashed #ccc; margin: 15px 0; }
-.rm-preview-content blockquote {
-  margin: 0 0 16px 0; padding: 10px 16px; border-left: 4px solid var(--theme-color, #2c3e50);
-  background: #f9f9f9; color: #666; border-radius: 0 4px 4px 0;
-}
+.rm-preview-content blockquote { margin: 0 0 16px 0; padding: 10px 16px; border-left: 4px solid var(--theme-color, #2c3e50); background: #f9f9f9; color: #666; border-radius: 0 4px 4px 0; }
 .rm-preview-content blockquote p { margin: 0; }
+
+/* 表格样式 */
+.rm-preview-content table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
+.rm-preview-content th, .rm-preview-content td { border: 1px solid #ddd; padding: 8px 12px; text-align: left; }
+.rm-preview-content th { background: #f9f9f9; font-weight: bold; color: #333; }
+.rm-preview-content tr:nth-child(even) { background: #fcfcfc; }
 
 /* 打印专用的 CSS (导出 PDF) */
 @media print {
@@ -124,7 +129,7 @@
     page-break-inside: auto;
   }
   .rm-preview-content h2, .rm-preview-content li, .rm-preview-content p {
-    page-break-inside: avoid; /* 避免内容在中间被切断 */
+    page-break-inside: avoid;
   }
   .rm-preview-wrap { padding: 0 !important; overflow: visible !important; }
   * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }

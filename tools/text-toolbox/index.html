@@ -38,7 +38,8 @@
         <button type="button" class="tt-btn" onclick="txtShuffle()">打乱</button>
         <button type="button" class="tt-btn" onclick="txtLineNumber()">加行号</button>
         <button type="button" class="tt-btn" onclick="txtRemoveEmpty()">去空行</button>
-        <button type="button" class="tt-btn" onclick="txtMergeLines()">合并为一行</button>
+        <button type="button" class="tt-btn" onclick="txtMergeLines()">合并一行</button>
+        <button type="button" class="tt-btn" onclick="txtReverseLines()">反转行序</button>
       </div>
 
       <!-- 文本转换 -->
@@ -51,6 +52,9 @@
         <button type="button" class="tt-btn" onclick="txtReverse()">字符反转</button>
         <button type="button" class="tt-btn" onclick="txtFullHalf('half')">全转半</button>
         <button type="button" class="tt-btn" onclick="txtFullHalf('full')">半转全</button>
+        <button type="button" class="tt-btn" onclick="txtNaming('camel')">camelCase</button>
+        <button type="button" class="tt-btn" onclick="txtNaming('snake')">snake_case</button>
+        <button type="button" class="tt-btn" onclick="txtNaming('kebab')">kebab-case</button>
       </div>
 
       <!-- 清理与过滤 -->
@@ -58,19 +62,24 @@
         <span class="tt-group-title">清理与过滤</span>
         <button type="button" class="tt-btn" onclick="txtTrim()">去首尾空格</button>
         <button type="button" class="tt-btn" onclick="txtRemoveAllSpaces()">去所有空格</button>
-        <button type="button" class="tt-btn" onclick="txtMergeSpaces()">合并连续空格</button>
+        <button type="button" class="tt-btn" onclick="txtMergeSpaces()">合并空格</button>
         <button type="button" class="tt-btn" onclick="txtRemoveHtml()">去HTML标签</button>
         <button type="button" class="tt-btn" onclick="txtRemovePunctuation()">去标点符号</button>
-        <button type="button" class="tt-btn" onclick="txtFilterLines()">按关键词过滤</button>
+        <button type="button" class="tt-btn" onclick="txtFilterLines()">关键词过滤</button>
+        <button type="button" class="tt-btn" onclick="txtFilterByLength()">按长度过滤</button>
+        <button type="button" class="tt-btn" onclick="txtExtractColumn()">提取某列</button>
       </div>
 
-      <!-- 提取与前后缀 -->
+      <!-- 提取与高级操作 -->
       <div class="tt-group">
-        <span class="tt-group-title">提取与修饰</span>
-        <button type="button" class="tt-btn" onclick="txtExtractEmails()">提取邮箱</button>
-        <button type="button" class="tt-btn" onclick="txtExtractUrls()">提取网址</button>
-        <button type="button" class="tt-btn" onclick="txtExtractPhone()">提取手机号</button>
-        <button type="button" class="tt-btn" onclick="txtExtractIP()">提取IP</button>
+        <span class="tt-group-title">提取与正则</span>
+        <button type="button" class="tt-btn" onclick="txtExtractEmails()">提邮箱</button>
+        <button type="button" class="tt-btn" onclick="txtExtractUrls()">提网址</button>
+        <button type="button" class="tt-btn" onclick="txtExtractPhone()">提手机号</button>
+        <button type="button" class="tt-btn" onclick="txtExtractIP()">提IP</button>
+        <button type="button" class="tt-btn" onclick="txtRegexReplace()">正则替换</button>
+        <button type="button" class="tt-btn" onclick="txtRegexExtract()">正则提取</button>
+        <button type="button" class="tt-btn" onclick="txtWordFrequency()">词频统计</button>
         <button type="button" class="tt-btn" onclick="txtWrap()">加双引号</button>
         <button type="button" class="tt-btn" onclick="txtAddPrefixSuffix('prefix')">加前缀</button>
         <button type="button" class="tt-btn" onclick="txtAddPrefixSuffix('suffix')">加后缀</button>
@@ -85,8 +94,10 @@
         <button type="button" class="tt-btn" onclick="txtUrlDecode()">URL 解码</button>
         <button type="button" class="tt-btn" onclick="txtUnicode('encode')">Unicode 转义</button>
         <button type="button" class="tt-btn" onclick="txtUnicode('decode')">Unicode 反转义</button>
+        <button type="button" class="tt-btn" onclick="txtHtmlEntity('encode')">HTML实体编码</button>
+        <button type="button" class="tt-btn" onclick="txtHtmlEntity('decode')">HTML实体解码</button>
         
-        <div style="flex:1;"></div>
+        <div style="flex:1; min-width: 20px;"></div>
         <button type="button" class="tt-btn" onclick="txtImport()">📂 导入文件</button>
         <button type="button" class="tt-btn primary" onclick="txtDownload()">⬇️ 导出 TXT</button>
         <button type="button" class="tt-btn danger" onclick="txtClear()">🗑️ 清空</button>
@@ -105,6 +116,7 @@
           <span>中文字符: <b>0</b></span>
           <span>英文字母: <b>0</b></span>
           <span>数字: <b>0</b></span>
+          <span>标点: <b>0</b></span>
           <span>空格: <b>0</b></span>
         </div>
       </div>
@@ -122,6 +134,7 @@
           <span>中文字符: <b>0</b></span>
           <span>英文字母: <b>0</b></span>
           <span>数字: <b>0</b></span>
+          <span>标点: <b>0</b></span>
           <span>空格: <b>0</b></span>
         </div>
       </div>
@@ -129,9 +142,23 @@
   </div>
 </main>
 
-<div id="toast" class="toast"></div>
-<input type="file" id="file-input" accept=".txt,.md,.csv" hidden>
+<!-- 通用弹窗 -->
+<div id="tt-modal" class="tt-modal" style="display:none;">
+  <div class="tt-modal-content">
+    <h3 id="tt-modal-title">提示</h3>
+    <div id="tt-modal-body"></div>
+    <div class="tt-modal-actions">
+      <button type="button" class="tt-btn" onclick="closeModal()">取消</button>
+      <button type="button" class="tt-btn primary" id="tt-modal-confirm">确定</button>
+    </div>
+  </div>
+</div>
 
+<div id="toast" class="toast"></div>
+<input type="file" id="file-input" accept=".txt,.md,.csv,.json,.xml,.html" hidden>
+
+<script src="../../js/libs/he.js"></script>
+<script src="../../js/libs/lodash.min.js"></script>
 <script src="../../js/text-toolbox.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

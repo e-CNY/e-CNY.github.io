@@ -42,6 +42,10 @@
   window.clearInput = function (id) {
     var el = getEl(id);
     if (el) el.value = '';
+    if (id === 'csv-input') {
+      var t = getEl('csv-preview-table');
+      if (t) t.style.display = 'none';
+    }
     showToast('已清空');
   };
 
@@ -97,7 +101,6 @@
     }
   };
 
-  // 新增：按键名排序
   window.jsonSortKeys = function () {
     var input = getEl('json-input').value.trim();
     var errorMsg = getEl('json-error-msg');
@@ -173,6 +176,9 @@
     try {
       var parser = new DOMParser();
       var xmlDoc = parser.parseFromString(input, 'text/xml');
+      if (xmlDoc.getElementsByTagName("parsererror").length > 0) {
+        throw new Error("XML 语法错误");
+      }
       var obj = xmlToJsonNode(xmlDoc.documentElement);
       getEl('xml-output').value = JSON.stringify(obj, null, 2);
       showToast('XML 转 JSON 成功');
@@ -222,24 +228,30 @@
     }
   };
 
+  function escapeXml(str) {
+    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+  }
+
   function jsonToXmlNode(tag, data) {
     var xml = '';
     if (Array.isArray(data)) {
       data.forEach(function (item) { xml += jsonToXmlNode(tag, item); });
     } else if (typeof data === 'object' && data !== null) {
-      xml += '<' + tag + '>';
+      xml += '<' + tag;
+      if (data['@attributes']) {
+        for (var attr in data['@attributes']) {
+          xml += ' ' + attr + '="' + escapeXml(data['@attributes'][attr]) + '"';
+        }
+      }
+      xml += '>';
       for (var key in data) {
-        if (key === '@attributes') {
-          for (var attr in data[key]) {
-            xml = xml.replace('<' + tag, '<' + tag + ' ' + attr + '="' + data[key][attr] + '"');
-          }
-        } else {
+        if (key !== '@attributes') {
           xml += jsonToXmlNode(key, data[key]);
         }
       }
       xml += '</' + tag + '>';
     } else {
-      xml += '<' + tag + '>' + String(data) + '</' + tag + '>';
+      xml += '<' + tag + '>' + escapeXml(String(data)) + '</' + tag + '>';
     }
     return xml;
   }
@@ -403,47 +415,59 @@
     }
   };
 
-  // ================= 6. JSON <-> CSV (新增) =================
+  // ================= 6. JSON <-> CSV (集成 PapaParse) =================
   window.jsonToCsv = function () {
     var input = getEl('csv-input').value.trim();
     if (!input) return;
+    
     try {
       var data = JSON.parse(input);
       if (!Array.isArray(data)) {
-        throw new Error('JSON 根节点必须是数组 (Array) 才能转为 CSV');
+        // 如果不是数组，包装成数组
+        data = [data];
       }
-      if (data.length === 0) return showToast('数组为空');
-      
-      // 提取所有键去重
+      if (data.length === 0) return showToast('JSON 数组为空');
+
+      // 提取表头 (取并集)
       var headers = new Set();
       data.forEach(function (obj) {
         if (typeof obj === 'object' && obj !== null) {
           Object.keys(obj).forEach(function (k) { headers.add(k); });
         }
       });
-      var headerArr = Array.from(headers);
-      
-      // 辅助函数：转义 CSV 值
-      function escapeCsv(val) {
-        if (val === null || val === undefined) return '';
-        var str = typeof val === 'object' ? JSON.stringify(val) : String(val);
-        if (str.includes('"') || str.includes(',') || str.includes('\n')) {
-          return '"' + str.replace(/"/g, '""') + '"';
-        }
-        return str;
+
+      if (headers.size === 0) return showToast('无法从 JSON 中提取字段名');
+
+      var csvStr = "";
+      if (typeof Papa !== 'undefined') {
+        var delimiter = getEl('csv-delimiter').value;
+        if (delimiter === '\\t') delimiter = '\t';
+        csvStr = Papa.unparse(data, {
+          quotes: true,
+          delimiter: delimiter
+        });
+      } else {
+        // 降级手写
+        var headerArr = Array.from(headers);
+        var rows = [headerArr.join(',')];
+        data.forEach(function(obj) {
+          var row = headerArr.map(function(k) {
+            var v = obj[k] !== undefined ? obj[k] : '';
+            v = typeof v === 'object' ? JSON.stringify(v) : String(v);
+            if (v.includes(',') || v.includes('"') || v.includes('\n')) {
+              return '"' + v.replace(/"/g, '""') + '"';
+            }
+            return v;
+          });
+          rows.push(row.join(','));
+        });
+        csvStr = rows.join('\n');
       }
 
-      var csvLines = [];
-      csvLines.push(headerArr.map(escapeCsv).join(','));
+      getEl('csv-output').value = csvStr;
       
-      data.forEach(function (obj) {
-        var row = headerArr.map(function (key) {
-          return escapeCsv(obj[key]);
-        });
-        csvLines.push(row.join(','));
-      });
-
-      getEl('csv-output').value = csvLines.join('\n');
+      // 渲染表格预览
+      renderCsvTable(csvStr);
       showToast('JSON 转 CSV 成功');
     } catch (e) {
       getEl('csv-output').value = '❌ 转换失败: ' + e.message;
@@ -453,61 +477,82 @@
   window.csvToJson = function () {
     var input = getEl('csv-input').value.trim();
     if (!input) return;
+    
     try {
-      // 简单的 CSV 解析（支持引号转义）
-      var lines = input.split(/\r?\n/).filter(function(line) { return line.trim() !== ''; });
-      if (lines.length < 2) throw new Error('CSV 至少需要包含表头和一行数据');
+      var delimiter = getEl('csv-delimiter').value;
+      if (delimiter === '\\t') delimiter = '\t';
       
-      function parseCsvLine(line) {
-        var result = [];
-        var current = '';
-        var inQuotes = false;
-        for (var i = 0; i < line.length; i++) {
-          var char = line[i];
-          if (char === '"') {
-            if (inQuotes && line[i+1] === '"') { current += '"'; i++; }
-            else { inQuotes = !inQuotes; }
-          } else if (char === ',' && !inQuotes) {
-            result.push(current);
-            current = '';
-          } else {
-            current += char;
-          }
-        }
-        result.push(current);
-        return result;
+      var hasHeader = getEl('csv-header').checked;
+      var dynamicTyping = getEl('csv-dynamic-typing').checked;
+
+      if (typeof Papa === 'undefined') {
+        throw new Error('PapaParse 库未加载');
       }
 
-      var headers = parseCsvLine(lines[0]);
-      var result = [];
-      
-      for (var i = 1; i < lines.length; i++) {
-        var vals = parseCsvLine(lines[i]);
-        var obj = {};
-        for (var j = 0; j < headers.length; j++) {
-          var val = vals[j] || '';
-          // 尝试智能转换数字
-          if (val !== '' && !isNaN(val) && val.indexOf(',') === -1) {
-            obj[headers[j]] = Number(val);
-          } else if (val.toLowerCase() === 'true') {
-            obj[headers[j]] = true;
-          } else if (val.toLowerCase() === 'false') {
-            obj[headers[j]] = false;
-          } else {
-            obj[headers[j]] = val;
-          }
-        }
-        result.push(obj);
+      var parseResult = Papa.parse(input, {
+        header: hasHeader,
+        delimiter: delimiter,
+        dynamicTyping: dynamicTyping,
+        skipEmptyLines: 'greedy'
+      });
+
+      if (parseResult.errors.length > 0) {
+        console.warn('CSV 解析警告:', parseResult.errors);
       }
 
-      getEl('csv-output').value = JSON.stringify(result, null, 2);
+      getEl('csv-output').value = JSON.stringify(parseResult.data, null, 2);
+      
+      // 渲染表格预览
+      renderCsvTable(input);
       showToast('CSV 转 JSON 成功');
     } catch (e) {
-      getEl('csv-output').value = '❌ 转换失败: ' + e.message;
+      getEl('csv-output').value = '❌ 解析失败: ' + e.message;
     }
   };
 
-  // ================= 7. JSON 转 SQL (新增) =================
+  function renderCsvTable(csvString) {
+    var previewEl = getEl('csv-preview-table');
+    if (typeof Papa === 'undefined') return;
+    
+    var delimiter = getEl('csv-delimiter').value;
+    if (delimiter === '\\t') delimiter = '\t';
+
+    var result = Papa.parse(csvString, {
+      delimiter: delimiter,
+      skipEmptyLines: true
+    });
+
+    if (!result.data || result.data.length === 0) {
+      previewEl.style.display = 'none';
+      return;
+    }
+
+    var table = document.createElement('table');
+    table.className = 'csv-table';
+    
+    var thead = document.createElement('thead');
+    var tbody = document.createElement('tbody');
+    
+    result.data.forEach(function(row, i) {
+      var tr = document.createElement('tr');
+      row.forEach(function(cell) {
+        var el = document.createElement(i === 0 ? 'th' : 'td');
+        el.textContent = cell;
+        tr.appendChild(el);
+      });
+      if (i === 0) thead.appendChild(tr);
+      else tbody.appendChild(tr);
+    });
+
+    table.appendChild(thead);
+    table.appendChild(tbody);
+    
+    previewEl.innerHTML = '';
+    previewEl.appendChild(table);
+    previewEl.style.display = 'block';
+  }
+
+  // ================= 7. JSON 转 SQL =================
   window.jsonToSql = function () {
     var input = getEl('sql-input').value.trim();
     var tableName = getEl('sql-table-name').value.trim() || 'my_table';
@@ -519,26 +564,31 @@
       if (!Array.isArray(data)) throw new Error('需要数组格式的 JSON 才能生成 SQL');
       if (data.length === 0) return showToast('数组为空');
 
-      var headers = Object.keys(data[0]);
+      // 提取所有键 (兼容非扁平对象)
+      var headers = new Set();
+      data.forEach(function (obj) {
+        if (typeof obj === 'object' && obj !== null) {
+          Object.keys(obj).forEach(function(k) { headers.add(k); });
+        }
+      });
+      var headerArr = Array.from(headers);
       
-      // 辅助函数：转义 SQL 值
       function escapeSql(val) {
         if (val === null || val === undefined) return 'NULL';
         if (typeof val === 'number' || typeof val === 'boolean') return val;
+        if (typeof val === 'object') val = JSON.stringify(val);
         var str = String(val);
-        // 转义单引号
         return "'" + str.replace(/'/g, "''") + "'";
       }
 
-      // 生成 INSERT 语句
-      var columns = headers.map(function(h) {
+      var columns = headerArr.map(function(h) {
         return dialect === 'mysql' ? '`' + h + '`' : '"' + h + '"';
       }).join(', ');
 
       var sql = 'INSERT INTO ' + tableName + ' (' + columns + ') VALUES\n';
       
       var rows = data.map(function (obj) {
-        var vals = headers.map(function (h) { return escapeSql(obj[h]); });
+        var vals = headerArr.map(function (h) { return escapeSql(obj[h]); });
         return '(' + vals.join(', ') + ')';
       });
 
@@ -613,10 +663,10 @@
   window.runJsonPointer = function () {
     var jsonStr = getEl('pointer-input').value.trim();
     var pointer = getEl('pointer-query').value.trim();
-    if (!jsonStr || !pointer) return;
+    if (!jsonStr) return;
     try {
       var obj = JSON.parse(jsonStr);
-      if (pointer === '') {
+      if (!pointer) {
         getEl('pointer-output').value = JSON.stringify(obj, null, 2);
         return;
       }
@@ -678,18 +728,26 @@
       
       function renderDiff(a, b, path) {
         if (a === b) return '';
-        if (typeof a !== typeof b || a === null || b === null || typeof a !== 'object') {
+        
+        var typeA = Object.prototype.toString.call(a);
+        var typeB = Object.prototype.toString.call(b);
+        
+        if (typeA !== typeB || a === null || b === null || typeof a !== 'object') {
           diffCount++;
           if (a === undefined) return '<div>➕ <b>' + path + '</b>: <span class="diff-add">' + JSON.stringify(b) + '</span></div>';
           if (b === undefined) return '<div>➖ <b>' + path + '</b>: <span class="diff-remove">' + JSON.stringify(a) + '</span></div>';
           return '<div>🔄 <b>' + path + '</b>: <span class="diff-remove">' + JSON.stringify(a) + '</span> → <span class="diff-add">' + JSON.stringify(b) + '</span></div>';
         }
-        if (Array.isArray(a) && Array.isArray(b)) {
+        
+        if (Array.isArray(a)) {
           var res = '';
           var maxLen = Math.max(a.length, b.length);
-          for (var i = 0; i < maxLen; i++) res += renderDiff(a[i], b[i], path + '[' + i + ']');
+          for (var i = 0; i < maxLen; i++) {
+            res += renderDiff(a[i], b[i], path + '[' + i + ']');
+          }
           return res;
         }
+        
         var html = '';
         var keys = new Set([...Object.keys(a), ...Object.keys(b)]);
         keys.forEach(function (k) {
@@ -960,7 +1018,6 @@
       var useSemicolon = optSemicolonEl.checked;
       var useOptional = optOptionalEl.checked;
 
-      // TS 保留字列表
       var RESERVED_WORDS = ['break', 'case', 'catch', 'class', 'const', 'continue', 'debugger', 'default', 'delete', 'do', 'else', 'enum', 'export', 'extends', 'false', 'finally', 'for', 'function', 'if', 'import', 'in', 'instanceof', 'new', 'null', 'return', 'super', 'switch', 'this', 'throw', 'true', 'try', 'typeof', 'var', 'void', 'while', 'with', 'as', 'implements', 'interface', 'let', 'package', 'private', 'protected', 'public', 'static', 'yield', 'any', 'boolean', 'constructor', 'declare', 'get', 'module', 'require', 'number', 'set', 'string', 'symbol', 'type', 'from', 'of'];
 
       function capitalizeFirstLetter(str) {
@@ -1001,14 +1058,13 @@
         if (existing) return interfaceName;
 
         var lines = [];
-        lines.push((useType ? 'export type ' : 'export interface ') + interfaceName + ' {');
+        lines.push((useType ? 'export type ' : 'export interface ') + interfaceName + (useType ? ' = {' : ' {'));
         var keys = Object.keys(obj);
         
         keys.forEach(function(key) {
           var val = obj[key];
           var propName = key;
           
-          // 处理非法属性名和保留字
           if (!/^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(propName) || RESERVED_WORDS.indexOf(propName) !== -1) {
             propName = "'" + propName + "'";
           }
@@ -1019,7 +1075,7 @@
           lines.push('  ' + propName + (isOptional ? '?' : '') + ': ' + typeStr + (useSemicolon ? ';' : ''));
         });
         
-        lines.push('}');
+        lines.push(useType ? '}' : '}');
         
         interfaces.push({
           name: interfaceName,
@@ -1033,9 +1089,8 @@
       if (rootType === cleanName(rootName)) {
         // 正常对象处理完毕
       } else if (rootType !== cleanName(rootName) && rootType !== cleanName(rootName) + '[]' && !rootType.startsWith('(')) {
-        // 基础类型，直接返回
+        // 基础类型
       } else {
-         // 根节点是基础类型或数组
          tsOutputEl.value = 'export type ' + cleanName(rootName) + ' = ' + rootType + (useSemicolon ? ';' : '');
          return;
       }
@@ -1058,7 +1113,7 @@
       "name": "John Doe",
       "isActive": true,
       "roles": ["admin", "editor"],
-      "class": "VIP", // 测试保留字
+      "class": "VIP",
       "profile": {
         "age": 30,
         "address": {

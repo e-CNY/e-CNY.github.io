@@ -110,6 +110,13 @@
 .ts-toolbar-options label { font-size: 0.85rem; color: #3d3226; display: flex; align-items: center; gap: 4px; cursor: pointer; margin: 0; font-weight: normal;}
 .ts-toolbar-options input[type="text"], .ts-toolbar-options select { padding: 4px 8px; border: 1px solid #d5c7a8; border-radius: 4px; font-size: 0.85rem; outline: none; background: #fff;}
 
+/* CSV 表格预览样式 */
+.csv-table-wrap { max-height: 200px; overflow: auto; margin-top: 10px; border: 1px solid #d5c7a8; border-radius: 6px; background: #fff; display: none; }
+.csv-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.csv-table th, .csv-table td { border: 1px solid #eee; padding: 6px 10px; text-align: left; white-space: nowrap; }
+.csv-table th { background: #f9f3e3; color: #8a5a2b; position: sticky; top: 0; font-weight: bold; }
+.csv-table tr:hover td { background: #fdfcf9; }
+
 /* Toast */
 .toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%) translateY(20px); background: rgba(61, 50, 38, 0.92); color: #fff; padding: 8px 16px; border-radius: 6px; font-size: 0.85rem; opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; z-index: 9999; max-width: 80vw; text-align: center; word-break: break-all; }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }

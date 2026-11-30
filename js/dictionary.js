@@ -35,11 +35,25 @@
     histCount: document.getElementById('histCount'),
     btnClear: document.getElementById('btnClear'),
     btnRandom: document.getElementById('btnRandom'),
+    btnReview: document.getElementById('btnReview'),
     btnImportFav: document.getElementById('btnImportFav'),
     btnExportFav: document.getElementById('btnExportFav'),
     btnClearFav: document.getElementById('btnClearFav'),
     fileInput: document.getElementById('fileInput'),
-    toast: document.getElementById('toast')
+    toast: document.getElementById('toast'),
+    
+    // 复习模态框
+    reviewModal: document.getElementById('reviewModal'),
+    reviewBody: document.getElementById('reviewBody'),
+    reviewWord: document.getElementById('reviewWord'),
+    reviewPhonetic: document.getElementById('reviewPhonetic'),
+    reviewDef: document.getElementById('reviewDef'),
+    reviewProgress: document.getElementById('reviewProgress'),
+    btnCloseReview: document.getElementById('btnCloseReview'),
+    btnShowDef: document.getElementById('btnShowDef'),
+    reviewActions: document.getElementById('reviewActions'),
+    btnPass: document.getElementById('btnPass'),
+    btnFail: document.getElementById('btnFail')
   };
 
   /* ================= 状态 ================= */
@@ -50,9 +64,15 @@
   var suggestIndex = -1;
   var composing = false;
   var sideTab = 'fav';
+  var fuse = null;
 
   var favs = readStore(LS_FAV);
   var hists = readStore(LS_HIST);
+
+  // 复习状态
+  var reviewList = [];
+  var reviewIndex = 0;
+  var reviewStats = { pass: 0, fail: 0 };
 
   /* ================= 工具函数 ================= */
   function readStore(key) {
@@ -349,6 +369,15 @@
       list = w ? [w] : [];
     } else if (mode === 'contains') {
       list = searchContains(lower, 40);
+    } else if (mode === 'fuzzy') {
+      if (!fuse) {
+        hideSuggest();
+        setStatus('模糊引擎正在准备中，请稍后...', '');
+        return;
+      }
+      var results = fuse.search(q);
+      list = results.map(function(r) { return r.item.w; });
+      if (list.length > 40) list = list.slice(0, 40);
     } else {
       list = searchPrefix(lower, 40);
     }
@@ -377,6 +406,15 @@
     els.entry.hidden = false;
     els.entry.innerHTML = '';
 
+    var rawDef = String(def || '');
+    var phonetic = '';
+    var match = rawDef.match(/^\[([^\]]+)\]/);
+    if (match) {
+      phonetic = match[1];
+      // 去除开头的音标部分，避免重复显示
+      rawDef = rawDef.replace(/^\[[^\]]+\]\s*/, '');
+    }
+
     var head = document.createElement('div');
     head.className = 'entry-head';
 
@@ -384,6 +422,13 @@
     h2.className = 'entry-word';
     h2.textContent = word;
     head.appendChild(h2);
+
+    if (phonetic) {
+      var phEl = document.createElement('div');
+      phEl.className = 'entry-phonetic';
+      phEl.textContent = '[' + phonetic + ']';
+      head.appendChild(phEl);
+    }
 
     var tools = document.createElement('div');
     tools.className = 'entry-tools';
@@ -394,21 +439,18 @@
     });
     tools.appendChild(bStar);
     
-    // 复制原词
     tools.appendChild(mkIconBtn('🔤', '复制单词', function () {
       copyText(word);
     }));
     
     tools.appendChild(mkIconBtn('📋', '复制释义', function () {
-      copyText(word + '\n' + def);
+      copyText(word + '\n' + rawDef);
     }));
-    tools.appendChild(mkIconBtn('🔗', '复制链接', function () {
-      copyText(location.origin + location.pathname + '#w=' + encodeURIComponent(word));
-    }));
+    
     head.appendChild(tools);
     els.entry.appendChild(head);
 
-    var groups = parseDefs(def);
+    var groups = parseDefs(rawDef);
     var defsWrap = document.createElement('div');
     defsWrap.className = 'entry-defs';
 
@@ -502,9 +544,14 @@
     box.appendChild(p);
 
     var near = [];
-    if (q.length >= 2) {
+    // 使用 Fuse.js 进行智能纠错建议
+    if (fuse) {
+      var results = fuse.search(q);
+      near = results.slice(0, 8).map(function(r) { return r.item.w; });
+    } else if (q.length >= 2) {
       near = searchPrefix(q.toLowerCase().slice(0, Math.max(2, q.length - 1)), 8);
     }
+
     if (near.length) {
       var tip = document.createElement('p');
       tip.className = 'ph-tip';
@@ -532,7 +579,7 @@
     } else {
       var tip2 = document.createElement('p');
       tip2.className = 'ph-tip';
-      tip2.textContent = '尝试切换「包含」模式，或检查拼写';
+      tip2.textContent = '尝试切换「模糊纠错」模式，或检查拼写';
       box.appendChild(tip2);
     }
 
@@ -640,6 +687,56 @@
     }
   }
 
+  /* ================= 复习卡片 ================= */
+  function startReview() {
+    if (favs.length === 0) {
+      toast('生词本为空，请先收藏一些单词');
+      return;
+    }
+    // 打乱生词本，最多取 20 个
+    var arr = favs.slice();
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var temp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = temp;
+    }
+    reviewList = arr.slice(0, 20);
+    reviewIndex = 0;
+    reviewStats = { pass: 0, fail: 0 };
+    els.reviewModal.hidden = false;
+    renderReviewCard();
+  }
+
+  function renderReviewCard() {
+    if (reviewIndex >= reviewList.length) {
+      els.reviewBody.innerHTML = '<h2>🎉 复习完成！</h2><p style="color:#8a5a2b;font-weight:bold;margin-top:16px;">记住了 ' + reviewStats.pass + ' 个，记不住 ' + reviewStats.fail + ' 个。</p>';
+      els.btnShowDef.hidden = true;
+      els.reviewActions.hidden = true;
+      els.reviewProgress.textContent = '已结束';
+      return;
+    }
+    var word = reviewList[reviewIndex];
+    var def = String(DICT[word] || '');
+    
+    els.reviewWord.textContent = word;
+    
+    var phonetic = '';
+    var match = def.match(/^\[([^\]]+)\]/);
+    if (match) {
+      phonetic = match[1];
+      def = def.replace(/^\[[^\]]+\]\s*/, '');
+    }
+    els.reviewPhonetic.textContent = phonetic ? '[' + phonetic + ']' : '';
+    
+    els.reviewDef.textContent = def || '（暂无释义）';
+    els.reviewDef.hidden = true;
+    
+    els.btnShowDef.hidden = false;
+    els.reviewActions.hidden = true;
+    els.reviewProgress.textContent = (reviewIndex + 1) + ' / ' + reviewList.length;
+  }
+
   /* ================= 随机词 ================= */
   function pickGoodWord(n) {
     var len = ENTRIES.length;
@@ -744,6 +841,27 @@
     });
 
     els.btnRandom.addEventListener('click', randomWord);
+    els.btnReview.addEventListener('click', startReview);
+
+    // 复习模态框事件
+    els.btnCloseReview.addEventListener('click', function() {
+      els.reviewModal.hidden = true;
+    });
+    els.btnShowDef.addEventListener('click', function() {
+      els.reviewDef.hidden = false;
+      this.hidden = true;
+      els.reviewActions.hidden = false;
+    });
+    els.btnPass.addEventListener('click', function() {
+      reviewStats.pass++;
+      reviewIndex++;
+      renderReviewCard();
+    });
+    els.btnFail.addEventListener('click', function() {
+      reviewStats.fail++;
+      reviewIndex++;
+      renderReviewCard();
+    });
 
     els.sideTabs.addEventListener('click', function (e) {
       var btn = e.target.closest ? e.target.closest('.side-tab') : null;
@@ -815,11 +933,9 @@
       var reader = new FileReader();
       reader.onload = function(evt) {
         var text = evt.target.result;
-        // 简单解析：按行分割，提取第一列英文单词
         var lines = text.split(/\r?\n/);
         var added = 0;
         lines.forEach(function(line) {
-          // 兼容 Markdown 标题 ## word 和普通 TXT 格式 word\tdef
           var match = line.match(/^(?:##\s*)?([a-zA-Z\-']+)/);
           if (match) {
             var word = match[1].trim();
@@ -907,6 +1023,23 @@
       }, function (arr) {
         ENTRIES = arr;
         setStatus('✅ 词库就绪 · 共 ' + ENTRIES.length.toLocaleString() + ' 条词条', 'ok');
+
+        // 异步初始化 Fuse.js 模糊搜索，避免阻塞 UI
+        if (typeof Fuse !== 'undefined') {
+          setTimeout(function() {
+            fuse = new Fuse(ENTRIES, {
+              keys: ['w'],
+              threshold: 0.4,
+              distance: 100,
+              includeMatches: true,
+              minMatchCharLength: 2
+            });
+            // Fuse 就绪后可以稍微更新一下状态
+            setStatus('✅ 词库与模糊引擎就绪 · 共 ' + ENTRIES.length.toLocaleString() + ' 条词条', 'ok');
+          }, 100);
+        } else {
+          console.warn('Fuse.js 未加载，模糊纠错功能不可用');
+        }
 
         var m = location.hash.match(/^#w=(.+)$/);
         if (m) {

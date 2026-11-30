@@ -29,7 +29,7 @@
     <section class="search-panel">
       <div class="search-box">
         <span class="search-icon" aria-hidden="true">🔍</span>
-        <input id="q" type="search" placeholder="输入英文单词…（本地词库，无需联网）"
+        <input id="q" type="search" placeholder="输入英文单词…（支持模糊拼写纠错）"
                autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
         <div class="search-btns">
           <button id="btnClear" class="icon-btn" type="button" title="清空" aria-label="清空" hidden>✕</button>
@@ -43,8 +43,10 @@
           <button type="button" class="mode active" data-mode="prefix">前缀</button>
           <button type="button" class="mode" data-mode="contains">包含</button>
           <button type="button" class="mode" data-mode="exact">精确</button>
+          <button type="button" class="mode" data-mode="fuzzy" title="使用 Fuse.js 进行模糊匹配与拼写纠错">模糊纠错</button>
         </div>
         <div class="quick-actions">
+          <button id="btnReview" class="mini-btn" type="button">📖 卡片复习</button>
           <button id="btnRandom" class="mini-btn" type="button">🎲 随机词</button>
         </div>
       </div>
@@ -81,9 +83,33 @@
 
   </div>
 
+  <!-- 复习卡片模态框 -->
+  <div id="reviewModal" class="review-modal" hidden>
+    <div class="review-card">
+      <div class="review-header">
+        <span>📖 生词复习</span>
+        <span id="reviewProgress">1 / 10</span>
+        <button id="btnCloseReview" type="button">✕</button>
+      </div>
+      <div class="review-body" id="reviewBody">
+        <h2 id="reviewWord"></h2>
+        <p id="reviewPhonetic" class="phonetic"></p>
+        <div id="reviewDef" class="review-def" hidden></div>
+      </div>
+      <div class="review-footer">
+        <button id="btnShowDef" class="primary-btn" type="button">显示释义</button>
+        <div id="reviewActions" hidden style="display:flex; gap:12px; width:100%;">
+          <button id="btnFail" class="mini-btn danger" type="button" style="flex:1;">记不住</button>
+          <button id="btnPass" class="mini-btn" type="button" style="flex:1;">记住了</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast" hidden></div>
 </main>
 
+<script src="../../js/libs/fuse.min.js"></script>
 <script src="../../js/dictionary.js"></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

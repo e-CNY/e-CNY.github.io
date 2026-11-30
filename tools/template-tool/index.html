@@ -29,9 +29,11 @@
       <button class="tm-btn-sm" onclick="loadExample('user')">👤 个人信息</button>
       <button class="tm-btn-sm" onclick="loadExample('product')">📦 商品列表</button>
       <button class="tm-btn-sm" onclick="loadExample('nested')">🧩 复杂嵌套</button>
+      <button class="tm-btn-sm" onclick="loadExample('partial')">🧱 局部组件</button>
     </div>
     <div class="tm-actions">
       <button class="tm-btn primary" onclick="renderTemplate()">⚡ 渲染</button>
+      <button class="tm-btn" onclick="formatHtml()" id="btn-format-html" style="display:none;">✨ 格式化源码</button>
       <button class="tm-btn" onclick="copyResult()">📋 复制结果</button>
       <button class="tm-btn" onclick="downloadHtml()">💾 下载 HTML</button>
     </div>
@@ -41,7 +43,7 @@
     <!-- 模板输入 -->
     <div class="tm-col">
       <div class="tm-col-header">
-        <label>📝 模板 (HTML / Mustache)</label>
+        <label>📝 模板 (Mustache 语法)</label>
         <label class="tm-upload-btn">📂 导入模板<input type="file" id="tmpl-file" accept=".html,.txt,.mustache" hidden></label>
       </div>
       <textarea id="tm-template" class="tm-textarea" spellcheck="false" placeholder="在此输入 Mustache 模板..."></textarea>
@@ -74,6 +76,7 @@
 <div id="toast" class="toast"></div>
 
 <script src="../../js/libs/js-yaml.min.js"></script>
+<script src="../../js/libs/mustache.min.js"></script>
 <script src="../../js/template-tool.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

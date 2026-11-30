@@ -1,11 +1,11 @@
-.tt-layout { max-width: 1200px; margin: 0 auto; padding: 0 16px 32px; height: calc(100vh - 130px); min-height: 600px; }
+.tt-layout { max-width: 1400px; margin: 0 auto; padding: 0 16px 32px; height: calc(100vh - 130px); min-height: 600px; }
 .tt-container { display: flex; flex-direction: column; gap: 16px; height: 100%; }
 
 /* 工具栏 */
-.tt-toolbar { display: flex; flex-direction: column; gap: 10px; background: #f9f3e3; padding: 16px; border-radius: 12px; border: 1px solid #ddcfb3; flex-shrink: 0; max-height: 40vh; overflow-y: auto; }
-.tt-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tt-toolbar { display: flex; flex-direction: column; gap: 8px; background: #f9f3e3; padding: 16px; border-radius: 12px; border: 1px solid #ddcfb3; flex-shrink: 0; max-height: 42vh; overflow-y: auto; }
+.tt-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .tt-group-title { font-size: .85rem; color: #8a7a5f; font-weight: 600; width: 80px; flex-shrink: 0; }
-.tt-btn { padding: 6px 12px; border-radius: 6px; border: 1px solid #d5c7a8; background: #fff; color: #3d3226; font-size: .8rem; cursor: pointer; transition: all .15s; white-space: nowrap; outline: none; font-weight: 500; }
+.tt-btn { padding: 6px 10px; border-radius: 6px; border: 1px solid #d5c7a8; background: #fff; color: #3d3226; font-size: .8rem; cursor: pointer; transition: all .15s; white-space: nowrap; outline: none; font-weight: 500; }
 .tt-btn:hover { background: #f5ecd5; border-color: #b08a5a; transform: translateY(-1px); }
 .tt-btn.primary { background: #7ba05b; color: #fff; border-color: #7ba05b; font-weight: bold; }
 .tt-btn.primary:hover { background: #6b8c4e; }
@@ -37,6 +37,17 @@
 
 /* 拖拽高亮 */
 .tt-col.dragover { border-color: #8a5a2b; background: #fffbf0; }
+
+/* 通用弹窗 */
+.tt-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; z-index: 10000; backdrop-filter: blur(2px); }
+.tt-modal-content { background: #fff; border-radius: 12px; width: 90%; max-width: 400px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); display: flex; flex-direction: column; overflow: hidden; animation: modalIn 0.2s ease-out; }
+@keyframes modalIn { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.tt-modal-content h3 { margin: 0; padding: 16px 20px; font-size: 1.1rem; color: #4b3f2f; border-bottom: 1px solid #eee; background: #f9f3e3; }
+#tt-modal-body { padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+#tt-modal-body label { font-size: 0.85rem; color: #6b5d47; font-weight: bold; }
+#tt-modal-body input { padding: 8px 12px; border: 1px solid #d5c7a8; border-radius: 6px; font-size: 0.9rem; outline: none; width: 100%; box-sizing: border-box; }
+#tt-modal-body input:focus { border-color: #8a5a2b; }
+.tt-modal-actions { display: flex; justify-content: flex-end; gap: 12px; padding: 16px 20px; border-top: 1px solid #eee; background: #fcfcfc; }
 
 /* Toast */
 .toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%) translateY(20px); background: rgba(61, 50, 38, 0.92); color: #fff; padding: 8px 16px; border-radius: 6px; font-size: 0.85rem; opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; z-index: 9999; max-width: 80vw; text-align: center; word-break: break-all; }

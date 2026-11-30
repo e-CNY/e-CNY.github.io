@@ -49,6 +49,11 @@
       </div>
     </div>
 
+    <!-- 可视化频谱 -->
+    <div class="wn-visualizer-wrap">
+      <canvas id="wn-visualizer"></canvas>
+    </div>
+
     <!-- 预设场景 -->
     <div class="wn-presets">
       <span class="wn-preset-label">快速场景：</span>
@@ -56,6 +61,8 @@
       <button class="wn-preset-btn" data-preset="sleep">🌙 雨夜助眠</button>
       <button class="wn-preset-btn" data-preset="forest">🌲 治愈森林</button>
       <button class="wn-preset-btn" data-preset="cafe">☕ 咖啡馆</button>
+      <button class="wn-preset-btn" data-preset="meditate">🧘 冥想空间</button>
+      <button class="wn-preset-btn" data-preset="space">🚀 宇宙深空</button>
     </div>
   </div>
 
@@ -104,6 +111,18 @@
     <div class="wn-card" id="card-airplane">
       <div class="wn-card-header"><span class="wn-emoji">✈️</span><span class="wn-name">飞机机舱</span><span class="wn-vol-text" id="vol-text-airplane">0%</span></div>
       <input type="range" id="vol-airplane" min="0" max="100" value="0">
+    </div>
+    <div class="wn-card" id="card-heartbeat">
+      <div class="wn-card-header"><span class="wn-emoji">❤️</span><span class="wn-name">心跳</span><span class="wn-vol-text" id="vol-text-heartbeat">0%</span></div>
+      <input type="range" id="vol-heartbeat" min="0" max="100" value="0">
+    </div>
+    <div class="wn-card" id="card-washing">
+      <div class="wn-card-header"><span class="wn-emoji">🌀</span><span class="wn-name">洗衣机</span><span class="wn-vol-text" id="vol-text-washing">0%</span></div>
+      <input type="range" id="vol-washing" min="0" max="100" value="0">
+    </div>
+    <div class="wn-card" id="card-cosmic">
+      <div class="wn-card-header"><span class="wn-emoji">🌌</span><span class="wn-name">宇宙深空</span><span class="wn-vol-text" id="vol-text-cosmic">0%</span></div>
+      <input type="range" id="vol-cosmic" min="0" max="100" value="0">
     </div>
 
     <!-- 纯噪音 -->

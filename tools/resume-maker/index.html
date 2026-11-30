@@ -19,11 +19,6 @@
   </div>
 <script src="../../js/theme.js"></script>
 <!-- __THEME_INJECT_END__ -->
-
-
-  
-  
-  
 </div>
 
 <main class="rm-wrap">
@@ -51,13 +46,22 @@
       </div>
     </div>
 
-    <div class="rm-toolbar-right">
+    <div class="rm-toolbar-right" style="display: flex; gap: 8px;">
+      <button id="btn-copy-rich" class="secondary-btn" title="以富文本形式复制，可直接粘贴到 Word 或公众号">📋 复制富文本</button>
+      
       <div class="dropdown">
         <button class="primary-btn dropdown-toggle">💾 导出 ▼</button>
         <div class="dropdown-menu">
           <button id="btn-print">🖨️ 导出 PDF (打印)</button>
+          <button id="btn-export-docx">📝 导出 Word (.docx)</button>
           <button id="btn-export-html">🌐 导出 HTML</button>
           <button id="btn-export-md">📄 下载 .md</button>
+          <hr style="border: none; border-top: 1px solid #eee; margin: 4px 0;">
+          <button id="btn-export-json">💾 备份工程 (JSON)</button>
+          <label class="dropdown-btn-label" style="display:block; padding: 10px 16px; text-align: left; font-size: 0.9rem; cursor: pointer; color: #3d3226;" onmouseover="this.style.background='#f9f3e3'" onmouseout="this.style.background='none'">
+            📂 恢复工程 (JSON)
+            <input type="file" id="json-input" accept=".json" hidden>
+          </label>
         </div>
       </div>
     </div>
@@ -95,6 +99,10 @@
 
 <div id="toast" class="toast"></div>
 
+<!-- 依赖库 -->
+<script src="../../js/libs/pizzip.min.js"></script>
+<script src="../../js/libs/docxtemplater.js"></script>
+<script src="../../js/libs/clipboard.min.js"></script>
 <script src="../../js/resume-maker.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

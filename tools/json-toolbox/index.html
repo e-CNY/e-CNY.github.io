@@ -12,8 +12,15 @@
   body { display: flex; flex-direction: column; height: 100vh; margin: 0; overflow: hidden; }
   .jt-layout { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
   .ts-toolbar-options { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; background: #fdf8ec; padding: 8px 12px; border-radius: 6px; border: 1px solid #d5c7a8; flex: 1; }
-  .ts-toolbar-options label { font-size: 0.85rem; color: #3d3226; display: flex; align-items: center; gap: 4px; cursor: pointer; }
+  .ts-toolbar-options label { font-size: 0.85rem; color: #3d3226; display: flex; align-items: center; gap: 4px; cursor: pointer; font-weight: normal; }
   .ts-toolbar-options input[type="text"], .ts-toolbar-options select { padding: 4px 8px; border: 1px solid #d5c7a8; border-radius: 4px; font-size: 0.85rem; outline: none; }
+  
+  /* CSV 表格预览样式 */
+  .csv-table-wrap { max-height: 200px; overflow: auto; margin-top: 10px; border: 1px solid #d5c7a8; border-radius: 6px; background: #fff; display: none; }
+  .csv-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  .csv-table th, .csv-table td { border: 1px solid #eee; padding: 6px 10px; text-align: left; white-space: nowrap; }
+  .csv-table th { background: #f9f3e3; color: #8a5a2b; position: sticky; top: 0; font-weight: bold; }
+  .csv-table tr:hover td { background: #fdfcf9; }
 </style>
 </head>
 <body>
@@ -64,7 +71,7 @@
 
     <section class="jt-workspace">
       <!-- 0. 通用隐藏文件输入 -->
-      <input type="file" id="global-file-input" accept=".json,.txt,.yaml,.yml" hidden>
+      <input type="file" id="global-file-input" accept=".json,.txt,.yaml,.yml,.csv" hidden>
 
       <!-- 1. JSON 格式化 -->
       <div id="panel-json" class="jt-panel active">
@@ -146,20 +153,41 @@
 
       <!-- 5. JSON <-> CSV (新增) -->
       <div id="panel-csv" class="jt-panel">
-        <div class="jt-toolbar"><button class="jt-btn" onclick="jsonToCsv()">JSON 转 CSV</button><button class="jt-btn" onclick="csvToJson()">CSV 转 JSON</button></div>
+        <div class="jt-toolbar">
+          <button class="jt-btn" onclick="jsonToCsv()">JSON 转 CSV</button>
+          <button class="jt-btn" onclick="csvToJson()">CSV 转 JSON</button>
+          
+          <div class="ts-toolbar-options" style="flex:none; margin-left: 12px; padding: 4px 8px; gap: 8px;">
+            <label>分隔符：
+              <select id="csv-delimiter">
+                <option value=",">, (逗号)</option>
+                <option value="\t">Tab (制表符)</option>
+                <option value=";">; (分号)</option>
+                <option value="|">| (竖线)</option>
+              </select>
+            </label>
+            <label><input type="checkbox" id="csv-header" checked> 首行为表头</label>
+            <label><input type="checkbox" id="csv-dynamic-typing" checked> 自动类型转换</label>
+          </div>
+        </div>
         <div class="jt-editor-group">
           <div class="jt-editor-col">
-            <label>输入数据 (JSON 数组 或 CSV 文本) <span class="editor-actions"><button class="tool-mini-btn" onclick="clearInput('csv-input')">🗑️</button></span></label>
-            <textarea id="csv-input" spellcheck="false" placeholder="粘贴 JSON 对象数组..."></textarea>
+            <label>输入数据 (JSON 对象数组 或 CSV 文本) 
+              <span class="editor-actions"><button class="tool-mini-btn" onclick="clearInput('csv-input')">🗑️</button></span>
+            </label>
+            <textarea id="csv-input" spellcheck="false" placeholder="粘贴 JSON 对象数组或 CSV 文本..."></textarea>
           </div>
           <div class="jt-editor-col">
-            <label>输出结果 <span class="editor-actions"><button class="tool-mini-btn" onclick="copyText('csv-output')">📋</button></span></label>
+            <label>输出结果 
+              <span class="editor-actions"><button class="tool-mini-btn" onclick="copyText('csv-output')">📋 复制</button></span>
+            </label>
             <textarea id="csv-output" spellcheck="false" readonly></textarea>
+            <div id="csv-preview-table" class="csv-table-wrap"></div>
           </div>
         </div>
       </div>
 
-      <!-- 6. JSON 转 SQL (新增) -->
+      <!-- 6. JSON 转 SQL -->
       <div id="panel-sql" class="jt-panel">
         <div class="jt-toolbar">
           <label style="font-size:.85rem; color:#6b5d47; display:flex; align-items:center; gap:4px;">表名：<input type="text" id="sql-table-name" value="my_table" class="jt-input" style="width:100px;"></label>
@@ -361,11 +389,13 @@
 
 <div id="toast" class="toast"></div>
 
+<!-- 库引入 -->
 <script src="../../js/libs/js-yaml.min.js"></script>
 <script src="../../js/libs/jsonpath.min.js"></script>
 <script src="../../js/libs/jmespath.min.js"></script>
 <script src="../../js/libs/ajv.min.js"></script>
 <script src="../../js/libs/diff.min.js"></script>
+<script src="../../js/libs/papaparse.min.js"></script>
 <script src="../../js/json-toolbox.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

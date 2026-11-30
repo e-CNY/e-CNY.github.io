@@ -19,11 +19,6 @@
   </div>
 <script src="../../js/theme.js"></script>
 <!-- __THEME_INJECT_END__ -->
-
-
-  
-  
-  
 </div>
 
 <main class="zh-convert-wrap">
@@ -32,16 +27,30 @@
   <div class="control-bar">
     <div class="left-tools">
       <select id="convert-type">
-        <option value="cn2t">简体 ➔ 繁体</option>
-        <option value="t2cn">繁体 ➔ 简体</option>
+        <optgroup label="简体 ➔ 繁体">
+          <option value="cn2t">通用繁体</option>
+          <option value="cn2tw">台湾正体</option>
+          <option value="cn2twp">台湾正体 (含短语)</option>
+          <option value="cn2hk">香港繁体</option>
+        </optgroup>
+        <optgroup label="繁体 ➔ 简体">
+          <option value="t2cn">通用繁体 ➔ 简体</option>
+          <option value="tw2cn">台湾正体 ➔ 简体</option>
+          <option value="hk2cn">香港繁体 ➔ 简体</option>
+        </optgroup>
       </select>
       
       <label class="switch-label">
         <input type="checkbox" id="auto-convert" checked> 实时转换
       </label>
+
+      <label class="switch-label" title="自动将中文后面的半角标点转为全角">
+        <input type="checkbox" id="auto-punctuation"> 标点转全角
+      </label>
       
       <button id="btn-convert" class="primary-btn">⚡ 立即转换</button>
       <button id="btn-swap" class="secondary-btn" title="交换文本并反转转换方向">⇄ 交换</button>
+      <button id="btn-dict" class="secondary-btn" title="自定义替换词典">⚙️ 词典</button>
       <button id="btn-clear" class="secondary-btn">🗑️ 清空</button>
     </div>
     
@@ -60,8 +69,24 @@
       <div class="box-header">
         <span>📝 原始文本</span>
         <div class="box-actions">
-          <button class="text-btn" id="btn-trim" title="去除首尾空格">✂️ 去首尾空格</button>
-          <button class="text-btn" id="btn-remove-empty" title="删除所有空行">🪣 删空行</button>
+          
+          <!-- 文本处理下拉菜单 -->
+          <div class="dropdown">
+            <button class="text-btn" style="font-weight:bold; display:flex; align-items:center; gap:4px;">🛠️ 文本处理 ▼</button>
+            <div class="dropdown-menu">
+              <button id="btn-trim">✂️ 去首尾空格</button>
+              <button id="btn-remove-empty">🪣 删空行</button>
+              <button id="btn-remove-html">🧹 去除 HTML 标签</button>
+              <button id="btn-merge-spaces">↔️ 合并多余空格</button>
+              <div style="border-top:1px solid #eee; margin:4px 0;"></div>
+              <button id="btn-to-full">半角标点转全角</button>
+              <button id="btn-to-half">全角转半角</button>
+              <div style="border-top:1px solid #eee; margin:4px 0;"></div>
+              <button id="btn-upper">英文转大写</button>
+              <button id="btn-lower">英文转小写</button>
+            </div>
+          </div>
+
         </div>
       </div>
       <textarea id="input-text" placeholder="在此输入或粘贴文本，或直接拖拽 TXT 文件到这里..."></textarea>
@@ -84,6 +109,19 @@
 
   </div>
 </main>
+
+<!-- 自定义词典弹窗 -->
+<div class="modal" id="dict-modal" style="display:none;">
+  <div class="modal-content">
+    <h3>⚙️ 自定义替换词典</h3>
+    <p style="font-size:0.85rem; color:#666; margin-top:0;">每行一条，格式：<code>原词=替换词</code> 或 <code>原词=>替换词</code></p>
+    <textarea id="dict-text" placeholder="软件=軟體&#10;网络=網路&#10;鼠标=>滑鼠"></textarea>
+    <div class="modal-actions">
+      <button id="btn-dict-save" class="primary-btn">保存并应用</button>
+      <button id="btn-dict-cancel" class="secondary-btn">取消</button>
+    </div>
+  </div>
+</div>
 
 <div id="toast" class="toast"></div>
 

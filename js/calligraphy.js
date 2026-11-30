@@ -9,7 +9,7 @@
     toastEl.textContent = msg;
     toastEl.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 1600);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 1800);
   }
 
   // ================= DOM 元素 =================
@@ -24,9 +24,16 @@
   var layoutSelect = document.getElementById('cg-layout');
   var bgColorInput = document.getElementById('cg-bg-color');
   var gridColorInput = document.getElementById('cg-grid-color');
+  var textColorInput = document.getElementById('cg-text-color');
+  
+  var paddingInput = document.getElementById('cg-padding');
+  var gapInput = document.getElementById('cg-gap');
+  var gridWidthInput = document.getElementById('cg-grid-width');
+  var textSizeInput = document.getElementById('cg-text-size');
   
   var exportFormat = document.getElementById('cg-export-format');
   var btnPreview = document.getElementById('btn-preview');
+  var btnExportSingle = document.getElementById('btn-export-single');
   var btnDownload = document.getElementById('btn-download');
   
   var canvas = document.getElementById('cg-canvas');
@@ -45,11 +52,65 @@
   var rows = 10;
   var pagesData = [];
   var currentPageIndex = 0;
+  var LS_KEY = 'calligraphy_state_v1';
+  var saveTimer = null;
+
+  // ================= 0. 本地缓存 =================
+  function saveState() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function() {
+      try {
+        var state = {
+          text: textInput.value,
+          font: fontSelect.value,
+          gridStyle: gridStyleSelect.value,
+          mode: modeSelect.value,
+          layout: layoutSelect.value,
+          bgColor: bgColorInput.value,
+          gridColor: gridColorInput.value,
+          textColor: textColorInput.value,
+          padding: paddingInput.value,
+          gap: gapInput.value,
+          gridWidth: gridWidthInput.value,
+          textSize: textSizeInput.value
+        };
+        localStorage.setItem(LS_KEY, JSON.stringify(state));
+      } catch(e) {}
+    }, 500);
+  }
+
+  function loadState() {
+    try {
+      var raw = localStorage.getItem(LS_KEY);
+      if (!raw) return false;
+      var state = JSON.parse(raw);
+      
+      if (state.text) textInput.value = state.text;
+      if (state.font) { fontSelect.value = state.font; currentFontFamily = state.font; }
+      if (state.gridStyle) gridStyleSelect.value = state.gridStyle;
+      if (state.mode) modeSelect.value = state.mode;
+      if (state.layout) layoutSelect.value = state.layout;
+      if (state.bgColor) bgColorInput.value = state.bgColor;
+      if (state.gridColor) gridColorInput.value = state.gridColor;
+      if (state.textColor) textColorInput.value = state.textColor;
+      if (state.padding) paddingInput.value = state.padding;
+      if (state.gap) gapInput.value = state.gap;
+      if (state.gridWidth) gridWidthInput.value = state.gridWidth;
+      if (state.textSize) textSizeInput.value = state.textSize;
+      
+      return true;
+    } catch(e) { return false; }
+  }
+
+  // 绑定所有控件自动保存
+  [fontSelect, gridStyleSelect, modeSelect, layoutSelect, bgColorInput, gridColorInput, textColorInput, paddingInput, gapInput, gridWidthInput, textSizeInput].forEach(function(el) {
+    el.addEventListener('input', saveState);
+    el.addEventListener('change', saveState);
+  });
 
   // ================= 1. 字体加载逻辑 =================
   fontSelect.addEventListener('change', function() {
     currentFontFamily = this.value;
-    // 如果选择了内置字体，清空自定义字体的显示
     if (customFontName) {
       fontNameLabel.textContent = '已回退至内置字体';
       customFontName = '';
@@ -95,6 +156,7 @@
       wordCount.style.color = '#8a5a2b';
     }
     btnDownload.disabled = true;
+    btnExportSingle.disabled = true;
   });
 
   // ================= 3. 预览与分页核心逻辑 =================
@@ -112,11 +174,27 @@
 
     if (mode === 'copy') {
       rawChars.forEach(function(char) {
-        processedChars.push(char);
-        processedChars.push(''); // 留空供练习
+        processedChars.push({ char: char, isTrace: true });
+        processedChars.push({ char: '', isTrace: false });
       });
+    } else if (mode === 'alternate') {
+      // 一行描红一行空白
+      var rowsCount = Math.ceil(rawChars.length / cols);
+      for(var r = 0; r < rowsCount; r++) {
+        var isTraceRow = (r % 2 === 0);
+        for(var c = 0; c < cols; c++) {
+          var idx = r * cols + c;
+          if (idx >= rawChars.length) {
+            processedChars.push({ char: '', isTrace: false });
+          } else {
+            processedChars.push({ char: rawChars[idx], isTrace: isTraceRow });
+          }
+        }
+      }
     } else {
-      processedChars = rawChars;
+      rawChars.forEach(function(char) {
+        processedChars.push({ char: char, isTrace: true });
+      });
     }
 
     pagesData = [];
@@ -125,30 +203,43 @@
     }
   }
 
-  function drawGrid(startX, startY, size, style, color) {
+  function drawGrid(startX, startY, size, style, color, lineWidth) {
     if (style === 'none') return;
     
     ctx.strokeStyle = color; 
-    ctx.lineWidth = 1;
+    ctx.lineWidth = lineWidth;
     ctx.strokeRect(startX, startY, size, size);
 
-    if (style === 'tian' || style === 'mi') {
+    if (style === 'tian' || style === 'mi' || style === 'hui') {
       ctx.beginPath();
-      // 横线
       ctx.moveTo(startX + size / 2, startY);
       ctx.lineTo(startX + size / 2, startY + size);
-      // 竖线
       ctx.moveTo(startX, startY + size / 2);
       ctx.lineTo(startX + size, startY + size / 2);
       ctx.stroke();
     }
     if (style === 'mi') {
       ctx.beginPath();
-      // 对角线
       ctx.moveTo(startX, startY);
       ctx.lineTo(startX + size, startY + size);
       ctx.moveTo(startX + size, startY);
       ctx.lineTo(startX, startY + size);
+      ctx.stroke();
+    }
+    if (style === 'hui') {
+      // 回宫格：内框
+      var innerSize = size * 0.7;
+      var innerOffset = size * 0.15;
+      ctx.strokeRect(startX + innerOffset, startY + innerOffset, innerSize, innerSize);
+    }
+    if (style === 'jiu') {
+      // 九宫格
+      var w3 = size / 3;
+      ctx.beginPath();
+      ctx.moveTo(startX + w3, startY); ctx.lineTo(startX + w3, startY + size);
+      ctx.moveTo(startX + w3 * 2, startY); ctx.lineTo(startX + w3 * 2, startY + size);
+      ctx.moveTo(startX, startY + w3); ctx.lineTo(startX + size, startY + w3);
+      ctx.moveTo(startX, startY + w3 * 2); ctx.lineTo(startX + size, startY + w3 * 2);
       ctx.stroke();
     }
   }
@@ -158,23 +249,24 @@
     currentPageIndex = pageIndex;
     
     var pageChars = pagesData[pageIndex];
-    var padding = 50;
-    var cellSize = 100;
-    var gap = 10;
+    var padding = parseInt(paddingInput.value, 10);
+    var gap = parseInt(gapInput.value, 10);
+    var lineWidth = parseFloat(gridWidthInput.value);
+    var cellSize = 100; // 基础单元格大小
+    var textRatio = parseFloat(textSizeInput.value);
     
     canvas.width = padding * 2 + cols * cellSize + (cols - 1) * gap;
     canvas.height = padding * 2 + rows * cellSize + (rows - 1) * gap;
 
     // 绘制背景
-    var bgColor = bgColorInput.value;
-    ctx.fillStyle = bgColor;
+    ctx.fillStyle = bgColorInput.value;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     var style = gridStyleSelect.value;
     var mode = modeSelect.value;
     var gColor = gridColorInput.value;
+    var tColor = textColorInput.value;
 
-    // 优先使用自定义字体，否则使用内置选择
     var activeFont = customFontName ? (customFontName + ', ' + fontSelect.value) : fontSelect.value;
 
     for (var i = 0; i < charsPerPage; i++) {
@@ -184,30 +276,31 @@
       var y = padding + r * (cellSize + gap);
 
       // 画格子
-      drawGrid(x, y, cellSize, style, gColor);
+      drawGrid(x, y, cellSize, style, gColor, lineWidth);
 
-      var char = pageChars[i];
-      if (char && mode !== 'blank') {
-        ctx.font = (cellSize * 0.75) + 'px ' + activeFont;
+      var item = pageChars[i];
+      if (item && item.char && mode !== 'blank') {
+        ctx.font = (cellSize * textRatio) + 'px ' + activeFont;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
+        var cx = x + cellSize / 2;
+        var cy = y + cellSize / 2 + cellSize * 0.05;
 
         if (mode === 'trace') {
-          // 浅灰描红
-          ctx.fillStyle = '#d1d5db';
-          ctx.fillText(char, x + cellSize / 2, y + cellSize / 2 + cellSize * 0.05);
-        } else if (mode === 'copy') {
-          // 临摹模式：奇数项是原字(浅灰)，偶数项是空格
-          // 这里的逻辑在 splitIntoPages 已经处理好了，如果是字符则画浅灰
-          ctx.fillStyle = '#d1d5db';
-          ctx.fillText(char, x + cellSize / 2, y + cellSize / 2 + cellSize * 0.05);
+          ctx.fillStyle = tColor + '80'; // 加透明度做浅色
+          ctx.fillText(item.char, cx, cy);
         } else if (mode === 'dashed') {
-          // 虚线轮廓
-          ctx.strokeStyle = '#cbd5e1';
-          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = tColor + '99';
+          ctx.lineWidth = Math.max(1, lineWidth);
           ctx.setLineDash([3, 3]);
-          ctx.strokeText(char, x + cellSize / 2, y + cellSize / 2 + cellSize * 0.05);
+          ctx.strokeText(item.char, cx, cy);
           ctx.setLineDash([]);
+        } else if (item.isTrace) {
+          // copy 和 alternate 模式下，需要画的字
+          // 原逻辑统用浅色，但如果是深色描红也可以。
+          // 为了美观，统一使用较浅的描红色
+          ctx.fillStyle = tColor + '60'; 
+          ctx.fillText(item.char, cx, cy);
         }
       }
     }
@@ -233,6 +326,7 @@
       drawPage(0);
       paginationBox.style.display = 'flex';
       btnDownload.disabled = false;
+      btnExportSingle.disabled = false;
       showToast('预览生成成功');
     });
   });
@@ -246,20 +340,37 @@
   });
 
   // 更改配置自动重绘
-  [gridStyleSelect, modeSelect, bgColorInput, gridColorInput].forEach(function(el) {
+  [gridStyleSelect, modeSelect, bgColorInput, gridColorInput, textColorInput, paddingInput, gapInput, gridWidthInput, textSizeInput].forEach(function(el) {
     el.addEventListener('input', function() {
       if (pagesData.length > 0) drawPage(currentPageIndex);
     });
   });
 
-  // ================= 5. 多格式导出逻辑 =================
+  // ================= 5. 导出逻辑 (使用 FileSaver) =================
+  
+  // 单页 PNG 导出
+  btnExportSingle.addEventListener('click', function() {
+    if (pagesData.length === 0) return;
+    drawPage(currentPageIndex);
+    canvas.toBlob(function(blob) {
+      if (window.saveAs) {
+        window.saveAs(blob, '字帖_第' + (currentPageIndex + 1) + '页.png');
+      } else {
+        fallbackDownload(blob, '字帖_第' + (currentPageIndex + 1) + '页.png');
+      }
+      showToast('当前页已下载');
+    }, 'image/png');
+  });
+
+  // 多页打包下载
   btnDownload.addEventListener('click', async function () {
     if (pagesData.length === 0) return;
 
     var format = exportFormat.value;
     var originalText = btnDownload.textContent;
-    btnDownload.textContent = '⏳ 正在生成文件...';
+    btnDownload.textContent = '⏳ 正在生成...';
     btnDownload.disabled = true;
+    btnExportSingle.disabled = true;
 
     try {
       await document.fonts.ready;
@@ -272,9 +383,6 @@
 
         for (var i = 0; i < pagesData.length; i++) {
           if (i > 0) pdf.addPage();
-          
-          // 为了导出不改变当前用户的预览，我们用离屏 Canvas 或者直接绘制再恢复
-          // 这里直接 drawPage(i) 会改变当前显示画面，最后再恢复即可
           drawPage(i);
           var imgData = canvas.toDataURL('image/jpeg', 0.95);
           
@@ -291,7 +399,13 @@
           var yOffset = margin + ((a4H - margin * 2) - finalH) / 2;
           pdf.addImage(imgData, 'JPEG', xOffset, yOffset, finalW, finalH);
         }
-        pdf.save('书法字帖_' + Date.now() + '.pdf');
+        
+        var pdfBlob = pdf.output('blob');
+        if (window.saveAs) {
+          window.saveAs(pdfBlob, '书法字帖_' + Date.now() + '.pdf');
+        } else {
+          fallbackDownload(pdfBlob, '书法字帖_' + Date.now() + '.pdf');
+        }
 
       } else if (format === 'png' || format === 'jpg') {
         if (typeof JSZip === 'undefined') throw new Error('JSZip 库未加载');
@@ -307,14 +421,11 @@
         }
 
         var content = await zip.generateAsync({ type: 'blob' });
-        var url = URL.createObjectURL(content);
-        var a = document.createElement('a');
-        a.href = url;
-        a.download = 'calligraphy_images_' + Date.now() + '.zip';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(function() { URL.revokeObjectURL(url); }, 1500);
+        if (window.saveAs) {
+          window.saveAs(content, 'calligraphy_images_' + Date.now() + '.zip');
+        } else {
+          fallbackDownload(content, 'calligraphy_images_' + Date.now() + '.zip');
+        }
       }
       
       showToast('文件生成成功，已开始下载');
@@ -322,15 +433,29 @@
       console.error(e);
       showToast('生成失败: ' + e.message);
     } finally {
-      // 恢复显示第一页或当前页
       drawPage(currentPageIndex);
       btnDownload.textContent = originalText;
       btnDownload.disabled = false;
+      btnExportSingle.disabled = false;
     }
   });
 
+  function fallbackDownload(blob, filename) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function() { URL.revokeObjectURL(url); }, 1500);
+  }
+
   // ================= 6. 初始化默认值 =================
-  textInput.value = "永和九年，岁在癸丑，暮春之初，会于会稽山阴之兰亭，修禊事也。群贤毕至，少长咸集。此地有崇山峻岭，茂林修竹，又有清流激湍，映带左右，引以为流觞曲水，列坐其次。虽无丝竹管弦之盛，一觞一咏，亦足以畅叙幽情。";
+  var hasSaved = loadState();
+  if (!hasSaved) {
+    textInput.value = "永和九年，岁在癸丑，暮春之初，会于会稽山阴之兰亭，修禊事也。群贤毕至，少长咸集。此地有崇山峻岭，茂林修竹，又有清流激湍，映带左右，引以为流觞曲水，列坐其次。虽无丝竹管弦之盛，一觞一咏，亦足以畅叙幽情。";
+  }
   textInput.dispatchEvent(new Event('input'));
 
 })();

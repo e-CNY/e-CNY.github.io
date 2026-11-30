@@ -34,6 +34,10 @@
 .tm-tab { padding: 4px 12px; border: none; background: transparent; font-size: 0.8rem; font-weight: 600; color: #6b5d47; border-radius: 4px; cursor: pointer; transition: all 0.15s; outline: none; }
 .tm-tab.active { background: #fff; color: #8a5a2b; box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
 
+/* 错误提示框 */
+.tm-error { color: #a8452a; padding: 16px; background: #fee2e2; border-radius: 8px; border: 1px solid #fecaca; font-family: monospace; }
+.tm-error pre { background: transparent; color: #a8452a; padding: 0; margin: 8px 0 0; white-space: pre-wrap; }
+
 /* Toast */
 .toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%) translateY(20px); background: rgba(61, 50, 38, 0.92); color: #fff; padding: 8px 16px; border-radius: 6px; font-size: 0.85rem; opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; z-index: 9999; max-width: 80vw; text-align: center; word-break: break-all; }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }

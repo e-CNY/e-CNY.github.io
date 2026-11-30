@@ -9,7 +9,7 @@
     toastEl.textContent = msg;
     toastEl.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 1600);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 1800);
   }
 
   var inEl = document.getElementById('txt-in');
@@ -20,6 +20,57 @@
   var statsOutBox = document.getElementById('char-stats-out');
   var inBox = document.getElementById('tt-in-box');
 
+  // 弹窗相关
+  var modal = document.getElementById('tt-modal');
+  var modalTitle = document.getElementById('tt-modal-title');
+  var modalBody = document.getElementById('tt-modal-body');
+  var modalConfirm = document.getElementById('tt-modal-confirm');
+  var modalCallback = null;
+
+  window.closeModal = function() {
+    modal.style.display = 'none';
+    modalCallback = null;
+  };
+
+  function showModal(title, fields, callback) {
+    modalTitle.textContent = title;
+    modalBody.innerHTML = '';
+    fields.forEach(function(f) {
+      var label = document.createElement('label');
+      label.textContent = f.label;
+      var input = document.createElement('input');
+      input.type = f.type || 'text';
+      input.id = 'tt-modal-input-' + f.id;
+      input.placeholder = f.placeholder || '';
+      input.value = f.value || '';
+      if (f.type === 'checkbox') {
+        input.style.width = 'auto';
+        label.style.display = 'flex';
+        label.style.alignItems = 'center';
+        label.style.gap = '8px';
+        label.appendChild(input);
+        modalBody.appendChild(label);
+      } else {
+        modalBody.appendChild(label);
+        modalBody.appendChild(input);
+      }
+    });
+    
+    modalConfirm.onclick = function() {
+      var result = {};
+      fields.forEach(function(f) {
+        var val = document.getElementById('tt-modal-input-' + f.id).value;
+        result[f.id] = val;
+      });
+      modal.style.display = 'none';
+      if (callback) callback(result);
+    };
+    
+    modal.style.display = 'flex';
+    var firstInput = modalBody.querySelector('input');
+    if (firstInput) firstInput.focus();
+  }
+
   // ================= 状态统计 =================
   function updateStats() {
     function getStats(str) {
@@ -27,8 +78,10 @@
       var chinese = (str.match(/[\u4e00-\u9fa5]/g) || []).length;
       var letters = (str.match(/[a-zA-Z]/g) || []).length;
       var numbers = (str.match(/\d/g) || []).length;
+      // 标点符号 (包含中英文常用标点)
+      var punctuation = (str.match(/[\u3000-\u303F\uFF00-\uFFEF!-\/:-@\[-`{-~]/g) || []).length;
       var spaces = (str.match(/\s/g) || []).length;
-      return { chars: str.length, lines: lines, zh: chinese, en: letters, num: numbers, sp: spaces };
+      return { chars: str.length, lines: lines, zh: chinese, en: letters, num: numbers, punct: punctuation, sp: spaces };
     }
 
     var sIn = getStats(inEl.value);
@@ -37,8 +90,11 @@
     statIn.textContent = sIn.chars + ' 字 / ' + sIn.lines + ' 行';
     statOut.textContent = sOut.chars + ' 字 / ' + sOut.lines + ' 行';
 
-    statsInBox.innerHTML = '<span>中文字符: <b>' + sIn.zh + '</b></span><span>英文字母: <b>' + sIn.en + '</b></span><span>数字: <b>' + sIn.num + '</b></span><span>空格: <b>' + sIn.sp + '</b></span>';
-    statsOutBox.innerHTML = '<span>中文字符: <b>' + sOut.zh + '</b></span><span>英文字母: <b>' + sOut.en + '</b></span><span>数字: <b>' + sOut.num + '</b></span><span>空格: <b>' + sOut.sp + '</b></span>';
+    var htmlIn = '<span>中文字符: <b>' + sIn.zh + '</b></span><span>英文字母: <b>' + sIn.en + '</b></span><span>数字: <b>' + sIn.num + '</b></span><span>标点: <b>' + sIn.punct + '</b></span><span>空格: <b>' + sIn.sp + '</b></span>';
+    var htmlOut = '<span>中文字符: <b>' + sOut.zh + '</b></span><span>英文字母: <b>' + sOut.en + '</b></span><span>数字: <b>' + sOut.num + '</b></span><span>标点: <b>' + sOut.punct + '</b></span><span>空格: <b>' + sOut.sp + '</b></span>';
+    
+    statsInBox.innerHTML = htmlIn;
+    statsOutBox.innerHTML = htmlOut;
   }
 
   inEl.addEventListener('input', updateStats);
@@ -94,8 +150,13 @@
 
   window.txtMergeLines = function () {
     var lines = getLines().map(function(l) { return l.trim(); }).filter(Boolean);
-    setOut(lines.join(' ')); // 默认用空格连接
+    setOut(lines.join(' '));
     showToast('已合并为一行');
+  };
+
+  window.txtReverseLines = function () {
+    setOut(getLines().reverse().join('\n'));
+    showToast('行顺序已反转');
   };
 
   // ================= 文本转换 =================
@@ -132,6 +193,21 @@
     showToast(type === 'half' ? '已全转半' : '已半转全');
   };
 
+  window.txtNaming = function (type) {
+    if (typeof _ === 'undefined') return showToast('Lodash 未加载');
+    var lines = getLines();
+    var res = lines.map(function(l) {
+      var trimmed = l.trim();
+      if (!trimmed) return l;
+      if (type === 'camel') return _.camelCase(trimmed);
+      if (type === 'snake') return _.snakeCase(trimmed);
+      if (type === 'kebab') return _.kebabCase(trimmed);
+      return l;
+    });
+    setOut(res.join('\n'));
+    showToast('命名转换完成');
+  };
+
   // ================= 清理与过滤 =================
   window.txtTrim = function () {
     setOut(getLines().map(function(l) { return l.trim(); }).join('\n'));
@@ -149,8 +225,12 @@
   };
 
   window.txtRemoveHtml = function () {
-    setOut(inEl.value.replace(/<[^>]+>/g, ''));
-    showToast('已去HTML标签');
+    var text = inEl.value;
+    if (typeof he !== 'undefined') {
+      text = he.decode(text); // 先解码实体
+    }
+    setOut(text.replace(/<[^>]+>/g, ''));
+    showToast('已去HTML标签并解码实体');
   };
 
   window.txtRemovePunctuation = function () {
@@ -159,17 +239,69 @@
   };
 
   window.txtFilterLines = function () {
-    var keyword = prompt('请输入要【保留】的关键词 (留空则取消):');
-    if (keyword === null) return;
-    if (keyword === '') {
-      setOut(inEl.value); return;
-    }
-    var lines = getLines().filter(function(l) { return l.indexOf(keyword) !== -1; });
-    setOut(lines.join('\n'));
-    showToast('已过滤出包含关键词的行');
+    showModal('关键词过滤', [
+      { id: 'keyword', label: '要匹配的关键词', placeholder: '例如: error' },
+      { id: 'action', label: '操作 (1=保留包含该词的行, 0=删除包含该词的行)', value: '1' }
+    ], function(res) {
+      var keyword = res.keyword;
+      var keep = res.action !== '0';
+      if (!keyword) return setOut(inEl.value);
+      
+      var lines = getLines().filter(function(l) {
+        var hasWord = l.indexOf(keyword) !== -1;
+        return keep ? hasWord : !hasWord;
+      });
+      setOut(lines.join('\n'));
+      showToast('过滤完成');
+    });
   };
 
-  // ================= 提取与修饰 =================
+  window.txtFilterByLength = function () {
+    showModal('按行长度过滤', [
+      { id: 'min', label: '最小长度 (含)', value: '0', type: 'number' },
+      { id: 'max', label: '最大长度 (含)', value: '9999', type: 'number' }
+    ], function(res) {
+      var min = parseInt(res.min) || 0;
+      var max = parseInt(res.max) || 9999;
+      var lines = getLines().filter(function(l) {
+        return l.length >= min && l.length <= max;
+      });
+      setOut(lines.join('\n'));
+      showToast('过滤完成');
+    });
+  };
+
+  window.txtExtractColumn = function () {
+    showModal('提取指定列', [
+      { id: 'col', label: '提取第几列 (从 1 开始)', value: '1', type: 'number' },
+      { id: 'sep', label: '分隔符 (如 \\t, 逗号等，留空默认为所有空白符)', value: '' }
+    ], function(res) {
+      var colIdx = parseInt(res.col) - 1;
+      if (colIdx < 0) return showToast('列号必须大于 0');
+      
+      var sepStr = res.sep;
+      var lines = getLines();
+      var resLines = lines.map(function(line) {
+        if (!line) return '';
+        var parts = [];
+        if (sepStr === '') {
+          parts = line.trim().split(/\s+/);
+        } else {
+          var sep = sepStr === '\\t' ? '\t' : sepStr;
+          parts = line.split(sep);
+        }
+        return parts[colIdx] !== undefined ? parts[colIdx] : '';
+      });
+      
+      // 过滤掉空结果
+      resLines = resLines.filter(function(l) { return l !== ''; });
+      
+      setOut(resLines.join('\n'));
+      showToast('提取完成');
+    });
+  };
+
+  // ================= 提取与高级操作 =================
   window.txtExtractEmails = function () {
     var emails = inEl.value.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g);
     setOut(emails ? Array.from(new Set(emails)).join('\n') : '');
@@ -194,20 +326,85 @@
     showToast(ips ? '提取成功' : '未找到IP');
   };
 
+  window.txtRegexReplace = function () {
+    showModal('正则替换', [
+      { id: 'find', label: '查找正则 (如: \\d+)', placeholder: '\\d+' },
+      { id: 'replace', label: '替换为', placeholder: '$& (保留原内容加前后缀可用此)' },
+      { id: 'flags', label: '修饰符 (g=全局, i=忽略大小写)', value: 'g' }
+    ], function(res) {
+      try {
+        var re = new RegExp(res.find, res.flags);
+        setOut(inEl.value.replace(re, res.replace));
+        showToast('替换完成');
+      } catch (e) {
+        showToast('正则语法错误: ' + e.message);
+      }
+    });
+  };
+
+  window.txtRegexExtract = function () {
+    showModal('正则提取', [
+      { id: 'find', label: '提取正则 (如: \\d+)', placeholder: '\\d+' },
+      { id: 'flags', label: '修饰符 (g=全局提取)', value: 'g' }
+    ], function(res) {
+      try {
+        var re = new RegExp(res.find, res.flags);
+        var matches = inEl.value.match(re);
+        if (matches) {
+          setOut(Array.from(new Set(matches)).join('\n'));
+          showToast('提取成功');
+        } else {
+          setOut('');
+          showToast('未找到匹配项');
+        }
+      } catch (e) {
+        showToast('正则语法错误: ' + e.message);
+      }
+    });
+  };
+
+  window.txtWordFrequency = function () {
+    var text = inEl.value;
+    if (!text) return;
+    if (typeof _ === 'undefined') return showToast('Lodash 未加载');
+
+    // 英文单词提取 + 中文字符提取 (粗略统计)
+    var enWords = text.match(/[a-zA-Z]+/g) || [];
+    var zhChars = text.match(/[\u4e00-\u9fa5]/g) || [];
+    var allWords = enWords.concat(zhChars);
+
+    var freq = _.countBy(allWords);
+    var sorted = Object.keys(freq).map(function(key) {
+      return { word: key, count: freq[key] };
+    }).sort(function(a, b) {
+      return b.count - a.count;
+    }).slice(0, 50); // 取前 50
+
+    var res = sorted.map(function(item) {
+      return item.count + '\t' + item.word;
+    }).join('\n');
+
+    setOut('--- 词频统计 (Top 50) ---\n' + res);
+    showToast('词频统计完成');
+  };
+
   window.txtWrap = function () {
     setOut(getLines().map(function(l) { return l ? '"' + l + '"' : '""'; }).join('\n'));
     showToast('已添加双引号');
   };
 
   window.txtAddPrefixSuffix = function (type) {
-    var text = prompt('请输入要添加的' + (type === 'prefix' ? '前缀' : '后缀') + ' (如 "- " ):');
-    if (text === null) return;
-    if (type === 'prefix') {
-      setOut(getLines().map(function(l) { return text + l; }).join('\n'));
-    } else {
-      setOut(getLines().map(function(l) { return l + text; }).join('\n'));
-    }
-    showToast('添加完成');
+    showModal('添加' + (type === 'prefix' ? '前缀' : '后缀'), [
+      { id: 'text', label: '请输入内容', placeholder: type === 'prefix' ? '如: - ' : '如: ;' }
+    ], function(res) {
+      var text = res.text;
+      if (type === 'prefix') {
+        setOut(getLines().map(function(l) { return text + l; }).join('\n'));
+      } else {
+        setOut(getLines().map(function(l) { return l + text; }).join('\n'));
+      }
+      showToast('添加完成');
+    });
   };
 
   // ================= 编码与导出 =================
@@ -248,6 +445,16 @@
     showToast('Unicode 处理成功');
   };
 
+  window.txtHtmlEntity = function (type) {
+    if (typeof he === 'undefined') return showToast('he.js 未加载');
+    if (type === 'encode') {
+      setOut(he.encode(inEl.value));
+    } else {
+      setOut(he.decode(inEl.value));
+    }
+    showToast('HTML 实体处理成功');
+  };
+
   // ================= 文件导入与导出 =================
   var fileInput = document.getElementById('file-input');
 
@@ -268,12 +475,7 @@
   inBox.addEventListener('drop', function(e) {
     inBox.classList.remove('dragover');
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      var file = e.dataTransfer.files[0];
-      if (file.name.endsWith('.txt') || file.name.endsWith('.md') || file.name.endsWith('.csv')) {
-        readFile(file);
-      } else {
-        showToast('请拖入 .txt / .md / .csv 文件');
-      }
+      readFile(e.dataTransfer.files[0]);
     }
   });
 
@@ -308,7 +510,7 @@
     var text = outEl.value || inEl.value;
     if (!text) return showToast('没有可保存的内容');
     
-    var isMd = text.indexOf('# ') !== -1 || text.indexOf('- ') !== -1; // 简单猜测是否 Markdown
+    var isMd = text.indexOf('# ') !== -1 || text.indexOf('- ') !== -1; 
     var filename = 'text_export_' + Date.now() + (isMd ? '.md' : '.txt');
     
     var blob = new Blob(['\uFEFF' + text], { type: 'text/plain;charset=utf-8' });
@@ -326,16 +528,6 @@
     updateStats();
     showToast('已清空所有内容');
   };
-
-  // ================= 快捷键支持 =================
-  document.addEventListener('keydown', function(e) {
-    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-      e.preventDefault();
-      // 默认执行去重？不好，Ctrl+Enter 一般是执行当前选中。
-      // 既然没有单选，可以设为复制结果。
-      if(outEl.value) window.copyResult();
-    }
-  });
 
   // 初始化
   updateStats();

@@ -12,205 +12,65 @@
     toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 1600);
   }
 
-  function escapeHtml(str) {
-    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-  }
-
   // ================= DOM 元素 =================
   var tmplInput = document.getElementById('tm-template');
   var dataInput = document.getElementById('tm-data');
   var output = document.getElementById('tm-output');
   var codeOutput = document.getElementById('tm-code-output');
   var tabBtns = document.querySelectorAll('.tm-tab');
+  var btnFormatHtml = document.getElementById('btn-format-html');
   
   var currentView = 'preview';
 
-  // ================= 微型 Mustache 模板引擎 (AST 实现) =================
-  // 支持 {{var}}, {{{var}}}, {{#if}}, {{#unless}}, {{#each}}, {{else}}
-  
-  function compile(template, data) {
-    var tokens = tokenize(template);
-    var ast = buildAST(tokens);
-    return renderAST(ast, data, {}, {});
+  // 判断 Mustache 库是否加载
+  if (typeof Mustache === 'undefined') {
+    alert('Mustache 库未加载，请检查 js/libs/mustache.min.js');
+    return;
   }
 
-  function tokenize(str) {
-    var tokens = [];
-    var regex = /(\{\{\{[\s\S]*?\}\}\}|\{\{[\s\S]*?\}\})/g;
-    var parts = str.split(regex);
-    
-    for (var i = 0; i < parts.length; i++) {
-      var part = parts[i];
-      if (!part) continue;
-      
-      if (part.startsWith('{{{')) {
-        tokens.push({ type: 'raw', value: part.slice(3, -3).trim() });
-      } else if (part.startsWith('{{')) {
-        var tag = part.slice(2, -2).trim();
-        if (tag.startsWith('#each')) {
-          tokens.push({ type: 'open', block: 'each', value: tag.replace('#each', '').trim() });
-        } else if (tag.startsWith('#if')) {
-          tokens.push({ type: 'open', block: 'if', value: tag.replace('#if', '').trim() });
-        } else if (tag.startsWith('#unless')) {
-          tokens.push({ type: 'open', block: 'unless', value: tag.replace('#unless', '').trim() });
-        } else if (tag === 'else') {
-          tokens.push({ type: 'else' });
-        } else if (tag.startsWith('/')) {
-          tokens.push({ type: 'close', block: tag.slice(1) });
-        } else {
-          tokens.push({ type: 'var', value: tag });
-        }
-      } else {
-        tokens.push({ type: 'text', value: part });
-      }
-    }
-    return tokens;
-  }
-
-  function buildAST(tokens) {
-    var root = { type: 'root', children: [] };
-    var stack = [root];
-
-    tokens.forEach(function(tk) {
-      var current = stack[stack.length - 1];
-      if (tk.type === 'open') {
-        var node = { type: 'block', block: tk.block, value: tk.value, children: [], elseChildren: [], inElse: false };
-        current.children.push(node);
-        stack.push(node);
-      } else if (tk.type === 'else') {
-        if (current.type === 'block') current.inElse = true;
-      } else if (tk.type === 'close') {
-        stack.pop();
-      } else {
-        if (current.type === 'block' && current.inElse) {
-          current.elseChildren.push(tk);
-        } else {
-          current.children.push(tk);
-        }
-      }
-    });
-    return root;
-  }
-
-  function getVal(obj, path, data, context) {
-    if (path === 'this') return obj;
-    if (path === '@index') return context._index;
-    if (path === '@first') return context._first;
-    if (path === '@last') return context._last;
-    
-    var parts = path.split('.');
-    var cur = obj;
-    for (var i = 0; i < parts.length; i++) {
-      if (cur === null || cur === undefined) return undefined;
-      cur = cur[parts[i]];
-    }
-    if (cur === undefined && obj !== data) {
-      // 回退到根数据
-      cur = data;
-      for (var j = 0; j < parts.length; j++) {
-        if (cur === null || cur === undefined) return undefined;
-        cur = cur[parts[j]];
-      }
-    }
-    return cur;
-  }
-
-  function renderAST(ast, context, data, loopCtx) {
-    var html = '';
-    
-    ast.children.forEach(function(node) {
-      if (node.type === 'text') {
-        html += node.value;
-      } 
-      else if (node.type === 'var') {
-        var val = getVal(context, node.value, data, loopCtx);
-        html += (val === undefined || val === null) ? '' : escapeHtml(val);
-      }
-      else if (node.type === 'raw') {
-        var val = getVal(context, node.value, data, loopCtx);
-        html += (val === undefined || val === null) ? '' : val;
-      }
-      else if (node.type === 'block') {
-        var val = getVal(context, node.value, data, loopCtx);
-        
-        if (node.block === 'if') {
-          if (val) {
-            html += renderAST({ children: node.children }, context, data, loopCtx);
-          } else {
-            html += renderAST({ children: node.elseChildren }, context, data, loopCtx);
-          }
-        }
-        else if (node.block === 'unless') {
-          if (!val) {
-            html += renderAST({ children: node.children }, context, data, loopCtx);
-          } else {
-            html += renderAST({ children: node.elseChildren }, context, data, loopCtx);
-          }
-        }
-        else if (node.block === 'each') {
-          if (Array.isArray(val) && val.length > 0) {
-            val.forEach(function(item, index) {
-              var newLoopCtx = { 
-                _index: index, 
-                _first: index === 0, 
-                _last: index === val.length - 1 
-              };
-              html += renderAST({ children: node.children }, item, data, newLoopCtx);
-            });
-          } else {
-            html += renderAST({ children: node.elseChildren }, context, data, loopCtx);
-          }
-        }
-      }
-    });
-    return html;
-  }
-
-  // ================= 主流程 =================
+  // ================= 主渲染流程 =================
   function doRender() {
     var tmpl = tmplInput.value;
     var dataStr = dataInput.value.trim();
-    if (!tmpl) return;
-
-    if (!dataStr) {
-      dataStr = '{}';
+    if (!tmpl) {
+      output.innerHTML = '<div style="color:#8a7a5f; text-align:center; margin-top:40px;">请在左侧输入模板</div>';
+      codeOutput.value = '';
+      return;
     }
+
+    if (!dataStr) dataStr = '{}';
 
     try {
       var data = {};
-      // 尝试解析 JSON
+      // 解析数据 (JSON 或 YAML)
       if (dataStr.startsWith('{') || dataStr.startsWith('[')) {
         data = JSON.parse(dataStr);
       } else {
-        // 尝试解析 YAML
         if (window.jsyaml) {
           data = jsyaml.load(dataStr);
         } else {
-          throw new Error('无法解析数据，且未加载 YAML 库');
+          throw new Error('未加载 YAML 解析库，请使用 JSON');
         }
       }
 
-      var html = compile(tmpl, data);
+      // 解析 Partials (为了演示，把 data 中的 _partials 提取出来)
+      var partials = data._partials || {};
+
+      // 使用 Mustache 渲染
+      var html = Mustache.render(tmpl, data, partials);
       
       // 更新视图
       output.innerHTML = html;
       codeOutput.value = html;
-      
-      if (currentView === 'code') {
-        output.style.display = 'none';
-        codeOutput.style.display = 'block';
-      } else {
-        output.style.display = 'block';
-        codeOutput.style.display = 'none';
-      }
 
     } catch (e) {
-      output.innerHTML = '<div style="color:#a8452a; padding:20px; background:#fee2e2; border-radius:8px;">❌ 解析或渲染失败: ' + e.message + '</div>';
-      codeOutput.value = '// 解析失败: ' + e.message;
+      var errHtml = '<div class="tm-error">❌ 渲染失败：<br><pre>' + e.message + '</pre></div>';
+      output.innerHTML = errHtml;
+      codeOutput.value = '// 渲染失败:\n// ' + e.message;
     }
   }
 
-  // 防抖渲染
+  // 防抖
   var debounceTimer;
   function handleInput() {
     clearTimeout(debounceTimer);
@@ -230,12 +90,47 @@
       if (currentView === 'code') {
         output.style.display = 'none';
         codeOutput.style.display = 'block';
+        btnFormatHtml.style.display = 'block';
       } else {
         output.style.display = 'block';
         codeOutput.style.display = 'none';
+        btnFormatHtml.style.display = 'none';
       }
     });
   });
+
+  // ================= 代码格式化 =================
+  window.formatHtml = function() {
+    var html = codeOutput.value;
+    if (!html) return;
+    // 使用简单的正则对 HTML 进行换行缩进美化 (不完美但够用)
+    var formatted = html
+      .replace(/(>)(<)(\/*)/g, '$1\n$2$3') // 将 > 和 < 之间的空隙换行
+      .replace(/>\s+</g, '>\n<'); // 清理多余空格
+    
+    var pad = 0;
+    var lines = formatted.split('\n');
+    var result = lines.map(function (node) {
+      var indent = 0;
+      if (node.match(/.+<\/\w[^>]*>$/)) {
+        indent = 0;
+      } else if (node.match(/^<\/\w/)) {
+        if (pad != 0) pad -= 1;
+      } else if (node.match(/^<\w[^>]*[^\/]>.*$/)) {
+        indent = 1;
+      } else {
+        indent = 0;
+      }
+      
+      var padding = '';
+      for (var i = 0; i < pad; i++) padding += '  ';
+      pad += indent;
+      return padding + node;
+    }).join('\n');
+    
+    codeOutput.value = result;
+    showToast('源码已格式化');
+  };
 
   // ================= 文件导入导出 =================
   var tmplFile = document.getElementById('tmpl-file');
@@ -309,17 +204,21 @@
   <h2 style="margin-top:0; color:#333;">👤 {{name}}</h2>
   <p style="color:#666;">📧 {{email}}</p>
   
-  {{#if isAdmin}}
+  {{#isAdmin}}
     <div style="background: #fee2e2; color: #991b1b; padding: 8px; border-radius: 4px; display: inline-block;">管理员权限</div>
-  {{else}}
+  {{/isAdmin}}
+  {{^isAdmin}}
     <div style="background: #dcfce7; color: #166534; padding: 8px; border-radius: 4px; display: inline-block;">普通用户</div>
-  {{/if}}
+  {{/isAdmin}}
 
   <h3 style="color:#333; border-bottom:1px solid #eee; padding-bottom:5px;">技能标签</h3>
   <ul style="padding-left:20px; color:#444;">
-    {{#each skills}}
-      <li>{{this}}</li>
-    {{/each}}
+    {{#skills}}
+      <li>{{.}}</li>
+    {{/skills}}
+    {{^skills}}
+      <li style="color:#999;">暂无技能记录</li>
+    {{/skills}}
   </ul>
 </div>`;
       
@@ -335,29 +234,29 @@
 <table>
   <thead>
     <tr>
-      <th>序号</th>
       <th>商品名称</th>
       <th>价格</th>
       <th>状态</th>
     </tr>
   </thead>
   <tbody>
-    {{#each products}}
+    {{#products}}
       <tr>
-        <td>{{@index}}</td>
         <td>{{name}}</td>
         <td>¥{{price}}</td>
         <td>
-          {{#if stock}}
+          {{#stock}}
             <span style="color:green;">有货</span>
-          {{else}}
+          {{/stock}}
+          {{^stock}}
             <span style="color:red;">缺货</span>
-          {{/if}}
+          {{/stock}}
         </td>
       </tr>
-    {{else}}
-      <tr><td colspan="4" style="text-align:center;">暂无商品数据</td></tr>
-    {{/each}}
+    {{/products}}
+    {{^products}}
+      <tr><td colspan="3" style="text-align:center;">暂无商品数据</td></tr>
+    {{/products}}
   </tbody>
 </table>`;
 
@@ -371,28 +270,29 @@
     }
     else if (type === 'nested') {
       tmplInput.value = `<h2>🗂️ 复杂嵌套演示 (循环套条件套循环)</h2>
-{{#each departments}}
+{{#departments}}
   <div style="border: 1px solid #ccc; margin-bottom: 15px; padding: 15px; border-radius: 8px; background: #fafafa;">
     <h3 style="margin-top:0;">部门：{{deptName}}</h3>
-    {{#if employees}}
+    {{#employees}}
       <ul style="margin:0; padding-left:20px;">
-        {{#each employees}}
+        {{#.}}
           <li style="margin-bottom:8px;">
             <strong>{{name}}</strong> 
-            {{#unless @first}}(组员){{/unless}}
-            {{#if @last}}(最后一位){{/if}}
-            
-            {{#if skills}}
-              <br><small style="color:#666;">技能：{{#each skills}}{{this}} / {{/each}}</small>
-            {{/if}}
+            {{#skills}}
+              <br><small style="color:#666;">技能：{{.}}</small>
+            {{/skills}}
+            {{^skills}}
+              <br><small style="color:#999;">（无技能记录）</small>
+            {{/skills}}
           </li>
-        {{/each}}
+        {{/.}}
       </ul>
-    {{else}}
+    {{/employees}}
+    {{^employees}}
       <p style="color:#888;">该部门暂无员工</p>
-    {{/if}}
+    {{/employees}}
   </div>
-{{/each}}`;
+{{/departments}}`;
 
       dataInput.value = JSON.stringify({
         departments: [
@@ -415,6 +315,32 @@
             employees: []
           }
         ]
+      }, null, 2);
+    }
+    else if (type === 'partial') {
+      tmplInput.value = `<h2>🧱 局部模板 (Partials) 演示</h2>
+<p>下面的用户卡片通过 <code>{{> userCard }}</code> 引用了局部模板。</p>
+
+<div style="display: flex; gap: 16px;">
+  {{#users}}
+    {{> userCard }}
+  {{/users}}
+</div>
+
+<p style="margin-top:20px; color:#888; font-size:0.85rem;">注：局部模板在 JSON 数据的 <code>_partials</code> 字段中定义。</p>`;
+
+      dataInput.value = JSON.stringify({
+        users: [
+          { name: "张三", role: "前端工程师", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=1" },
+          { name: "李四", role: "后端工程师", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=2" }
+        ],
+        _partials: {
+          userCard: `<div style="border: 1px solid #ddd; border-radius: 8px; padding: 16px; width: 150px; text-align: center; background: #fff;">
+  <img src="{{avatar}}" style="width: 80px; height: 80px; border-radius: 50%; background: #eee;" />
+  <h3 style="margin: 10px 0 5px;">{{name}}</h3>
+  <p style="margin: 0; color: #666; font-size: 0.85rem;">{{role}}</p>
+</div>`
+        }
       }, null, 2);
     }
     

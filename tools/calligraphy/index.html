@@ -51,7 +51,7 @@
       <!-- 2. 字帖内容 -->
       <div class="cg-section">
         <h3>2. 字帖内容 <span id="cg-word-count" style="color:#8a5a2b;font-size:.8rem;">0/2000字</span></h3>
-        <textarea id="cg-text" class="cg-textarea" rows="5" maxlength="2000" placeholder="在此输入要练习的文字（最多2000字）..."></textarea>
+        <textarea id="cg-text" class="cg-textarea" rows="4" maxlength="2000" placeholder="在此输入要练习的文字（最多2000字）..."></textarea>
       </div>
 
       <!-- 3. 排版与样式 -->
@@ -62,6 +62,8 @@
           <select id="cg-grid-style" class="cg-select">
             <option value="tian">田字格</option>
             <option value="mi">米字格</option>
+            <option value="hui">回宫格</option>
+            <option value="jiu">九宫格</option>
             <option value="square">空白方格</option>
             <option value="none">无边框</option>
           </select>
@@ -69,20 +71,37 @@
         <div class="cg-row">
           <label>临摹模式</label>
           <select id="cg-mode" class="cg-select">
-            <option value="copy">临摹 (一实一空)</option>
-            <option value="trace">全描红 (浅灰色)</option>
-            <option value="dashed">全描边 (虚线轮廓)</option>
+            <option value="copy">一实一空 (临摹)</option>
+            <option value="alternate">行交替 (一实一空行)</option>
+            <option value="trace">全描红 (浅灰)</option>
+            <option value="dashed">全描边 (虚线)</option>
             <option value="blank">纯空白 (只画格子)</option>
           </select>
         </div>
-        <div class="cg-row">
-          <label>行列数</label>
-          <select id="cg-layout" class="cg-select">
-            <option value="10x10">10列 x 10行 (标准大字帖)</option>
-            <option value="12x12">12列 x 12行 (小字帖)</option>
-            <option value="8x8">8列 x 8行 (特大字)</option>
-            <option value="5x10">5列 x 10行 (诗词排版)</option>
-          </select>
+        <div class="cg-row row-half">
+          <div>
+            <label>行列数</label>
+            <select id="cg-layout" class="cg-select">
+              <option value="10x10">10列 x 10行</option>
+              <option value="12x12">12列 x 12行</option>
+              <option value="8x8">8列 x 8行 (特大)</option>
+              <option value="5x10">5列 x 10行 (诗词)</option>
+            </select>
+          </div>
+          <div>
+            <label>线条粗细</label>
+            <input type="range" id="cg-grid-width" min="1" max="4" value="1" step="0.5" class="cg-range">
+          </div>
+        </div>
+        <div class="cg-row row-half">
+          <div>
+            <label>页面边距</label>
+            <input type="range" id="cg-padding" min="20" max="100" value="50" step="10" class="cg-range">
+          </div>
+          <div>
+            <label>格子间距</label>
+            <input type="range" id="cg-gap" min="0" max="30" value="10" step="2" class="cg-range">
+          </div>
         </div>
         <div class="cg-row row-half">
           <div>
@@ -94,6 +113,16 @@
             <input type="color" id="cg-grid-color" value="#e2e8f0" class="cg-color">
           </div>
         </div>
+        <div class="cg-row row-half" style="margin-top: 8px;">
+          <div>
+            <label>文字颜色</label>
+            <input type="color" id="cg-text-color" value="#333333" class="cg-color">
+          </div>
+          <div>
+            <label>字号比例</label>
+            <input type="range" id="cg-text-size" min="0.5" max="1.1" value="0.75" step="0.05" class="cg-range">
+          </div>
+        </div>
       </div>
 
       <!-- 4. 导出 -->
@@ -101,13 +130,16 @@
         <h3>4. 导出生成</h3>
         <div class="cg-row">
           <select id="cg-export-format" class="cg-select">
-            <option value="pdf">合并为 PDF (适合打印)</option>
-            <option value="png">PNG 图片打包 (ZIP)</option>
-            <option value="jpg">JPG 图片打包 (ZIP)</option>
+            <option value="pdf">合并为 PDF (打印)</option>
+            <option value="png">PNG 图片包 (ZIP)</option>
+            <option value="jpg">JPG 图片包 (ZIP)</option>
           </select>
         </div>
         <button id="btn-preview" class="cg-btn">👁️ 生成预览</button>
-        <button id="btn-download" class="cg-btn primary" disabled>⬇️ 开始下载</button>
+        <div style="display: flex; gap: 8px; margin-top: 8px;">
+          <button id="btn-export-single" class="cg-btn" style="flex:1; margin:0;" disabled>🖼️ 导出当前页</button>
+          <button id="btn-download" class="cg-btn primary" style="flex:1; margin:0;" disabled>⬇️ 打包下载</button>
+        </div>
       </div>
     </aside>
 
@@ -132,6 +164,7 @@
 <!-- 引入依赖 -->
 <script src="../../js/libs/jspdf.umd.min.js"></script>
 <script src="../../js/libs/jszip.min.js"></script>
+<script src="../../js/libs/FileSaver.min.js"></script>
 <script src="../../js/calligraphy.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>
