@@ -46,29 +46,47 @@
     });
   });
 
-  // 内部 Tab 切换 (RSA 面板)
+  // 内部 Tab 切换
   var innerTabs = document.querySelectorAll('.ct-inner-tab');
   var innerPanels = document.querySelectorAll('.ct-inner-panel');
   innerTabs.forEach(function(tab) {
     tab.addEventListener('click', function() {
-      innerTabs.forEach(function(t) { t.classList.remove('active'); });
-      innerPanels.forEach(function(p) { p.classList.remove('active'); });
+      var group = this.closest('.ct-panel');
+      group.querySelectorAll('.ct-inner-tab').forEach(function(t) { t.classList.remove('active'); });
+      group.querySelectorAll('.ct-inner-panel').forEach(function(p) { p.classList.remove('active'); });
       tab.classList.add('active');
       document.getElementById(tab.dataset.target).classList.add('active');
     });
   });
 
-  // ================= 1. 哈希计算 =================
-  document.getElementById('btn-hash').addEventListener('click', function () {
+  // ================= 1. 哈希计算与 HMAC =================
+  function getHashMsg() {
     var str = document.getElementById('hash-input').value;
+    if (!str) { showToast('请输入文本'); return null; }
+    return str;
+  }
+
+  document.getElementById('btn-hash').addEventListener('click', function () {
+    var str = getHashMsg();
     var algo = document.getElementById('hash-algo').value;
-    if (!str) return showToast('请输入文本');
+    if (!str) return;
     try {
       document.getElementById('hash-output').value = CryptoJS[algo](str).toString();
       showToast('哈希计算完成');
-    } catch(e) {
-      showToast('计算出错');
-    }
+    } catch(e) { showToast('计算出错'); }
+  });
+
+  document.getElementById('btn-hmac').addEventListener('click', function () {
+    var str = getHashMsg();
+    var algo = document.getElementById('hash-algo').value;
+    var key = document.getElementById('hmac-key').value;
+    if (!str) return;
+    if (!key) return showToast('请输入 HMAC 密钥');
+    try {
+      var hmacAlgo = algo === 'MD5' ? 'HmacMD5' : (algo === 'SHA1' ? 'HmacSHA1' : (algo === 'SHA256' ? 'HmacSHA256' : (algo === 'SHA512' ? 'HmacSHA512' : 'HmacSHA256')));
+      document.getElementById('hash-output').value = CryptoJS[hmacAlgo](str, key).toString();
+      showToast('HMAC 计算完成');
+    } catch(e) { showToast('计算出错'); }
   });
 
   // ================= 2. 对称加密 =================
@@ -83,7 +101,7 @@
     rowIv.style.display = symMode.value === 'ECB' ? 'none' : 'flex';
   }
   symMode.addEventListener('change', toggleIvRow);
-  toggleIvRow(); // 初始化
+  toggleIvRow();
 
   document.getElementById('btn-sym-randkey').addEventListener('click', function() {
     symKey.value = Math.random().toString(36).substring(2, 10) + Math.random().toString(36).substring(2, 10);
@@ -100,7 +118,6 @@
     if (symMode.value === 'CBC') {
       var ivStr = symIv.value;
       if (ivStr.length !== 16 && ivStr.length !== 8) {
-        // 补齐或截断到 16 位 (AES) 或 8 位 (DES)
         var len = document.getElementById('sym-algo').value === 'AES' ? 16 : 8;
         ivStr = (ivStr + '0000000000000000').slice(0, len);
       }
@@ -113,12 +130,11 @@
     var text = symInput.value;
     var algo = document.getElementById('sym-algo').value;
     if (!text) return showToast('请输入要加密的内容');
-    
     try {
       var keyStr = symKey.value;
       var keyLen = algo === 'AES' ? 16 : 8;
       if (keyStr.length < keyLen) keyStr = (keyStr + '0000000000000000').slice(0, keyLen);
-      else if (keyStr.length > keyLen && algo === 'AES') keyStr = keyStr.slice(0, keyLen); // 简化处理，强制转16位
+      else if (keyStr.length > keyLen && algo === 'AES') keyStr = keyStr.slice(0, keyLen);
       
       var key = CryptoJS.enc.Utf8.parse(keyStr);
       symOutput.value = CryptoJS[algo].encrypt(text, key, getSymOptions()).toString();
@@ -133,7 +149,6 @@
     var text = symInput.value;
     var algo = document.getElementById('sym-algo').value;
     if (!text) return showToast('请输入要解密的内容');
-    
     try {
       var keyStr = symKey.value;
       var keyLen = algo === 'AES' ? 16 : 8;
@@ -143,7 +158,6 @@
       var key = CryptoJS.enc.Utf8.parse(keyStr);
       var decrypted = CryptoJS[algo].decrypt(text, key, getSymOptions());
       var result = decrypted.toString(CryptoJS.enc.Utf8);
-      
       if (!result) throw new Error('密钥/IV错误或密文被篡改');
       symOutput.value = result;
       showToast('解密成功');
@@ -181,10 +195,9 @@
   });
 
   document.getElementById('btn-rsa-example').addEventListener('click', function() {
-    // 填入一组预先生成的 2048 位测试密钥对
     rsaPub.value = "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA3Tz2PjWkF2oG6wZ5bJ5H\n1s9F8XzY7vK3L5mN0p2q4r6t8v0x2z4A6C8E0G2I4K6M8O0Q2S4U6W8Y0a2c4e6g8\n... 测试公钥 ...\n-----END PUBLIC KEY-----";
     rsaPriv.value = "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQDdPPY+NaQXagbr\n... 测试私钥 ...\n-----END PRIVATE KEY-----";
-    showToast('已填入测试密钥对 (实际使用请自行生成)');
+    showToast('已填入测试密钥对');
   });
 
   document.getElementById('btn-rsa-encrypt').addEventListener('click', function () {
@@ -254,7 +267,6 @@
     var token = document.getElementById('jwt-input').value.trim();
     var secret = document.getElementById('jwt-secret').value;
     var expiryBox = document.getElementById('jwt-expiry-alert');
-    
     expiryBox.style.display = 'none';
     
     if (!token) return showToast('请输入 JWT Token');
@@ -264,20 +276,17 @@
     try {
       var headerStr = CryptoJS.enc.Utf8.stringify(CryptoJS.enc.Base64url.parse(parts[0]));
       var payloadStr = CryptoJS.enc.Utf8.stringify(CryptoJS.enc.Base64url.parse(parts[1]));
-      
       var header = JSON.parse(headerStr);
       var payload = JSON.parse(payloadStr);
 
       document.getElementById('jwt-header').textContent = JSON.stringify(header, null, 2);
       document.getElementById('jwt-payload').textContent = JSON.stringify(payload, null, 2);
 
-      // 检查是否过期
       if (payload.exp) {
         var now = Math.floor(Date.now() / 1000);
         var isExpired = now > payload.exp;
         var expDate = new Date(payload.exp * 1000).toLocaleString();
         expiryBox.style.display = 'block';
-        
         if (isExpired) {
           expiryBox.className = 'jwt-expired';
           expiryBox.textContent = '⏰ Token 已过期 (过期时间: ' + expDate + ')';
@@ -287,20 +296,13 @@
         }
       }
 
-      // 验证签名
       if (secret && parts.length === 3) {
         var alg = header.alg;
         var expectedSig;
-        if (alg === 'HS256') {
-          expectedSig = CryptoJS.HmacSHA256(parts[0] + '.' + parts[1], secret).toString(CryptoJS.enc.Base64url);
-        } else if (alg === 'HS384') {
-          expectedSig = CryptoJS.HmacSHA384(parts[0] + '.' + parts[1], secret).toString(CryptoJS.enc.Base64url);
-        } else if (alg === 'HS512') {
-          expectedSig = CryptoJS.HmacSHA512(parts[0] + '.' + parts[1], secret).toString(CryptoJS.enc.Base64url);
-        } else {
-          showToast('暂不支持 ' + alg + ' 算法验签');
-          return;
-        }
+        if (alg === 'HS256') expectedSig = CryptoJS.HmacSHA256(parts[0] + '.' + parts[1], secret).toString(CryptoJS.enc.Base64url);
+        else if (alg === 'HS384') expectedSig = CryptoJS.HmacSHA384(parts[0] + '.' + parts[1], secret).toString(CryptoJS.enc.Base64url);
+        else if (alg === 'HS512') expectedSig = CryptoJS.HmacSHA512(parts[0] + '.' + parts[1], secret).toString(CryptoJS.enc.Base64url);
+        else { showToast('暂不支持 ' + alg + ' 算法验签'); return; }
 
         if (expectedSig === parts[2]) {
           document.getElementById('jwt-payload').textContent += '\n\n/* ✅ 签名验证通过 */';
@@ -312,9 +314,7 @@
       } else {
         showToast('JWT 解析成功');
       }
-    } catch (e) { 
-      showToast('JWT 解析失败，格式不正确'); 
-    }
+    } catch (e) { showToast('JWT 解析失败，格式不正确'); }
   });
 
   // ================= 5. 编码转换 =================
@@ -368,10 +368,7 @@
       else if (type === 'html') encodeOutput.value = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
       else if (type === 'unicode') encodeOutput.value = text.split('').map(function(c) { return '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'); }).join('');
       showToast('编码成功');
-    } catch (e) { 
-      encodeOutput.value = '❌ 编码错误'; 
-      showToast('编码失败');
-    }
+    } catch (e) { encodeOutput.value = '❌ 编码错误'; showToast('编码失败'); }
   });
 
   document.getElementById('btn-decode').addEventListener('click', function () {
@@ -385,10 +382,7 @@
       else if (type === 'html') encodeOutput.value = text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
       else if (type === 'unicode') encodeOutput.value = text.replace(/\\u([0-9a-fA-F]{4})/g, function(match, p1) { return String.fromCharCode(parseInt(p1, 16)); });
       showToast('解码成功');
-    } catch (e) { 
-      encodeOutput.value = '❌ 解码错误，请检查格式'; 
-      showToast('解码失败');
-    }
+    } catch (e) { encodeOutput.value = '❌ 解码错误，请检查格式'; showToast('解码失败'); }
   });
 
   document.getElementById('btn-swap-encode').addEventListener('click', function () {
@@ -409,7 +403,7 @@
 
   classicType.addEventListener('change', function () {
     var isCaesar = this.value === 'caesar';
-    caesarShiftWrap.style.display = isCaesar ? 'inline-block' : 'none';
+    caesarShiftWrap.style.display = isCaesar ? 'inline-flex' : 'none';
     btnClassicBrute.style.display = isCaesar ? 'inline-block' : 'none';
     if (isCaesar) classicOutLabel.textContent = '结果 (针对当前偏移量)';
     else classicOutLabel.textContent = '结果';
@@ -455,7 +449,6 @@
   btnClassicBrute.addEventListener('click', function() {
     var text = classicInput.value;
     if (!text) return showToast('请输入需要破解的密文');
-    
     var results = [];
     for (var i = 1; i <= 25; i++) {
       var decoded = text.replace(/[a-zA-Z]/g, function(c) {
@@ -467,6 +460,182 @@
     classicOutput.value = results.join('\n');
     classicOutLabel.textContent = '暴力破解结果 (1-25)';
     showToast('已列出所有偏移结果');
+  });
+
+  // ================= 7. URL 解析 (uri-js) =================
+  document.getElementById('btn-url-parse').addEventListener('click', function () {
+    var urlStr = document.getElementById('url-input').value.trim();
+    if (!urlStr) return showToast('请输入 URL');
+    
+    try {
+      var parsed = URI.parse(urlStr);
+      var tbody = document.querySelector('#url-result-table tbody');
+      tbody.innerHTML = '';
+      
+      var fields = ['scheme', 'userinfo', 'host', 'port', 'path', 'query', 'fragment'];
+      fields.forEach(function(field) {
+        if (parsed[field] !== undefined) {
+          var tr = document.createElement('tr');
+          tr.innerHTML = '<th>' + field + '</th><td>' + parsed[field] + '</td>';
+          tbody.appendChild(tr);
+        }
+      });
+
+      // 解析 Query 参数
+      if (parsed.query) {
+        var trQ = document.createElement('tr');
+        var params = new URLSearchParams(parsed.query);
+        var paramHtml = '';
+        params.forEach(function(val, key) {
+          paramHtml += '<div><b>' + key + '</b>: ' + val + '</div>';
+        });
+        trQ.innerHTML = '<th>Query 参数</th><td>' + (paramHtml || '无参数') + '</td>';
+        tbody.appendChild(trQ);
+      }
+
+      showToast('URL 解析成功');
+    } catch (e) {
+      showToast('解析失败: ' + e.message);
+    }
+  });
+
+  document.getElementById('btn-url-clear').addEventListener('click', function() {
+    document.getElementById('url-input').value = '';
+    document.querySelector('#url-result-table tbody').innerHTML = '';
+  });
+
+  // ================= 8. 证书解析 (jsrsasign) =================
+  document.getElementById('btn-cert-parse').addEventListener('click', function () {
+    var pem = document.getElementById('cert-input').value.trim();
+    if (!pem) return showToast('请粘贴证书');
+
+    try {
+      // jsrsasign 解析证书
+      var cert = new KJUR.asn1.x509.Certificate(pem);
+      var certObj = cert.getParam();
+      
+      var tbody = document.getElementById('cert-result-body');
+      tbody.innerHTML = '';
+      
+      var addRow = function(k, v) {
+        var tr = document.createElement('tr');
+        tr.innerHTML = '<th>' + k + '</th><td>' + v + '</td>';
+        tbody.appendChild(tr);
+      };
+      
+      addRow('版本 (Version)', certObj.version);
+      addRow('序列号 (Serial)', certObj.serial.number);
+      addRow('签名算法 (SigAlg)', certObj.sigalg);
+      
+      // 颁发者
+      var issuerStr = '';
+      if (certObj.issuer && certObj.issuer.array) {
+        issuerStr = certObj.issuer.array.map(function(item) {
+          return item[0].type + '=' + item[0].value;
+        }).join(', ');
+      }
+      addRow('颁发者 (Issuer)', issuerStr || '未知');
+      
+      // 主体
+      var subjectStr = '';
+      if (certObj.subject && certObj.subject.array) {
+        subjectStr = certObj.subject.array.map(function(item) {
+          return item[0].type + '=' + item[0].value;
+        }).join(', ');
+      }
+      addRow('主体 (Subject)', subjectStr || '未知');
+      
+      // 有效期
+      if (certObj.notbefore && certObj.notafter) {
+        addRow('生效时间 (Not Before)', certObj.notbefore);
+        addRow('过期时间 (Not After)', certObj.notafter);
+      }
+      
+      document.getElementById('cert-result').style.display = 'block';
+      showToast('证书解析成功');
+    } catch (e) {
+      console.error(e);
+      showToast('证书解析失败，请检查格式是否完整');
+    }
+  });
+
+  document.getElementById('btn-cert-clear').addEventListener('click', function() {
+    document.getElementById('cert-input').value = '';
+    document.getElementById('cert-result').style.display = 'none';
+  });
+
+  // ================= 9. TOTP / UUID =================
+  var totpTimer = null;
+
+  function generateTOTP(secret) {
+    // Base32 解码
+    var key = base32Decode(secret);
+    // 当前时间步长 (30秒)
+    var epoch = Math.floor(Date.now() / 1000);
+    var timeStep = Math.floor(epoch / 30);
+    
+    // 将时间步长转为 8 字节的 Hex
+    var timeHex = ('0000000000000000' + timeStep.toString(16)).slice(-16);
+    
+    // 计算 HMAC-SHA1
+    var hmac = CryptoJS.HmacSHA1(CryptoJS.enc.Hex.parse(timeHex), CryptoJS.enc.Latin1.parse(key));
+    var hmacHex = hmac.toString();
+    
+    // 动态截断 (Dynamic Truncation)
+    var offset = parseInt(hmacHex.slice(-1), 16);
+    var binCode = parseInt(hmacHex.substr(offset * 2, 8), 16) & 0x7fffffff;
+    
+    // 取后 6 位
+    var otp = (binCode % 1000000).toString();
+    return otp.padStart(6, '0');
+  }
+
+  document.getElementById('btn-totp-gen').addEventListener('click', function() {
+    var secret = document.getElementById('totp-secret').value.trim().toUpperCase();
+    if (!secret) return showToast('请输入 Base32 密钥');
+    
+    clearInterval(totpTimer);
+    
+    function update() {
+      try {
+        var code = generateTOTP(secret);
+        document.getElementById('totp-code').textContent = code;
+        
+        var now = Math.floor(Date.now() / 1000);
+        var remaining = 30 - (now % 30);
+        document.getElementById('totp-timer').textContent = remaining + ' 秒后刷新';
+      } catch(e) {
+        document.getElementById('totp-code').textContent = 'ERROR';
+        clearInterval(totpTimer);
+      }
+    }
+    
+    update();
+    totpTimer = setInterval(update, 1000);
+  });
+
+  // UUID 生成器
+  function generateUUID() {
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+      var r = Math.random() * 16 | 0, v = c === 'x' ? r : (r & 0x3 | 0x8);
+      return v.toString(16);
+    });
+  }
+
+  document.getElementById('btn-uuid-gen').addEventListener('click', function() {
+    var count = parseInt(document.getElementById('uuid-count').value) || 1;
+    var res = [];
+    for(var i=0; i<count; i++) {
+      res.push(generateUUID());
+    }
+    document.getElementById('uuid-output').value = res.join('\n');
+    showToast('已生成 ' + count + ' 个 UUID');
+  });
+
+  document.getElementById('btn-uuid-copy').addEventListener('click', function() {
+    var text = document.getElementById('uuid-output').value;
+    if (!text) return showToast('请先生成 UUID');
+    window.copyText('uuid-output');
   });
 
 })();

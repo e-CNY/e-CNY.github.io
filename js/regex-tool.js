@@ -17,7 +17,6 @@
     var text = el.value !== undefined ? el.value : el.innerHTML || el.textContent;
     if (!text) return showToast('没有可复制的内容');
     
-    // 如果包含高亮标签，需要提取纯文本
     if (el.tagName !== 'TEXTAREA') {
       text = el.textContent;
     }
@@ -25,9 +24,7 @@
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(function () {
         showToast('✅ 已复制到剪贴板');
-      }).catch(function () {
-        fallbackCopy(text);
-      });
+      }).catch(function () { fallbackCopy(text); });
     } else {
       fallbackCopy(text);
     }
@@ -52,10 +49,39 @@
     });
   });
 
+  // 内部结果视图切换
+  var resTabs = document.querySelectorAll('.rx-res-tab');
+  var resViews = document.querySelectorAll('.rx-highlight-box, .rx-table-box');
+  var currentResultView = 'highlight';
+  var currentResultText = ''; // 记录当前需要复制的文本
+
+  resTabs.forEach(function(tab) {
+    tab.addEventListener('click', function() {
+      resTabs.forEach(function(t) { t.classList.remove('active'); });
+      resViews.forEach(function(v) { v.classList.remove('active'); });
+      this.classList.add('active');
+      currentResultView = this.dataset.view;
+      document.getElementById('rx-view-' + currentResultView).classList.add('active');
+    });
+  });
+
+  document.getElementById('btn-copy-result').addEventListener('click', function() {
+    if (!currentResultText) return showToast('没有结果可复制');
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(currentResultText).then(function(){ showToast('已复制'); });
+    }
+  });
+
+  // ================= 常用预设 =================
+  document.getElementById('rx-preset').addEventListener('change', function() {
+    if (this.value) {
+      document.getElementById('rx-pattern').value = this.value;
+      document.getElementById('rx-preset').value = ''; // 重置
+    }
+  });
+
   // ================= 1. 正则测试 =================
   var rxCount = document.getElementById('rx-count');
-  var rxHighlight = document.getElementById('rx-highlight');
-  var rxGroups = document.getElementById('rx-groups');
 
   function getFlags() {
     var flags = '';
@@ -63,7 +89,19 @@
     if (document.getElementById('flag-i').checked) flags += 'i';
     if (document.getElementById('flag-m').checked) flags += 'm';
     if (document.getElementById('flag-s').checked) flags += 's';
+    if (document.getElementById('flag-x').checked) flags += 'x';
+    if (document.getElementById('flag-u').checked) flags += 'u';
     return flags;
+  }
+
+  function buildRegex(pattern, flags) {
+    if (typeof XRegExp !== 'undefined') {
+      return XRegExp(pattern, flags);
+    } else {
+      // 降级：过滤掉 XRegExp 专属 flag
+      var nativeFlags = flags.replace(/[xu]/g, '');
+      return new RegExp(pattern, nativeFlags);
+    }
   }
 
   document.getElementById('btn-regex').addEventListener('click', function () {
@@ -75,78 +113,120 @@
     if (!pattern) return showToast('请输入正则表达式');
 
     try {
-      var regex = new RegExp(pattern, flags.includes('g') ? flags : flags + 'g');
+      // 强制加上 g 标志用于测试遍历，但要注意有些用户可能只想要替换第一个
+      var execFlags = flags.includes('g') ? flags : flags + 'g';
+      var regex = buildRegex(pattern, execFlags);
       
-      // 1. 替换预览
-      if (replaceStr) {
-        try {
-          var replaced = text.replace(regex, replaceStr);
-          rxHighlight.innerHTML = escapeHtml(replaced);
-          rxCount.textContent = '替换完成';
-          rxGroups.innerHTML = '<div class="rx-group-item" style="color:#7ba05b;">✔️ 已应用替换规则</div>';
-          return;
-        } catch (e) {
-          rxHighlight.innerHTML = '<span style="color:#a8452a;">替换错误: ' + escapeHtml(e.message) + '</span>';
-          return;
-        }
-      }
-
-      // 2. 匹配高亮与捕获组
       var match;
       var count = 0;
       var lastIndex = 0;
-      var resultHtml = '';
-      var groupsHtml = '';
-      var rawRegex = new RegExp(pattern, flags); // 保留原flags以防没有g
-
-      // 防止死循环，如果没有g标志我们手动截断
-      var isGlobal = flags.includes('g');
+      var highlightHtml = '';
+      var tableHtml = '';
       
+      // 用于替换的变量收集
+      var matchesList = [];
+
       while ((match = regex.exec(text)) !== null) {
         count++;
+        matchesList.push(match);
         
-        // 拼接高亮文本
-        resultHtml += escapeHtml(text.slice(lastIndex, match.index));
-        resultHtml += '<mark>' + escapeHtml(match[0]) + '</mark>';
-        lastIndex = regex.lastIndex;
-
-        // 组装捕获组信息
-        var groupInfo = '<div class="rx-group-item"><div class="rx-group-title">匹配 #' + count + ' (位置: ' + match.index + ')</div>';
-        groupInfo += '<div class="rx-group-content"><b>完整匹配:</b> ' + escapeHtml(match[0]) + '</div>';
+        // 1. 高亮 HTML
+        highlightHtml += escapeHtml(text.slice(lastIndex, match.index));
+        highlightHtml += '<mark>' + escapeHtml(match[0]) + '</mark>';
         
+        // 2. 表格 HTML
+        var groupsHtml = '';
         if (match.length > 1) {
           for (var i = 1; i < match.length; i++) {
-            groupInfo += '<div class="rx-group-content" style="color:#7ba05b; margin-left:10px;">Group ' + i + ': ' + escapeHtml(match[i] || '(空)') + '</div>';
+            groupsHtml += '<span class="rx-group-item">$' + i + ': ' + escapeHtml(match[i] || 'null') + '</span>';
           }
         }
         if (match.groups) {
           for (var key in match.groups) {
-            groupInfo += '<div class="rx-group-content" style="color:#2563eb; margin-left:10px;">' + key + ': ' + escapeHtml(match.groups[key]) + '</div>';
+            groupsHtml += '<span class="rx-group-item" style="color:#2563eb;">$&lt;' + key + '&gt;: ' + escapeHtml(match.groups[key] || 'null') + '</span>';
           }
         }
-        groupInfo += '</div>';
-        groupsHtml += groupInfo;
+        if (!groupsHtml) groupsHtml = '<span style="color:#aaa;">无</span>';
 
-        // 如果正则没带g，匹配到一次就退出，防止死循环
-        if (!isGlobal) break;
-        
-        // 防止零宽匹配死循环
-        if (match[0].length === 0) {
-          regex.lastIndex++;
-        }
+        tableHtml += '<tr>' +
+          '<td>' + count + '</td>' +
+          '<td>' + match.index + '</td>' +
+          '<td style="font-family:monospace; font-weight:bold; color:#8a5a2b;">' + escapeHtml(match[0]) + '</td>' +
+          '<td>' + groupsHtml + '</td>' +
+          '</tr>';
+
+        lastIndex = regex.lastIndex;
+
+        if (!flags.includes('g')) break;
+        if (match[0].length === 0) regex.lastIndex++; // 防止零宽匹配死循环
       }
 
-      resultHtml += escapeHtml(text.slice(lastIndex));
-      
+      highlightHtml += escapeHtml(text.slice(lastIndex));
+
       rxCount.textContent = count;
-      rxHighlight.innerHTML = resultHtml || '无匹配项';
-      rxGroups.innerHTML = groupsHtml || '<div style="color:#8a7a5f; text-align:center;">没有捕获组信息</div>';
+      
+      // 渲染高亮
+      var viewHighlight = document.getElementById('rx-view-highlight');
+      viewHighlight.innerHTML = count > 0 ? highlightHtml : '无匹配项';
+
+      // 渲染表格
+      var tableBody = document.querySelector('#rx-table tbody');
+      tableBody.innerHTML = tableHtml;
+      document.getElementById('rx-view-table').querySelector('table').style.display = count > 0 ? 'table' : 'none';
+
+      // 渲染替换预览
+      var viewReplace = document.getElementById('rx-view-replace');
+      if (replaceStr) {
+        try {
+          // XRegExp.replace 支持替换
+          var replaced;
+          if (typeof XRegExp !== 'undefined') {
+            replaced = XRegExp.replace(text, regex, replaceStr);
+          } else {
+            replaced = text.replace(regex, replaceStr);
+          }
+          viewReplace.innerHTML = escapeHtml(replaced);
+        } catch(e) {
+          viewReplace.innerHTML = '<span style="color:#a8452a;">替换错误: ' + escapeHtml(e.message) + '</span>';
+        }
+      } else {
+        viewReplace.innerHTML = '<span style="color:#aaa;">未填写替换内容</span>';
+      }
+
+      // 更新当前复制的文本
+      if (currentResultView === 'highlight') currentResultText = text;
+      else if (currentResultView === 'replace') currentResultText = replaceStr ? (typeof XRegExp !== 'undefined' ? XRegExp.replace(text, regex, replaceStr) : text.replace(regex, replaceStr)) : '';
+      else currentResultText = tableBody.innerText;
 
     } catch (e) {
-      rxHighlight.innerHTML = '<span style="color:#a8452a;">正则语法错误: ' + escapeHtml(e.message) + '</span>';
+      document.getElementById('rx-view-highlight').innerHTML = '<span style="color:#a8452a;">正则语法错误: ' + escapeHtml(e.message) + '</span>';
       rxCount.textContent = 0;
-      rxGroups.innerHTML = '';
     }
+  });
+
+  // 监听结果 Tab 切换，更新可复制文本
+  resTabs.forEach(function(tab) {
+    tab.addEventListener('click', function() {
+      if (this.dataset.view === 'highlight') {
+        currentResultText = document.getElementById('rx-text').value;
+      } else if (this.dataset.view === 'replace') {
+        // 重新计算替换文本
+        var pattern = document.getElementById('rx-pattern').value;
+        var text = document.getElementById('rx-text').value;
+        var replaceStr = document.getElementById('rx-replace').value;
+        if(pattern && replaceStr) {
+           try {
+             var flags = getFlags();
+             var regex = buildRegex(pattern, flags.includes('g')?flags:flags+'g');
+             currentResultText = typeof XRegExp !== 'undefined' ? XRegExp.replace(text, regex, replaceStr) : text.replace(regex, replaceStr);
+           } catch(e) { currentResultText = ''; }
+        } else {
+          currentResultText = '';
+        }
+      } else {
+        currentResultText = document.querySelector('#rx-table tbody').innerText;
+      }
+    });
   });
 
   function escapeHtml(str) {
@@ -171,11 +251,8 @@
       
       var out = [];
       elements.forEach(function(el) {
-        if (mode === 'html') {
-          out.push(el.outerHTML);
-        } else {
-          out.push(el.textContent.trim());
-        }
+        if (mode === 'html') out.push(el.outerHTML);
+        else out.push(el.textContent.trim());
       });
       
       resultBox.innerHTML = out.length ? escapeHtml(out.join('\n\n')) : '无匹配项';
@@ -246,9 +323,7 @@
           line = val;
         }
 
-        if (!isDedupe || urls.indexOf(line) === -1) {
-          urls.push(line);
-        }
+        if (!isDedupe || urls.indexOf(line) === -1) urls.push(line);
       });
       
       outBox.value = urls.join('\n') || '未找到任何结果';

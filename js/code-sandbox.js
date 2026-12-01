@@ -9,7 +9,7 @@
     toastEl.textContent = msg;
     toastEl.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 1600);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 1800);
   }
 
   // ================= DOM 元素 =================
@@ -18,17 +18,18 @@
   var edJs = document.getElementById('ed-js');
   var previewFrame = document.getElementById('preview-frame');
   var consoleOutput = document.getElementById('console-output');
+  var saveStatus = document.getElementById('save-status');
   
   var numsHtml = document.getElementById('nums-html');
   var numsCss = document.getElementById('nums-css');
   var numsJs = document.getElementById('nums-js');
 
-  var STORAGE_KEY = 'code_sandbox_data_v2';
+  var STORAGE_KEY = 'code_sandbox_data_v3';
 
   // ================= 1. 初始化代码 =================
-  var defaultHtml = `<div class="box">\n  <h1>Hello 工具站!</h1>\n  <button id="btn">点我输出 Console</button>\n</div>`;
-  var defaultCss = `.box {\n  text-align: center;\n  margin-top: 50px;\n  font-family: sans-serif;\n}\nbutton {\n  padding: 10px 20px;\n  background: #7ba05b;\n  color: white;\n  border: none;\n  border-radius: 5px;\n  cursor: pointer;\n}\nbutton:hover { background: #6b8c4e; }`;
-  var defaultJs = `document.getElementById('btn').addEventListener('click', function() {\n  console.log('按钮被点击了! 当前时间:', new Date().toLocaleTimeString());\n  console.warn('这是一个警告提示');\n  console.error('这是一个错误提示 (仅演示)');\n});`;
+  var defaultHtml = `<div class="box">\n  <h1>Hello 工具站!</h1>\n  <p>此工具已引入 DOMPurify 安全库，可一键净化 HTML。</p>\n  <button id="btn">点我输出 Console</button>\n</div>`;
+  var defaultCss = `.box {\n  text-align: center;\n  margin-top: 40px;\n  font-family: sans-serif;\n}\nbutton {\n  padding: 10px 20px;\n  background: #7ba05b;\n  color: white;\n  border: none;\n  border-radius: 5px;\n  cursor: pointer;\n}\nbutton:hover { background: #6b8c4e; }`;
+  var defaultJs = `document.getElementById('btn').addEventListener('click', function() {\n  console.log('按钮被点击了!');\n  console.info('这是信息日志');\n  console.warn('这是警告');\n  console.error('这是错误');\n});`;
 
   try {
     var saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
@@ -58,7 +59,6 @@
     item.ta.addEventListener('input', function() { updateLineNums(this, item.num); });
     item.ta.addEventListener('scroll', function() { item.num.scrollTop = this.scrollTop; });
     
-    // 支持 Tab 键
     item.ta.addEventListener('keydown', function(e) {
       if (e.key === 'Tab') {
         e.preventDefault();
@@ -76,7 +76,6 @@
     var div = document.createElement('div');
     div.className = 'console-line console-' + type;
     
-    // 将对象转换为字符串
     var msg = args.map(function(arg) {
       if (typeof arg === 'object') {
         try { return JSON.stringify(arg); } catch(e) { return String(arg); }
@@ -84,13 +83,12 @@
       return String(arg);
     }).join(' ');
     
-    var prefix = type === 'error' ? '❌ ' : (type === 'warn' ? '⚠️ ' : '> ');
+    var prefix = type === 'error' ? '❌ ' : (type === 'warn' ? '⚠️ ' : (type === 'info' ? 'ℹ️ ' : '> '));
     div.textContent = prefix + msg;
     consoleOutput.appendChild(div);
     consoleOutput.scrollTop = consoleOutput.scrollHeight;
   }
 
-  // 监听来自 iframe 的 console 消息
   window.addEventListener('message', function(e) {
     if (e.data && e.data.type === 'console') {
       appendConsole(e.data.level, e.data.message);
@@ -101,25 +99,43 @@
     consoleOutput.innerHTML = '';
   });
 
-  // ================= 4. 运行与自动保存 =================
+  // ================= 4. DOMPurify HTML 净化 =================
+  document.getElementById('btn-purify-html').addEventListener('click', function() {
+    if (typeof DOMPurify === 'undefined') {
+      return showToast('DOMPurify 库未加载');
+    }
+    var raw = edHtml.value.trim();
+    if (!raw) return showToast('HTML 编辑器内容为空');
+    
+    try {
+      var clean = DOMPurify.sanitize(raw);
+      edHtml.value = clean;
+      updateLineNums(edHtml, numsHtml);
+      showToast('🛡️ HTML 已净化，危险标签和属性已被移除');
+      saveToLocal();
+    } catch(e) {
+      showToast('净化失败: ' + e.message);
+    }
+  });
+
+  // ================= 5. 运行与自动保存 =================
   function runCode() {
     var html = edHtml.value;
     var css = edCss.value;
     var js = edJs.value;
 
-    // 清理控制台
     consoleOutput.innerHTML = '';
     
-    // 安全转义 </script>
     var safeJs = js.replace(/<\/script>/gi, '<\\/script>');
 
-    // 构建注入脚本，用于拦截 console 和 error
     var interceptScript = `
       <script>
         (function() {
           var _log = console.log;
           var _warn = console.warn;
           var _error = console.error;
+          var _info = console.info;
+          var _debug = console.debug;
           
           function send(type, args) {
             var msgs = Array.prototype.slice.call(args).map(function(a) {
@@ -134,6 +150,8 @@
           console.log = function() { send('log', arguments); _log.apply(console, arguments); };
           console.warn = function() { send('warn', arguments); _warn.apply(console, arguments); };
           console.error = function() { send('error', arguments); _error.apply(console, arguments); };
+          console.info = function() { send('info', arguments); _info.apply(console, arguments); };
+          console.debug = function() { send('debug', arguments); _debug.apply(console, arguments); };
           
           window.onerror = function(msg, url, line, col, error) {
             send('error', [msg + ' (行 ' + line + ')']);
@@ -170,10 +188,11 @@
     var data = { html: edHtml.value, css: edCss.value, js: edJs.value };
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      saveStatus.style.display = 'inline-flex';
+      setTimeout(function() { saveStatus.style.display = 'none'; }, 2000);
     } catch(e) {}
   }
 
-  // 防抖自动保存
   var saveTimer = null;
   function handleInput() {
     clearTimeout(saveTimer);
@@ -181,7 +200,7 @@
   }
   [edHtml, edCss, edJs].forEach(function(el) { el.addEventListener('input', handleInput); });
 
-  // ================= 5. 工具栏交互 =================
+  // ================= 6. 工具栏交互 =================
   document.getElementById('btn-run').addEventListener('click', function() {
     runCode();
     showToast('代码已运行');
@@ -207,7 +226,7 @@
     }
   });
 
-  // 复制
+  // 复制按钮
   document.querySelectorAll('.cs-copy-btn[data-target]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var text = document.getElementById(this.dataset.target).value;
@@ -222,7 +241,7 @@
     });
   });
 
-  // ================= 6. 导出功能 =================
+  // ================= 7. 导出功能 =================
   function downloadFile(content, filename, mimeType) {
     var blob = new Blob([content], { type: mimeType });
     var url = URL.createObjectURL(blob);
@@ -240,26 +259,38 @@
     showToast('单文件 HTML 已下载');
   });
 
-  // 导出 ZIP 压缩包
+  // 导出 ZIP 压缩包 (智能化打包)
   document.getElementById('btn-download-zip').addEventListener('click', function () {
     if (typeof JSZip === 'undefined') return showToast('JSZip 库未加载');
     
     var zip = new JSZip();
-    zip.file('index.html', edHtml.value);
+    
+    // 1. 写入分离的文件
     zip.file('style.css', edCss.value);
     zip.file('script.js', edJs.value);
     
-    // 生成一个包含引用的 index.html 更好，但为了尊重用户输入，这里直接存三个原文件
-    var readme = "由工具站在线代码沙盒生成。\n包含 index.html, style.css, script.js 三个文件。";
-    zip.file('README.txt', readme);
+    // 2. 自动生成关联引用的 index.html
+    var indexHtml = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>Sandbox Export</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+${edHtml.value}
+<script src="script.js"><\/script>
+</body>
+</html>`;
+    zip.file('index.html', indexHtml);
 
     zip.generateAsync({ type: 'blob' }).then(function (content) {
       downloadFile(content, 'sandbox_export_' + Date.now() + '.zip', 'application/zip');
-      showToast('ZIP 打包已下载');
+      showToast('ZIP 打包已下载，解压即可运行');
     });
   });
 
-  // ================= 7. 快捷键与初始化 =================
+  // ================= 8. 快捷键与初始化 =================
   document.addEventListener('keydown', function(e) {
     if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'Enter')) {
       e.preventDefault();

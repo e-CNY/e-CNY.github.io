@@ -27,6 +27,7 @@
     <div class="cs-group">
       <button id="btn-run" class="cs-btn primary">▶️ 运行代码 (Ctrl+S)</button>
       <button id="btn-clear" class="cs-btn danger">🗑️ 清空全部</button>
+      <span id="save-status" style="font-size:0.8rem; color:#7ba05b; display:none; align-items:center; margin-left:10px;">✅ 草稿已保存</span>
     </div>
     <div class="cs-group">
       <button id="btn-download-merge" class="cs-btn">📦 导出单文件 HTML</button>
@@ -40,7 +41,10 @@
       <div class="cs-col">
         <div class="cs-tab-header">
           <span class="active">HTML</span>
-          <button class="cs-copy-btn" data-target="ed-html">📋 复制</button>
+          <div style="display:flex; gap:4px;">
+            <button class="cs-copy-btn" id="btn-purify-html" style="color:#8a5a2b;" title="使用 DOMPurify 清理恶意标签">🛡️ 净化</button>
+            <button class="cs-copy-btn" data-target="ed-html">📋 复制</button>
+          </div>
         </div>
         <div class="cs-editor-wrap">
           <div class="cs-line-nums" id="nums-html">1</div>
@@ -94,6 +98,8 @@
 
 <div id="toast" class="toast"></div>
 
+<!-- 引入 DOMPurify 和 JSZip -->
+<script src="../../js/libs/purify.min.js"></script>
 <script src="../../js/libs/jszip.min.js"></script>
 <script src="../../js/code-sandbox.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>

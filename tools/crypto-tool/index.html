@@ -24,12 +24,15 @@
 
 <main class="ct-layout">
   <div class="ct-tabs">
-    <button class="ct-tab active" data-target="panel-hash">🔤 哈希计算</button>
+    <button class="ct-tab active" data-target="panel-hash">🔤 哈希 / HMAC</button>
     <button class="ct-tab" data-target="panel-symmetric">🔐 对称加密</button>
     <button class="ct-tab" data-target="panel-rsa">🗝️ RSA 非对称</button>
     <button class="ct-tab" data-target="panel-jwt">🎫 JWT 解析</button>
     <button class="ct-tab" data-target="panel-encode">🔠 编码转换</button>
     <button class="ct-tab" data-target="panel-classic">🏛️ 古典密码</button>
+    <button class="ct-tab" data-target="panel-url">🌐 URL 解析</button>
+    <button class="ct-tab" data-target="panel-cert">📜 证书解析</button>
+    <button class="ct-tab" data-target="panel-gen">🔑 动态口令 / UUID</button>
   </div>
 
   <div class="ct-content">
@@ -38,7 +41,7 @@
     <div id="panel-hash" class="ct-panel active">
       <div class="ct-row">
         <label>输入文本</label>
-        <textarea id="hash-input" class="ct-textarea" rows="4" placeholder="输入需要计算哈希的文本...">Hello World</textarea>
+        <textarea id="hash-input" class="ct-textarea" rows="3" placeholder="输入需要计算哈希的文本...">Hello World</textarea>
       </div>
       <div class="ct-row">
         <label>哈希算法</label>
@@ -51,11 +54,20 @@
         </select>
         <button id="btn-hash" class="ct-btn primary">🔢 计算哈希</button>
       </div>
+      
+      <div class="ct-divider"></div>
+      
+      <div class="ct-row">
+        <label>HMAC 密钥 (可选)</label>
+        <input type="text" id="hmac-key" class="ct-input" placeholder="输入 HMAC 密钥">
+        <button id="btn-hmac" class="ct-btn">🔏 计算 HMAC</button>
+      </div>
+      
       <div class="ct-row" style="margin-bottom:0;">
         <label>计算结果 (Hex)</label>
         <button class="ct-mini-btn" onclick="copyText('hash-output')">📋 复制</button>
       </div>
-      <textarea id="hash-output" class="ct-textarea" rows="3" readonly style="font-family: monospace; word-break: break-all; background: #fdf8ec; margin-top:6px;"></textarea>
+      <textarea id="hash-output" class="ct-textarea" rows="2" readonly style="font-family: monospace; word-break: break-all; background: #fdf8ec; margin-top:6px;"></textarea>
     </div>
 
     <!-- 2. 对称加密 -->
@@ -75,16 +87,16 @@
       <div class="ct-row">
         <label>密钥 (Key)</label>
         <input type="text" id="sym-key" class="ct-input" placeholder="AES 建议 16/24/32 字符" value="1234567890123456">
-        <button id="btn-sym-randkey" class="ct-btn" title="生成随机16位密钥">🎲 随机</button>
+        <button id="btn-sym-randkey" class="ct-btn" title="生成随机密钥">🎲 随机</button>
       </div>
       <div class="ct-row" id="row-iv">
         <label>偏移量 (IV)</label>
         <input type="text" id="sym-iv" class="ct-input" placeholder="16位向量" value="abcdefghijklmnop">
-        <button id="btn-sym-randiv" class="ct-btn" title="生成随机16位IV">🎲 随机</button>
+        <button id="btn-sym-randiv" class="ct-btn" title="生成随机IV">🎲 随机</button>
       </div>
       <div class="ct-row">
         <label>输入内容</label>
-        <textarea id="sym-input" class="ct-textarea" rows="4" placeholder="要加密的文本或要解密的 Base64..."></textarea>
+        <textarea id="sym-input" class="ct-textarea" rows="3" placeholder="要加密的文本或要解密的 Base64..."></textarea>
       </div>
       <div class="ct-row">
         <button id="btn-sym-encrypt" class="ct-btn primary">🔒 加密</button>
@@ -94,7 +106,7 @@
         <label>输出结果</label>
         <button class="ct-mini-btn" onclick="copyText('sym-output')">📋 复制</button>
       </div>
-      <textarea id="sym-output" class="ct-textarea" rows="4" readonly style="margin-top:6px;"></textarea>
+      <textarea id="sym-output" class="ct-textarea" rows="3" readonly style="margin-top:6px;"></textarea>
     </div>
 
     <!-- 3. RSA 非对称 -->
@@ -127,7 +139,7 @@
       <!-- RSA 加解密 -->
       <div id="rsa-enc" class="ct-inner-panel active">
         <label>输入明文或密文 (Base64)</label>
-        <textarea id="rsa-text" class="ct-textarea" rows="3"></textarea>
+        <textarea id="rsa-text" class="ct-textarea" rows="2"></textarea>
         <div class="ct-row">
           <button id="btn-rsa-encrypt" class="ct-btn primary">公钥加密</button>
           <button id="btn-rsa-decrypt" class="ct-btn">私钥解密</button>
@@ -136,7 +148,7 @@
           <label>输出结果</label>
           <button class="ct-mini-btn" onclick="copyText('rsa-out')">📋 复制</button>
         </div>
-        <textarea id="rsa-out" class="ct-textarea" rows="3" readonly style="margin-top:6px;"></textarea>
+        <textarea id="rsa-out" class="ct-textarea" rows="2" readonly style="margin-top:6px;"></textarea>
       </div>
       
       <!-- RSA 签名验签 -->
@@ -151,14 +163,14 @@
           <label>签名结果 / 粘贴待验证签名 (Base64)</label>
           <button class="ct-mini-btn" onclick="copyText('rsa-sign-out')">📋 复制</button>
         </div>
-        <textarea id="rsa-sign-out" class="ct-textarea" rows="3" style="margin-top:6px;"></textarea>
+        <textarea id="rsa-sign-out" class="ct-textarea" rows="2" style="margin-top:6px;"></textarea>
       </div>
     </div>
 
     <!-- 4. JWT 解析 -->
     <div id="panel-jwt" class="ct-panel">
       <label>JWT Token</label>
-      <textarea id="jwt-input" class="ct-textarea" rows="3" placeholder="粘贴 eyJhbGciOi..."></textarea>
+      <textarea id="jwt-input" class="ct-textarea" rows="2" placeholder="粘贴 eyJhbGciOi..."></textarea>
       <div class="ct-row">
         <input type="text" id="jwt-secret" class="ct-input" placeholder="密钥 Secret (可选，用于验证 HS256/384/512 签名)">
         <button id="btn-jwt-parse" class="ct-btn primary">🔍 解析 JWT</button>
@@ -193,7 +205,7 @@
       </div>
       <div class="ct-row">
         <label>输入文本</label>
-        <textarea id="encode-input" class="ct-textarea" rows="4"></textarea>
+        <textarea id="encode-input" class="ct-textarea" rows="3"></textarea>
       </div>
       <div class="ct-row">
         <button id="btn-encode" class="ct-btn primary">编码 Encode</button>
@@ -204,7 +216,7 @@
         <label>结果</label>
         <button class="ct-mini-btn" onclick="copyText('encode-output')">📋 复制</button>
       </div>
-      <textarea id="encode-output" class="ct-textarea" rows="4" readonly style="margin-top:6px;"></textarea>
+      <textarea id="encode-output" class="ct-textarea" rows="3" readonly style="margin-top:6px;"></textarea>
     </div>
 
     <!-- 6. 古典密码 -->
@@ -216,14 +228,14 @@
           <option value="caesar">凯撒密码 (Caesar)</option>
           <option value="rot13">ROT13 密码</option>
         </select>
-        <span id="caesar-shift-wrap" style="display:none;">
-          <label>偏移量</label>
+        <span id="caesar-shift-wrap" style="display:none; align-items:center; gap:8px;">
+          <label style="margin:0;">偏移量</label>
           <input type="number" id="caesar-shift" value="3" min="1" max="25" style="width:60px; padding:6px; border:1px solid #ccc; border-radius:6px;">
         </span>
       </div>
       <div class="ct-row">
         <label>输入文本</label>
-        <textarea id="classic-input" class="ct-textarea" rows="4"></textarea>
+        <textarea id="classic-input" class="ct-textarea" rows="3"></textarea>
       </div>
       <div class="ct-row">
         <button id="btn-classic-encode" class="ct-btn primary">加密 / 转换</button>
@@ -234,7 +246,78 @@
         <label id="classic-out-label">结果</label>
         <button class="ct-mini-btn" onclick="copyText('classic-output')">📋 复制</button>
       </div>
-      <textarea id="classic-output" class="ct-textarea" rows="4" readonly style="margin-top:6px;"></textarea>
+      <textarea id="classic-output" class="ct-textarea" rows="3" readonly style="margin-top:6px;"></textarea>
+    </div>
+
+    <!-- 7. URL 解析 (新增) -->
+    <div id="panel-url" class="ct-panel">
+      <div class="ct-row">
+        <label>输入 URL</label>
+        <textarea id="url-input" class="ct-textarea" rows="2" placeholder="https://example.com/path?query=1#hash"></textarea>
+      </div>
+      <div class="ct-row">
+        <button id="btn-url-parse" class="ct-btn primary">🌐 解析 URL</button>
+        <button id="btn-url-clear" class="ct-btn">🗑️ 清空</button>
+      </div>
+      <table class="ct-table" id="url-result-table">
+        <thead>
+          <tr><th>组件 (Component)</th><th>内容</th></tr>
+        </thead>
+        <tbody>
+          <!-- 动态生成 -->
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 8. 证书解析 (新增) -->
+    <div id="panel-cert" class="ct-panel">
+      <div class="ct-row">
+        <label>粘贴 X.509 证书 (PEM 格式)</label>
+        <textarea id="cert-input" class="ct-textarea" rows="5" placeholder="-----BEGIN CERTIFICATE-----&#10;...&#10;-----END CERTIFICATE-----"></textarea>
+      </div>
+      <div class="ct-row">
+        <button id="btn-cert-parse" class="ct-btn primary">📜 解析证书</button>
+        <button id="btn-cert-clear" class="ct-btn">🗑️ 清空</button>
+      </div>
+      <div id="cert-result" style="display:none;">
+        <table class="ct-table">
+          <thead>
+            <tr><th>字段</th><th>内容</th></tr>
+          </thead>
+          <tbody id="cert-result-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 9. 动态口令 / UUID (新增) -->
+    <div id="panel-gen" class="ct-panel">
+      <div class="ct-tabs-inner">
+        <button class="ct-inner-tab active" data-target="gen-totp">⏱️ TOTP 动态口令</button>
+        <button class="ct-inner-tab" data-target="gen-uuid">🆔 UUID 生成器</button>
+      </div>
+      
+      <div id="gen-totp" class="ct-inner-panel active">
+        <div class="ct-row">
+          <label>Base32 密钥 (Secret)</label>
+          <input type="text" id="totp-secret" class="ct-input" placeholder="如 JBSWY3DPEHPK3PXP">
+          <button id="btn-totp-gen" class="ct-btn primary">生成口令</button>
+        </div>
+        <div style="text-align:center; margin-top:20px;">
+          <div style="font-size:0.9rem; color:#6b5d47; margin-bottom:8px;">当前动态口令 (每30秒更新)</div>
+          <div id="totp-code" style="font-size:3rem; font-family:monospace; font-weight:bold; letter-spacing:6px; color:#8a5a2b;">------</div>
+          <div style="margin-top:10px; font-size:0.85rem; color:#a8452a;" id="totp-timer">-- 秒后刷新</div>
+        </div>
+      </div>
+      
+      <div id="gen-uuid" class="ct-inner-panel">
+        <div class="ct-row">
+          <label>生成数量</label>
+          <input type="number" id="uuid-count" class="ct-input" value="1" min="1" max="100" style="width:100px;">
+          <button id="btn-uuid-gen" class="ct-btn primary">生成 UUID v4</button>
+          <button id="btn-uuid-copy" class="ct-mini-btn" style="float:none; padding:8px 12px;">📋 复制全部</button>
+        </div>
+        <textarea id="uuid-output" class="ct-textarea" rows="5" readonly></textarea>
+      </div>
     </div>
 
   </div>
@@ -242,8 +325,11 @@
 
 <div id="toast" class="toast"></div>
 
+<!-- 依赖库 -->
 <script src="../../js/libs/crypto-js.min.js"></script>
 <script src="../../js/libs/forge.min.js"></script>
+<script src="../../js/libs/jsrsasign-all-min.js"></script>
+<script src="../../js/libs/uri.all.min.js"></script>
 <script src="../../js/crypto-tool.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

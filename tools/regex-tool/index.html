@@ -37,24 +37,38 @@
       <div class="rx-split">
         <!-- 左侧输入 -->
         <div class="rx-col">
-          <div class="rx-panel-header"><span>规则与文本</span></div>
+          <div class="rx-panel-header">
+            <span>规则与文本</span>
+            <select id="rx-preset" class="rx-select" style="padding:2px 6px; font-size:0.8rem;">
+              <option value="">-- 常用正则预设 --</option>
+              <option value="^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$">邮箱地址</option>
+              <option value="https?:\/\/[^\s]+">URL 网址</option>
+              <option value="1[3-9]\d{9}">手机号 (中国大陆)</option>
+              <option value="\d{17}[\dXx]|\d{15}">身份证号</option>
+              <option value="\b(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\b">IPv4 地址</option>
+              <option value="<([a-z]+)([^>]+)*(?:>(.*)<\/\1>|\s+\/>)">HTML 标签</option>
+              <option value="\p{Han}+">连续中文字符 (需勾选 u)</option>
+            </select>
+          </div>
           
           <div class="rx-regex-bar">
             <span class="rx-slash">/</span>
-            <input type="text" id="rx-pattern" class="rx-input" placeholder="输入正则表达式">
+            <input type="text" id="rx-pattern" class="rx-input" placeholder="输入正则表达式...">
             <span class="rx-slash">/</span>
             <div class="rx-flags">
               <label title="全局匹配"><input type="checkbox" id="flag-g" checked>g</label>
               <label title="忽略大小写"><input type="checkbox" id="flag-i">i</label>
               <label title="多行模式"><input type="checkbox" id="flag-m">m</label>
               <label title="点号匹配换行"><input type="checkbox" id="flag-s">s</label>
+              <label title="XRegExp 扩展模式 (支持注释/空白)" style="color:#8a5a2b;"><input type="checkbox" id="flag-x">x</label>
+              <label title="XRegExp Unicode 属性 (\p{Han})" style="color:#8a5a2b;"><input type="checkbox" id="flag-u">u</label>
             </div>
           </div>
 
-          <textarea id="rx-text" class="rx-textarea" rows="8" placeholder="在此粘贴要测试的文本..."></textarea>
+          <textarea id="rx-text" class="rx-textarea" rows="6" placeholder="在此粘贴要测试的文本..."></textarea>
           
-          <div class="rx-panel-header" style="margin-top:16px;"><span>替换为 (可选)</span></div>
-          <input type="text" id="rx-replace" class="rx-input" style="width:100%; box-sizing:border-box; margin-bottom:12px;" placeholder="输入替换的内容，支持 $1, $2...">
+          <div class="rx-panel-header" style="margin-top:12px;"><span>替换为 (可选)</span></div>
+          <input type="text" id="rx-replace" class="rx-input" style="width:100%; box-sizing:border-box; margin-bottom:12px;" placeholder="支持 $1, $<name> 等变量">
 
           <button id="btn-regex" class="rx-btn primary">▶️ 执行匹配</button>
         </div>
@@ -62,18 +76,37 @@
         <!-- 右侧结果 -->
         <div class="rx-col">
           <div class="rx-panel-header">
-            <span>执行结果</span>
+            <div class="rx-result-tabs">
+              <button class="rx-res-tab active" data-view="highlight">高亮文本</button>
+              <button class="rx-res-tab" data-view="replace">替换预览</button>
+              <button class="rx-res-tab" data-view="table">匹配表格</button>
+            </div>
             <div class="rx-actions">
               <span class="rx-stat">匹配: <b id="rx-count">0</b></span>
-              <button class="rx-mini-btn" onclick="copyText('rx-highlight')">📋 复制结果</button>
+              <button class="rx-mini-btn" id="btn-copy-result">📋 复制</button>
             </div>
           </div>
-          <div class="rx-result-box">
-            <div id="rx-highlight" class="rx-highlight-box"></div>
-          </div>
           
-          <div class="rx-panel-header" style="margin-top:12px;"><span>捕获组详情</span></div>
-          <div id="rx-groups" class="rx-groups-box"></div>
+          <div class="rx-result-box" style="position:relative;">
+            <!-- 高亮视图 -->
+            <div id="rx-view-highlight" class="rx-highlight-box active"></div>
+            <!-- 替换视图 -->
+            <div id="rx-view-replace" class="rx-highlight-box"></div>
+            <!-- 表格视图 -->
+            <div id="rx-view-table" class="rx-table-box">
+              <table class="rx-table" id="rx-table">
+                <thead>
+                  <tr>
+                    <th width="40">#</th>
+                    <th width="50">位置</th>
+                    <th>完整匹配</th>
+                    <th>捕获组</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -172,6 +205,9 @@
 </main>
 
 <div id="toast" class="toast"></div>
+
+<!-- 引入 XRegExp -->
+<script src="../../js/libs/xregexp-all.min.js"></script>
 <script src="../../js/regex-tool.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

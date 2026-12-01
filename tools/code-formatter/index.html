@@ -24,14 +24,16 @@
 
 <main class="cf-layout">
   <div class="cf-toolbar">
-    <div class="cf-group">
+    <div class="cf-group left-group">
       <select id="cf-language" class="cf-select">
         <option value="json">JSON</option>
         <option value="javascript">JavaScript (Babel)</option>
         <option value="typescript">TypeScript</option>
         <option value="html">HTML</option>
+        <option value="xml">XML</option>
         <option value="css">CSS</option>
         <option value="scss">SCSS</option>
+        <option value="less">LESS</option>
         <option value="yaml">YAML</option>
         <option value="markdown">Markdown</option>
         <option value="sql">SQL</option>
@@ -39,14 +41,25 @@
         <option value="graphql">GraphQL</option>
       </select>
 
+      <select id="cf-engine" class="cf-select" title="选择格式化引擎">
+        <option value="prettier">Prettier (标准严格)</option>
+        <option value="js-beautify">js-beautify (高容错)</option>
+      </select>
+
       <select id="cf-indent" class="cf-select">
         <option value="2">2 空格缩进</option>
         <option value="4">4 空格缩进</option>
         <option value="tab">Tab 缩进</option>
       </select>
+
+      <select id="cf-brace-style" class="cf-select" style="display:none;" title="大括号风格 (js-beautify 专属)">
+        <option value="collapse">折叠 (if() {)</option>
+        <option value="expand">展开 (if() \n {)</option>
+        <option value="end-expand">尾部展开</option>
+      </select>
     </div>
 
-    <div class="cf-group">
+    <div class="cf-group right-group">
       <button id="btn-format" class="cf-btn primary">✨ 格式化</button>
       <button id="btn-minify" class="cf-btn">🗜️ 极限压缩</button>
       <button id="btn-copy" class="cf-btn">📋 复制</button>
@@ -83,7 +96,7 @@
 
 <div id="toast" class="toast"></div>
 
-<!-- Prettier 核心与插件（本地化引入） -->
+<!-- Prettier -->
 <script src="../../js/libs/prettier/standalone.min.js"></script>
 <script src="../../js/libs/prettier/babel.min.js"></script>
 <script src="../../js/libs/prettier/estree.min.js"></script>
@@ -94,7 +107,12 @@
 <script src="../../js/libs/prettier/markdown.min.js"></script>
 <script src="../../js/libs/prettier/graphql.min.js"></script>
 
-<!-- SQL Formatter（本地化引入） -->
+<!-- js-beautify -->
+<script src="../../js/libs/beautify.min.js"></script>
+<script src="../../js/libs/beautify-html.min.js"></script>
+<script src="../../js/libs/beautify-css.min.js"></script>
+
+<!-- SQL Formatter -->
 <script src="../../js/libs/sql-formatter.min.js"></script>
 
 <script src="../../js/code-formatter.js" defer></script>

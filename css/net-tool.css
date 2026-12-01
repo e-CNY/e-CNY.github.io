@@ -37,6 +37,8 @@
 .cidr-label { font-size: 0.75rem; color: #8a7a5f; margin-bottom: 4px; font-family: sans-serif; font-weight: bold; }
 .cidr-val { color: #8a5a2b; font-weight: bold; word-break: break-all; }
 .cidr-error { grid-column: 1 / -1; color: #a8452a; text-align: center; font-weight: bold; padding: 20px; }
+.cidr-success { grid-column: 1 / -1; color: #7ba05b; text-align: center; font-weight: bold; padding: 20px; background:#f0fdf4; border-radius:8px; border:1px solid #bbf7d0; }
+.cidr-fail { grid-column: 1 / -1; color: #a8452a; text-align: center; font-weight: bold; padding: 20px; background:#fef2f2; border-radius:8px; border:1px solid #fecaca; }
 
 /* UA Result */
 .ua-grid { padding: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
@@ -62,6 +64,20 @@
 .code-3xx { color: #2563eb; font-weight: bold; }
 .code-4xx { color: #d97706; font-weight: bold; }
 .code-5xx { color: #a8452a; font-weight: bold; }
+
+/* URL 解析组件 */
+.url-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 768px) { .url-grid { grid-template-columns: 1fr; } }
+
+.url-component-card { background: #fff; border: 1px solid #d5c7a8; border-radius: 10px; overflow: hidden; }
+.url-component-card h4 { margin: 0; padding: 10px 16px; background: #fdf8ec; border-bottom: 1px solid #d5c7a8; font-size: 0.9rem; color: #4b3f2f; }
+.url-comp-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: left; }
+.url-comp-table td, .url-comp-table th { border-bottom: 1px solid #eee; padding: 8px 16px; }
+.url-comp-table th { background: #fcfcf9; font-weight: bold; color: #6b5d47; }
+.url-comp-table tr:last-child td { border-bottom: none; }
+.url-comp-table td:first-child { color: #8a7a5f; width: 40%; font-weight: bold; }
+.url-comp-table td:last-child { color: #3d3226; font-family: monospace; word-break: break-all; }
+.url-comp-table tr:hover td { background: #f9f3e3; }
 
 /* Toast */
 .toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%) translateY(20px); background: rgba(61, 50, 38, 0.92); color: #fff; padding: 8px 16px; border-radius: 6px; font-size: 0.85rem; opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; z-index: 9999; max-width: 80vw; text-align: center; word-break: break-all; }

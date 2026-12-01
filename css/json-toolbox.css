@@ -105,6 +105,25 @@
 .diff-line-remove { background-color: #fee2e2; color: #991b1b; }
 .diff-line-neutral { color: #475569; background: #fff; }
 
+/* --- 文本对比：编辑框内红绿行内高亮（叠加层，原有规则不动） --- */
+.jt-diff-hl-wrap { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.jt-diff-hl {
+  position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  margin: 0; padding: 12px 12px 12px 49px; border: 1px solid transparent; border-radius: 8px;
+  background: #fff; color: transparent;
+  font-family: monospace; font-size: .85rem; line-height: 1.5;
+  white-space: pre; overflow-wrap: normal; overflow: hidden;
+  pointer-events: none; z-index: 0;
+}
+/* 让高亮色块撑满整行，观感与右侧文本对比一致 */
+.jt-diff-hl .jt-diff-hl-add,
+.jt-diff-hl .jt-diff-hl-remove { display: inline-block; min-width: 1px; }
+.jt-diff-hl-wrap .editor-wrapper { position: relative; z-index: 1; background: transparent; }
+.jt-diff-hl-wrap .editor-wrapper textarea { background: transparent; color: #3d3226; }
+.jt-diff-hl-wrap .line-numbers { background: #f5ecd5; }
+.jt-diff-hl-add { background-color: #dcfce7; border-radius: 2px; }
+.jt-diff-hl-remove { background-color: #fee2e2; border-radius: 2px; }
+
 /* TS 面板专用工具栏样式 */
 .ts-toolbar-options { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; background: #fdf8ec; padding: 8px 12px; border-radius: 6px; border: 1px solid #d5c7a8; flex: 1; }
 .ts-toolbar-options label { font-size: 0.85rem; color: #3d3226; display: flex; align-items: center; gap: 4px; cursor: pointer; margin: 0; font-weight: normal;}

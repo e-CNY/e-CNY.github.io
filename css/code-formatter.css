@@ -1,13 +1,46 @@
 .cf-layout { max-width: 1200px; margin: 0 auto; padding: 0 16px 32px; height: calc(100vh - 130px); display: flex; flex-direction: column; }
 @media (max-width: 768px) { .cf-layout { height: auto; } }
 
-/* 工具栏 */
-.cf-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; background: #f9f3e3; padding: 12px 16px; border-radius: 12px; border: 1px solid #ddcfb3; flex-shrink: 0; }
-.cf-group { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+/* 工具栏：强制左右分区不跳动 */
+.cf-toolbar { 
+  display: flex; 
+  justify-content: space-between; 
+  align-items: flex-start; 
+  gap: 12px; 
+  margin-bottom: 16px; 
+  background: #f9f3e3; 
+  padding: 12px 16px; 
+  border-radius: 12px; 
+  border: 1px solid #ddcfb3; 
+  flex-shrink: 0; 
+  flex-wrap: nowrap; /* 禁止整体自动换行导致按钮掉下去 */
+}
+
+.cf-group.left-group { 
+  display: flex; 
+  gap: 10px; 
+  align-items: center; 
+  flex-wrap: wrap; /* 左侧元素多了允许在内部换行，不影响右侧 */
+  flex: 1; 
+}
+
+.cf-group.right-group { 
+  display: flex; 
+  gap: 10px; 
+  align-items: center; 
+  flex-shrink: 0; /* 绝对不允许右侧按钮被压缩或换行 */
+  flex-wrap: nowrap;
+}
+
+@media (max-width: 900px) {
+  .cf-toolbar { flex-wrap: wrap; } /* 屏幕极小才允许整体换行 */
+  .cf-group.left-group, .cf-group.right-group { width: 100%; justify-content: flex-start; }
+}
+
 .cf-select { padding: 8px 12px; border: 1px solid #d5c7a8; border-radius: 8px; background: #fff; font-size: .9rem; font-weight: bold; color: #3d3226; outline: none; cursor: pointer; }
 .cf-select:focus { border-color: #8a5a2b; }
 
-.cf-btn { padding: 8px 16px; border-radius: 8px; border: 1px solid #d5c7a8; background: #fff; color: #3d3226; font-size: .9rem; font-weight: 600; cursor: pointer; transition: all .15s; outline: none; }
+.cf-btn { padding: 8px 16px; border-radius: 8px; border: 1px solid #d5c7a8; background: #fff; color: #3d3226; font-size: .9rem; font-weight: 600; cursor: pointer; transition: all .15s; outline: none; white-space: nowrap; }
 .cf-btn:hover { background: #f5ecd5; border-color: #b08a5a; }
 .cf-btn.primary { background: #7ba05b; color: #fff; border-color: #7ba05b; }
 .cf-btn.primary:hover { background: #6b8c4e; }
@@ -30,7 +63,7 @@
 #cf-status.error { color: #a8452a; }
 #cf-status.success { color: #7ba05b; font-weight: bold; }
 
-/* 编辑器包裹（包含行号） */
+/* 编辑器包裹 */
 .cf-editor-wrap { flex: 1; display: flex; overflow: hidden; background: #fff; }
 .cf-line-numbers { width: 42px; flex-shrink: 0; background: #f5ecd5; text-align: right; padding: 16px 8px; color: #8a7a5f; font-family: 'Consolas', 'Courier New', monospace; font-size: .85rem; line-height: 1.6; user-select: none; overflow: hidden; border-right: 1px solid #d5c7a8; white-space: pre; }
 .cf-textarea { flex: 1; padding: 16px; border: none; resize: none; font-family: 'Consolas', 'Courier New', monospace; font-size: .95rem; line-height: 1.6; outline: none; color: #3d3226; white-space: pre; overflow: auto; tab-size: 2; }

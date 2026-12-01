@@ -5,7 +5,7 @@
 
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>文本处理工具箱 · 工具站</title>
+<title>文本与文件处理工具箱 · 工具站</title>
 <link rel="stylesheet" href="../../css/global.css">
 <link rel="stylesheet" href="../../css/text-toolbox.css">
 </head>
@@ -23,8 +23,16 @@
 </div>
 
 <main class="tt-layout" style="padding-top: 0;">
-  <div class="tt-container">
-    
+  
+  <!-- 顶部模式切换 -->
+  <div class="tt-mode-tabs">
+    <button class="tt-mode-btn active" data-mode="single">📝 单文本处理</button>
+    <button class="tt-mode-btn" data-mode="batch">📁 批量文件处理 (100种格式)</button>
+    <button class="tt-mode-btn" data-mode="diff">📊 文本对比</button>
+  </div>
+
+  <!-- ================= 单文本处理模式 ================= -->
+  <div class="tt-mode-content active" id="mode-single">
     <!-- 顶部工具栏 -->
     <div class="tt-toolbar">
       
@@ -38,8 +46,11 @@
         <button type="button" class="tt-btn" onclick="txtShuffle()">打乱</button>
         <button type="button" class="tt-btn" onclick="txtLineNumber()">加行号</button>
         <button type="button" class="tt-btn" onclick="txtRemoveEmpty()">去空行</button>
+        <button type="button" class="tt-btn" onclick="txtKeepEmpty()">保留空行</button>
         <button type="button" class="tt-btn" onclick="txtMergeLines()">合并一行</button>
+        <button type="button" class="tt-btn" onclick="txtMergeOneLine()">合并为一行</button>
         <button type="button" class="tt-btn" onclick="txtReverseLines()">反转行序</button>
+        <button type="button" class="tt-btn danger" id="btn-undo-inline" title="撤销上一次原地修改">↺ 撤销</button>
       </div>
 
       <!-- 文本转换 -->
@@ -50,6 +61,7 @@
         <button type="button" class="tt-btn" onclick="txtCase('title')">首字母大写</button>
         <button type="button" class="tt-btn" onclick="txtCase('toggle')">大小写反转</button>
         <button type="button" class="tt-btn" onclick="txtReverse()">字符反转</button>
+        <button type="button" class="tt-btn" onclick="txtReverseChar()">反转字符</button>
         <button type="button" class="tt-btn" onclick="txtFullHalf('half')">全转半</button>
         <button type="button" class="tt-btn" onclick="txtFullHalf('full')">半转全</button>
         <button type="button" class="tt-btn" onclick="txtNaming('camel')">camelCase</button>
@@ -80,9 +92,52 @@
         <button type="button" class="tt-btn" onclick="txtRegexReplace()">正则替换</button>
         <button type="button" class="tt-btn" onclick="txtRegexExtract()">正则提取</button>
         <button type="button" class="tt-btn" onclick="txtWordFrequency()">词频统计</button>
-        <button type="button" class="tt-btn" onclick="txtWrap()">加双引号</button>
-        <button type="button" class="tt-btn" onclick="txtAddPrefixSuffix('prefix')">加前缀</button>
-        <button type="button" class="tt-btn" onclick="txtAddPrefixSuffix('suffix')">加后缀</button>
+        <button type="button" class="tt-btn" onclick="txtQuoteLines()">加双引号</button>
+        <button type="button" class="tt-btn" onclick="txtUnquoteLines()">去双引号</button>
+        <button type="button" class="tt-btn" onclick="txtAddPrefixInline()">加前缀</button>
+        <button type="button" class="tt-btn" onclick="txtAddSuffixInline()">加后缀</button>
+      </div>
+
+      <!-- JSON / CSV（直接改到输入区） -->
+      <div class="tt-group">
+        <span class="tt-group-title">JSON/CSV</span>
+        <button type="button" class="tt-btn" onclick="txtJsonFormat()">JSON格式化</button>
+        <button type="button" class="tt-btn" onclick="txtJsonMinify()">JSON压缩</button>
+        <button type="button" class="tt-btn" onclick="txtCsvToJson()">CSV→JSON</button>
+        <button type="button" class="tt-btn" onclick="txtJsonToCsv()">JSON→CSV</button>
+        <input type="text" class="tt-input" id="param-csv-sep" value="," placeholder="CSV分隔符" style="width:90px;">
+        <span class="tt-btn" id="json-hint" style="border:none;background:transparent;cursor:default;padding:0 4px;"></span>
+      </div>
+
+      <!-- 换行符 / BOM -->
+      <div class="tt-group">
+        <span class="tt-group-title">换行/BOM</span>
+        <button type="button" class="tt-btn" onclick="txtCrlf2Lf()">CRLF→LF</button>
+        <button type="button" class="tt-btn" onclick="txtLf2Crlf()">LF→CRLF</button>
+        <button type="button" class="tt-btn" onclick="txtAddBom()">加BOM</button>
+        <button type="button" class="tt-btn" onclick="txtRemoveBom()">去BOM</button>
+      </div>
+
+      <!-- 拆分 / 目录树 / 模板（作用于 ④ 中选中的文件夹） -->
+      <div class="tt-group">
+        <span class="tt-group-title">拆分/生成</span>
+        <input type="number" class="tt-input" id="param-n" value="100" min="1" placeholder="每N行" style="width:80px;">
+        <button type="button" class="tt-btn" onclick="txtSplitLines()">按N行拆分</button>
+        <button type="button" class="tt-btn" onclick="txtExportTree()">导出目录树</button>
+        <input type="text" class="tt-input" id="param-exts" placeholder="扩展名过滤,空=全部" style="width:150px;">
+        <button type="button" class="tt-btn" onclick="txtTemplateBatch()">模板批量生成</button>
+        <input type="text" class="tt-input" id="param-tplext" value="txt" placeholder="生成文件后缀" style="width:90px;">
+      </div>
+
+      <!-- 参数行 -->
+      <div class="tt-group">
+        <span class="tt-group-title">参数</span>
+        <input type="text" class="tt-input" id="param-text" placeholder="模板/分隔符，可插入 {n} {num} {date}">
+        <button type="button" class="tt-btn" onclick="txtInsertParam('{n}')">{n}</button>
+        <button type="button" class="tt-btn" onclick="txtInsertParam('{num}')">{num}</button>
+        <button type="button" class="tt-btn" onclick="txtInsertParam('{date}')">{date}</button>
+        <button type="button" class="tt-btn primary" id="btn-param-apply">应用参数</button>
+        <textarea id="param-tpl" placeholder="模板内容，支持 {{name}} {{ext}} {{path}} {{content}}" style="width:260px;height:34px;resize:vertical;"></textarea>
       </div>
 
       <!-- 编码与导出 -->
@@ -140,6 +195,226 @@
       </div>
     </div>
   </div>
+
+  <!-- ================= 批量文件处理模式 ================= -->
+  <div class="tt-mode-content" id="mode-batch">
+    
+    <!-- 拖拽上传区 -->
+    <div class="tt-batch-upload" id="batch-drop-zone">
+      <input type="file" id="batch-file-input" webkitdirectory directory multiple hidden>
+      <input type="file" id="batch-file-input-multi" multiple hidden>
+      <div class="tt-batch-upload-icon">📁</div>
+      <div class="tt-batch-upload-text">
+        <strong>点击选择文件夹</strong> 或直接拖拽文件夹到此处<br>
+        <small>需替换/重命名的文件将在浏览器本地处理，绝不上传服务器</small>
+      </div>
+    </div>
+    <div class="tt-batch-stats" id="batch-stats" style="display: none;">
+      <span>已加载：<b id="batch-file-count">0</b> 个文件，共 <b id="batch-file-size">0</b> MB</span>
+      <button type="button" class="tt-btn danger" id="btn-batch-clear">✕ 清除文件</button>
+    </div>
+
+    <!-- 操作卡片区 -->
+    <div class="tt-batch-grid">
+      <!-- 左侧：内容替换 -->
+      <div class="tt-section">
+        <h3>① 批量替换内容 (100种文本)</h3>
+        <label>选择格式分组</label>
+        <select id="batch-group" class="tt-input"></select>
+        <label style="margin-top:8px;">精确格式</label>
+        <select id="batch-ext" class="tt-input"></select>
+        
+        <label style="margin-top:8px;">原文本</label>
+        <input type="text" id="batch-find" class="tt-input" placeholder="要查找的内容">
+        <label style="margin-top:8px;">替换文本 (留空即删除)</label>
+        <input type="text" id="batch-replace" class="tt-input" placeholder="替换为...">
+        
+        <div class="tt-batch-checks" style="margin-top:10px;">
+          <label><input type="checkbox" id="batch-regex"> 使用正则</label>
+          <label><input type="checkbox" id="batch-case" checked> 区分大小写</label>
+          <label><input type="checkbox" id="batch-skip-min" checked> 跳过 .min.*</label>
+          <label><input type="checkbox" id="batch-dry" checked> 干跑预览(不写入)</label>
+          <label><input type="checkbox" id="batch-bak" checked> 备份(本次会话)</label>
+        </div>
+        <button class="tt-btn primary" id="btn-run-batch-replace" style="width:100%; margin-top:12px;">▶ 执行 / 预览替换</button>
+        <button class="tt-btn" id="btn-undo-replace" style="width:100%; margin-top:8px;">↺ 撤销上次替换(用备份还原)</button>
+      </div>
+
+      <!-- 右侧：文件重命名 -->
+      <div class="tt-section">
+        <h3>② 批量重命名文件</h3>
+        <div class="tt-row">
+          <div><label>扩展名过滤(逗号分隔,空=全部)</label><input type="text" id="batch-exts" class="tt-input" placeholder="如: txt,md"></div>
+          <div><label>文件名包含</label><input type="text" id="batch-contains" class="tt-input" placeholder="留空=全部"></div>
+        </div>
+        <div class="tt-row" style="margin-top:8px;">
+          <div><label>排除文件(逗号分隔)</label><input type="text" id="batch-exclude" class="tt-input" value="xxx.txt"></div>
+        </div>
+        <div class="tt-row" style="margin-top:8px;">
+          <div><label>原文本</label><input type="text" id="batch-find2" class="tt-input" placeholder="文件名中查找"></div>
+          <div><label>→ 新文本</label><input type="text" id="batch-repl2" class="tt-input" placeholder="替换为"></div>
+        </div>
+        <div class="tt-row" style="margin-top:8px;">
+          <div><label>前缀</label><input type="text" id="batch-prefix" class="tt-input" placeholder="如: img_"></div>
+          <div><label>后缀</label><input type="text" id="batch-suffix" class="tt-input" placeholder="如: _final"></div>
+        </div>
+        <div class="tt-row" style="margin-top:8px;">
+          <div><label>统一扩展名(空=保持)</label><input type="text" id="batch-extnew" class="tt-input" placeholder="如: txt"></div>
+          <div>
+            <label>大小写</label>
+            <select id="batch-case2" class="tt-input">
+              <option value="keep">不变</option>
+              <option value="lower">小写</option>
+              <option value="upper">大写</option>
+              <option value="title">首字母大写</option>
+            </select>
+          </div>
+        </div>
+        <div class="tt-row" style="margin-top:8px;">
+          <div><label>起始序号</label><input type="number" id="batch-start" class="tt-input" value="1"></div>
+          <div><label>格式 (如 _{:03d})</label><input type="text" id="batch-numfmt" class="tt-input" value="_{:03d}"></div>
+        </div>
+        <div class="tt-batch-checks" style="margin-top:10px;">
+          <label><input type="checkbox" id="batch-discard"> 完全丢弃原文件名</label>
+          <label><input type="checkbox" id="batch-addnum"> 追加序号在末尾</label>
+        </div>
+        <label style="margin-top:8px;">占位符：{n}=原名, {num}=序号, {date}=日期</label>
+        <button class="tt-btn primary" id="btn-run-batch-rename" style="width:100%; margin-top:12px;">▶ 预览并批量重命名</button>
+      </div>
+
+      <!-- ④-A 编码与格式 -->
+      <div class="tt-section">
+        <h3>④-A 编码转换 / 换行符 / BOM</h3>
+        <div class="tt-row">
+          <div>
+            <label>目标编码</label>
+            <select id="enc-target" class="tt-input">
+              <option value="utf-8">UTF-8</option>
+              <option value="gbk">GBK</option>
+            </select>
+          </div>
+          <div>
+            <label>换行符</label>
+            <select id="enc-newline" class="tt-input">
+              <option value="keep">保持</option>
+              <option value="lf">LF (Unix)</option>
+              <option value="crlf">CRLF (Windows)</option>
+            </select>
+          </div>
+          <div>
+            <label>BOM</label>
+            <select id="enc-bom" class="tt-input">
+              <option value="keep">保持</option>
+              <option value="add">添加 BOM</option>
+              <option value="remove">去除 BOM</option>
+            </select>
+          </div>
+        </div>
+        <label style="margin-top:8px;">作用于上方已加载的、匹配当前格式分组的文件；单段文本的换行/BOM 在 ③ 单文本处理。</label>
+        <button class="tt-btn primary" id="btn-run-encoding" style="width:100%; margin-top:12px;">▶ 执行编码转换</button>
+      </div>
+
+      <!-- ④-B 合并文本文件 -->
+      <div class="tt-section">
+        <h3>④-B 合并文本文件 (按所选目录，按名称排序合并为一个文件)</h3>
+        <div class="tt-row">
+          <div><label>扩展名(逗号分隔,空=全部)</label><input type="text" id="merge-exts" class="tt-input" value=".txt,.md"></div>
+          <div><label>输出文件名</label><input type="text" id="merge-name" class="tt-input" value="merged.txt"></div>
+        </div>
+        <div class="tt-batch-checks" style="margin-top:10px;">
+          <label><input type="checkbox" id="merge-header" checked> 保存文件信息头(===== 文件名 =====)</label>
+        </div>
+        <div class="tt-batch-checks" style="margin-top:6px;">
+          <label><input type="radio" name="merge-layout" id="merge-horizontal" value="h" checked> 横向(每个文件拼成一行)</label>
+          <label><input type="radio" name="merge-layout" id="merge-vertical" value="v"> 纵向(保留原换行)</label>
+        </div>
+        <div class="tt-batch-checks" style="margin-top:6px;">
+          <label><input type="checkbox" id="merge-hspace" checked> 横向时用空格分隔(取消则直接相连)</label>
+          <label><input type="checkbox" id="merge-vblank" checked> 纵向时文件之间加空行</label>
+        </div>
+        <label style="margin-top:8px;">支持任何文本类格式（.txt .md .csv .json .log 等），扩展名留空=全部可文本编辑。横向/纵向为单选，不会冲突。</label>
+        <label style="margin-top:4px;">说明：以上作用于目录。单段文本的 JSON/CSV、拆分、目录树导出、模板生成已移到 ③ 单文本处理。</label>
+        <button class="tt-btn primary" id="btn-run-merge" style="width:100%; margin-top:12px;">▶ 执行合并</button>
+      </div>
+    </div>
+
+    <!-- 日志展示 -->
+    <div class="tt-section" style="flex: 1; display: flex; flex-direction: column; min-height: 150px;">
+      <h3>运行日志与预览</h3>
+      <div class="tt-batch-log" id="batch-log"></div>
+    </div>
+
+    <!-- 底部导出悬浮栏 (仅在有结果时显示) -->
+    <div class="tt-batch-footer" id="batch-footer" style="display: none;">
+      <span class="tt-batch-footer-text">✅ 处理完成</span>
+      <button type="button" class="tt-btn primary" id="btn-batch-download">📦 打包下载处理后的文件 (ZIP)</button>
+    </div>
+  </div>
+
+  <!-- ================= 文本对比模式 ================= -->
+  <div class="tt-mode-content" id="mode-diff">
+    <div class="tt-section tt-diff-card" style="flex: 1; min-height: 0;">
+      <h3>📊 文本对比 (diff.min.js 零依赖 · 双栏高亮 · 相似度)</h3>
+
+      <!-- 文件 A / B 行 -->
+      <div class="tt-diff-file-row">
+        <label>文件 A：</label>
+        <input type="text" class="tt-input" id="diff-file-a" placeholder="选择文件 A，或直接在下方编辑框输入/粘贴">
+        <button type="button" class="tt-btn" id="btn-diff-pick-a">浏览…</button>
+        <input type="file" id="diff-input-a" hidden>
+      </div>
+      <div class="tt-diff-file-row">
+        <label>文件 B：</label>
+        <input type="text" class="tt-input" id="diff-file-b" placeholder="选择文件 B，或直接在下方编辑框输入/粘贴">
+        <button type="button" class="tt-btn" id="btn-diff-pick-b">浏览…</button>
+        <input type="file" id="diff-input-b" hidden>
+      </div>
+
+      <!-- 双编辑框 + 高亮层 -->
+      <div class="tt-diff-editors">
+        <div class="tt-diff-col">
+          <div class="tt-diff-col-head"><label>文本 1 (A)</label><span class="tt-stat" id="diff-stat-a">0 字 / 0 行</span></div>
+          <div class="tt-diff-editor-wrap">
+            <pre class="tt-diff-highlight" id="diff-hl-a"></pre>
+            <textarea id="diff-text-a" spellcheck="false" placeholder="文本 A 内容..."></textarea>
+          </div>
+        </div>
+        <div class="tt-diff-col">
+          <div class="tt-diff-col-head"><label>文本 2 (B)</label><span class="tt-stat" id="diff-stat-b">0 字 / 0 行</span></div>
+          <div class="tt-diff-editor-wrap">
+            <pre class="tt-diff-highlight" id="diff-hl-b"></pre>
+            <textarea id="diff-text-b" spellcheck="false" placeholder="文本 B 内容..."></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- 选项行 -->
+      <div class="tt-diff-opts">
+        <span class="tt-group-title">对比粒度：</span>
+        <label><input type="radio" name="diff-gran" id="diff-by-line" value="line" checked> 按行</label>
+        <label><input type="radio" name="diff-gran" id="diff-by-char" value="char"> 按字符</label>
+        <label><input type="checkbox" id="diff-ignore-ws"> 忽略空白</label>
+        <label><input type="checkbox" id="diff-ignore-case"> 忽略大小写</label>
+        <span class="tt-diff-sim">相似度：<b id="diff-sim">—</b></span>
+      </div>
+
+      <!-- 按钮行 -->
+      <div class="tt-diff-btns">
+        <button type="button" class="tt-btn primary" id="btn-run-diff">▶ 执行对比</button>
+        <button type="button" class="tt-btn" id="btn-diff-export-txt">导出对比报告(TXT)</button>
+        <button type="button" class="tt-btn" id="btn-diff-export-html">导出并排HTML</button>
+        <button type="button" class="tt-btn danger" id="btn-diff-clear">清空</button>
+      </div>
+
+      <!-- 差异结果 -->
+      <label style="margin-top:10px;">差异结果（<span class="log-ok">绿=新增</span> / <span class="log-err">红=删除</span> / <span class="log-warn">橙=改动</span>）</label>
+      <div class="tt-batch-log tt-diff-result" id="diff-result"></div>
+
+      <!-- 本页独立日志 -->
+      <div class="tt-batch-log tt-diff-log" id="diff-log"></div>
+    </div>
+  </div>
+
 </main>
 
 <!-- 通用弹窗 -->
@@ -157,8 +432,13 @@
 <div id="toast" class="toast"></div>
 <input type="file" id="file-input" accept=".txt,.md,.csv,.json,.xml,.html" hidden>
 
+<!-- 依赖库 -->
 <script src="../../js/libs/he.js"></script>
 <script src="../../js/libs/lodash.min.js"></script>
+<script src="../../js/libs/jszip.min.js"></script>
+<script src="../../js/libs/FileSaver.min.js"></script>
+<script src="../../js/libs/diff.min.js"></script>
+
 <script src="../../js/text-toolbox.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

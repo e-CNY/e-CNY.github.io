@@ -27,14 +27,20 @@
     <button class="nt-tab active" data-target="panel-cidr">🌐 CIDR 子网计算</button>
     <button class="nt-tab" data-target="panel-ua">🕵️ UA 浏览器检测</button>
     <button class="nt-tab" data-target="panel-http">🚦 HTTP 状态码</button>
+    <button class="nt-tab" data-target="panel-url">🔗 URL 参数解析</button>
   </div>
 
   <div class="nt-content">
-    <!-- ================= 1. CIDR 计算 ================= -->
+    <!-- ================= 1. CIDR 计算 (ipaddr.js) ================= -->
     <div id="panel-cidr" class="nt-panel active">
       <div class="nt-row">
-        <input type="text" id="cidr-input" class="nt-input" placeholder="输入 IPv4 / CIDR，如 192.168.1.0/24" value="192.168.1.0/24">
+        <input type="text" id="cidr-input" class="nt-input" placeholder="输入 IPv4/IPv6 CIDR，如 192.168.1.0/24 或 2001:db8::/32" value="192.168.1.0/24">
         <button id="btn-cidr" class="nt-btn primary">计算</button>
+      </div>
+
+      <div class="nt-row" style="margin-top: -8px; align-items: center;">
+        <input type="text" id="cidr-check-ip" class="nt-input" placeholder="可选：检测此 IP 是否在子网内，如 192.168.1.100">
+        <button id="btn-cidr-check" class="nt-btn">检测归属</button>
       </div>
       
       <div class="nt-card">
@@ -48,7 +54,7 @@
       </div>
     </div>
 
-    <!-- ================= 2. UA 检测 ================= -->
+    <!-- ================= 2. UA 检测 (ua-parser-js) ================= -->
     <div id="panel-ua" class="nt-panel">
       <div class="nt-row" style="flex-direction: column; align-items: stretch; gap: 8px;">
         <label style="font-size:0.85rem; font-weight:bold; color:#4b3f2f;">User-Agent 字符串 (已自动填入当前浏览器)</label>
@@ -94,10 +100,53 @@
       </div>
     </div>
 
+    <!-- ================= 4. URL 参数解析 (uri-js + qs) ================= -->
+    <div id="panel-url" class="nt-panel">
+      <div class="nt-row">
+        <input type="text" id="url-input" class="nt-input" placeholder="输入完整 URL，如 https://example.com/path?name=js&age=18#hash" value="https://www.example.com/search?q=hello+world&source=chrome&ie=utf-8#result">
+        <button id="btn-url" class="nt-btn primary">解析</button>
+      </div>
+
+      <div class="url-grid">
+        <div class="url-component-card">
+          <h4>🔗 基础组件</h4>
+          <table class="url-comp-table" id="url-base-table">
+            <tr><td>协议 (Protocol)</td><td id="url-protocol">-</td></tr>
+            <tr><td>主机名 (Host)</td><td id="url-host">-</td></tr>
+            <tr><td>端口 (Port)</td><td id="url-port">-</td></tr>
+            <tr><td>路径 (Path)</td><td id="url-path">-</td></tr>
+            <tr><td>锚点 (Fragment)</td><td id="url-fragment">-</td></tr>
+          </table>
+        </div>
+        
+        <div class="url-component-card">
+          <h4>📋 查询参数 (Query Parameters) <button class="nt-mini-btn" onclick="copyQueryJson()" style="float:right;">📋 复制 JSON</button></h4>
+          <table class="url-comp-table" id="url-query-table">
+            <thead><tr><th>键 (Key)</th><th>值 (Value)</th></tr></thead>
+            <tbody><tr><td colspan="2" style="text-align:center;color:#aaa;">暂无参数</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="nt-card" style="margin-top:12px;">
+        <div class="nt-card-header">
+          <span>📄 参数 JSON (qs 解析)</span>
+        </div>
+        <textarea id="url-query-json" class="nt-textarea" rows="4" readonly style="border:none;border-radius:0;margin:0;background:#fdfcf9;font-size:0.85rem;"></textarea>
+      </div>
+    </div>
+
   </div>
 </main>
 
 <div id="toast" class="toast"></div>
+
+<!-- 引入依赖库 -->
+<script src="../../js/libs/ipaddr.min.js"></script>
+<script src="../../js/libs/ua-parser.min.js"></script>
+<script src="../../js/libs/uri.all.min.js"></script>
+<script src="../../js/libs/qs.js"></script>
+
 <script src="../../js/net-tool.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

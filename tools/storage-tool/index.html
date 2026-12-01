@@ -26,6 +26,7 @@
   <div class="st-tabs">
     <button class="st-tab active" data-target="panel-local">💾 LocalStorage</button>
     <button class="st-tab" data-target="panel-session">⏳ SessionStorage</button>
+    <button class="st-tab" data-target="panel-cookie">🍪 Cookie</button>
   </div>
 
   <div class="st-content">
@@ -92,6 +93,20 @@
       <textarea id="modal-value" class="st-textarea" rows="6" placeholder="请输入值。如果是 JSON 格式，系统会自动校验并格式化。"></textarea>
       <div id="json-hint" style="font-size:0.75rem; color:#7ba05b; margin-top:4px; display:none;">✅ 有效的 JSON 格式</div>
       <div id="json-error" style="font-size:0.75rem; color:#a8452a; margin-top:4px; display:none;">❌ 无效的 JSON 格式</div>
+      
+      <!-- Cookie 专属配置 -->
+      <div id="cookie-options" style="display: none; margin-top: 10px; flex-direction: column; gap: 8px;">
+        <div style="display: flex; gap: 10px;">
+          <div style="flex: 1;">
+            <label>过期时间 (天)</label>
+            <input type="number" id="modal-expires" class="st-input" placeholder="留空为会话" min="1">
+          </div>
+          <div style="flex: 1;">
+            <label>路径 (Path)</label>
+            <input type="text" id="modal-path" class="st-input" value="/" placeholder="/">
+          </div>
+        </div>
+      </div>
     </div>
     <div class="st-modal-footer">
       <button class="st-btn" onclick="closeModal()">取消</button>
@@ -117,6 +132,7 @@
 
 <div id="toast" class="toast"></div>
 
+<script src="../../js/libs/js.cookie.min.js"></script>
 <script src="../../js/storage-tool.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

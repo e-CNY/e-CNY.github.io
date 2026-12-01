@@ -27,11 +27,12 @@
 .rx-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
 .rx-input { flex: 1; padding: 10px 14px; border: 1px solid #d5c7a8; border-radius: 8px; background: #fff; font-size: .9rem; outline: none; font-family: inherit; transition: border-color 0.15s; }
 .rx-input:focus, .rx-textarea:focus { border-color: #8a5a2b; box-shadow: 0 0 0 2px rgba(138,90,43,.1); }
+.rx-select { border: 1px solid #d5c7a8; border-radius: 6px; background: #fff; color: #3d3226; outline: none; cursor: pointer; font-weight: 600; }
 .rx-slash { color: #8a5a2b; font-weight: bold; font-family: monospace; font-size: 1.2rem; }
 
 /* Regex Bar */
 .rx-regex-bar { display: flex; align-items: center; gap: 6px; background: #fff; padding: 4px 12px; border: 1px solid #d5c7a8; border-radius: 8px; margin-bottom: 10px; }
-.rx-regex-bar .rx-input { border: none; padding: 6px 4px; box-shadow: none !important; border-radius: 0; }
+.rx-regex-bar .rx-input { border: none; padding: 6px 4px; box-shadow: none !important; border-radius: 0; font-family: Consolas, monospace; }
 .rx-flags { display: flex; gap: 8px; margin-left: auto; }
 .rx-flags label { display: flex; align-items: center; gap: 2px; font-family: monospace; font-size: 0.85rem; color: #3d3226; cursor: pointer; font-weight: bold; }
 .rx-flags input { accent-color: #8a5a2b; cursor: pointer; margin: 0; }
@@ -51,16 +52,24 @@
 .rx-checkbox input { accent-color: #8a5a2b; width: 16px; height: 16px; cursor: pointer; }
 
 /* Result Box */
-.rx-result-box { flex: 1; background: #fff; border: 1px solid #d5c7a8; border-radius: 8px; padding: 16px; overflow: hidden; display: flex; flex-direction: column; }
-.rx-highlight-box { flex: 1; overflow-y: auto; font-family: monospace; font-size: .9rem; line-height: 1.6; white-space: pre-wrap; word-break: break-all; color: #3d3226; }
+.rx-result-box { flex: 1; background: #fff; border: 1px solid #d5c7a8; border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+.rx-highlight-box { display: none; flex: 1; padding: 16px; overflow-y: auto; font-family: monospace; font-size: .9rem; line-height: 1.6; white-space: pre-wrap; word-break: break-all; color: #3d3226; }
+.rx-highlight-box.active { display: block; }
 .rx-highlight-box mark { background: #fef08a; color: #854d0e; font-weight: bold; border-radius: 2px; padding: 0 2px; box-shadow: 0 0 0 1px #eab308; }
 
-/* Capture Groups */
-.rx-groups-box { flex: 0 0 150px; background: #fff; border: 1px solid #d5c7a8; border-radius: 8px; padding: 12px; overflow-y: auto; font-size: 0.85rem; font-family: monospace; }
-.rx-group-item { margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px dashed #eee; }
-.rx-group-item:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
-.rx-group-title { color: #8a5a2b; font-weight: bold; margin-bottom: 4px; }
-.rx-group-content { color: #3d3226; word-break: break-all; }
+/* Result Tabs */
+.rx-result-tabs { display: flex; gap: 4px; background: #efe6d0; padding: 2px; border-radius: 6px; }
+.rx-res-tab { padding: 4px 12px; border: none; background: transparent; font-size: 0.8rem; font-weight: bold; color: #6b5d47; border-radius: 4px; cursor: pointer; transition: all 0.15s; outline: none; }
+.rx-res-tab.active { background: #fff; color: #8a5a2b; box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+
+/* Table Box */
+.rx-table-box { display: none; flex: 1; overflow-y: auto; padding: 8px; }
+.rx-table-box.active { display: block; }
+.rx-table { width: 100%; border-collapse: collapse; background: #fff; font-size: 0.85rem; }
+.rx-table th, .rx-table td { border: 1px solid #e5d9bd; padding: 8px 10px; text-align: left; word-break: break-all; }
+.rx-table th { background: #fdf8ec; font-weight: bold; color: #4b3f2f; position: sticky; top: 0; }
+.rx-table tr:hover td { background: #fcfcf9; }
+.rx-table .rx-group-item { color: #7ba05b; font-family: monospace; margin-right: 8px; display: inline-block; }
 
 /* Toast */
 .toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%) translateY(20px); background: rgba(61, 50, 38, 0.92); color: #fff; padding: 8px 16px; border-radius: 6px; font-size: 0.85rem; opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; z-index: 9999; max-width: 80vw; text-align: center; word-break: break-all; }

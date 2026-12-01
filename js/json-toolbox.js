@@ -872,7 +872,78 @@
     getEl('text-diff-output').innerHTML = '';
     getEl('lines-old').innerHTML = '1';
     getEl('lines-new').innerHTML = '1';
+    // 追加：清空编辑框内红绿高亮
+    var _ho = getEl('text-diff-hl-old'); if (_ho) { _ho.innerHTML = ''; _ho.scrollTop = 0; }
+    var _hn = getEl('text-diff-hl-new'); if (_hn) { _hn.innerHTML = ''; _hn.scrollTop = 0; }
   };
+
+  // ================= 14.1 编辑框内红绿高亮（追加功能，不改上面原有逻辑） =================
+  (function initEditorDiffHighlight() {
+    function esc(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+    function norm(text, ignoreCase, ignoreSpace) {
+      var t = ignoreSpace ? String(text).replace(/[ \t\u00a0]+/g, ' ').replace(/^\s+|\s+$/g, '') : String(text);
+      return ignoreCase ? t.toLowerCase() : t;
+    }
+    // 用同一个 diff 结果给两个编辑框着色：removed 行标红（只存在于左），added 行标绿（只存在于右）
+    function applyHighlight() {
+      var oldTa = getEl('text-diff-old'), newTa = getEl('text-diff-new');
+      var hlOld = getEl('text-diff-hl-old'), hlNew = getEl('text-diff-hl-new');
+      if (!oldTa || !newTa || !hlOld || !hlNew) return;
+      var a = oldTa.value, b = newTa.value;
+      if (!a && !b) { hlOld.innerHTML = ''; hlNew.innerHTML = ''; return; }
+      var lib = window.Diff || window.jsdiff;
+      if (!lib || typeof lib.diffLines !== 'function') return;
+      var ignoreCase = !!getEl('text-diff-ignore-case').checked;
+      var ignoreSpace = !!getEl('text-diff-ignore-space').checked;
+      var o = a.endsWith('\n') ? a : a + '\n';
+      var n = b.endsWith('\n') ? b : b + '\n';
+      var parts;
+      try {
+        parts = lib.diffLines(norm(o, ignoreCase, ignoreSpace), norm(n, ignoreCase, ignoreSpace));
+      } catch (e) { return; }
+
+      var htmlOld = '', htmlNew = '';
+      parts.forEach(function (part) {
+        var lines = part.value.split('\n');
+        if (lines[lines.length - 1] === '') lines.pop();
+        if (part.removed) {
+          htmlOld += '<span class="jt-diff-hl-remove">' + esc(lines.join('\n')) + '</span>\n';
+        } else if (part.added) {
+          htmlNew += '<span class="jt-diff-hl-add">' + esc(lines.join('\n')) + '</span>\n';
+        } else {
+          var seg = esc(lines.join('\n')) + '\n';
+          htmlOld += seg; htmlNew += seg;
+        }
+      });
+      hlOld.innerHTML = htmlOld;
+      hlNew.innerHTML = htmlNew;
+      syncScroll(oldTa, hlOld);
+      syncScroll(newTa, hlNew);
+    }
+    function syncScroll(ta, pre) {
+      if (ta && pre) { pre.scrollTop = ta.scrollTop; pre.scrollLeft = ta.scrollLeft; }
+    }
+    window.__applyEditorDiffHighlight = applyHighlight;
+    // 编辑/滚动/勾选变化即刷新；与 runTextDiff 的原有渲染互不干扰
+    ['text-diff-old', 'text-diff-new'].forEach(function (id) {
+      var el = getEl(id);
+      if (!el) return;
+      el.addEventListener('input', applyHighlight);
+      el.addEventListener('scroll', function () { syncScroll(el, getEl(id === 'text-diff-old' ? 'text-diff-hl-old' : 'text-diff-hl-new')); });
+    });
+    ['text-diff-ignore-case', 'text-diff-ignore-space'].forEach(function (id) {
+      var el = getEl(id); if (el) el.addEventListener('change', applyHighlight);
+    });
+    // 包一层：保留原有 runTextDiff 逻辑，对比后顺带刷新编辑框高亮
+    var origRun = window.runTextDiff;
+    window.runTextDiff = function () {
+      var r = origRun ? origRun.apply(this, arguments) : undefined;
+      applyHighlight();
+      return r;
+    };
+  })();
 
   // ================= 15. JSON 树形视图 =================
   window.renderTree = function () {

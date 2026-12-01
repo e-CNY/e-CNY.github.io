@@ -313,16 +313,22 @@
         <div class="jt-editor-group">
           <div class="jt-editor-col">
             <label>原始文本 (Old)</label>
-            <div class="editor-wrapper">
-              <div class="line-numbers" id="lines-old">1</div>
-              <textarea id="text-diff-old" spellcheck="false" placeholder="粘贴旧的文本..."></textarea>
+            <div class="jt-diff-hl-wrap" id="text-diff-hl-wrap-old">
+              <pre class="jt-diff-hl" id="text-diff-hl-old" aria-hidden="true"></pre>
+              <div class="editor-wrapper">
+                <div class="line-numbers" id="lines-old">1</div>
+                <textarea id="text-diff-old" spellcheck="false" placeholder="粘贴旧的文本..."></textarea>
+              </div>
             </div>
           </div>
           <div class="jt-editor-col">
             <label>新的文本 (New)</label>
-            <div class="editor-wrapper">
-              <div class="line-numbers" id="lines-new">1</div>
-              <textarea id="text-diff-new" spellcheck="false" placeholder="粘贴新的文本..."></textarea>
+            <div class="jt-diff-hl-wrap" id="text-diff-hl-wrap-new">
+              <pre class="jt-diff-hl" id="text-diff-hl-new" aria-hidden="true"></pre>
+              <div class="editor-wrapper">
+                <div class="line-numbers" id="lines-new">1</div>
+                <textarea id="text-diff-new" spellcheck="false" placeholder="粘贴新的文本..."></textarea>
+              </div>
             </div>
           </div>
         </div>

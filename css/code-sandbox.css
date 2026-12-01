@@ -3,7 +3,7 @@
 
 /* 工具栏 */
 .cs-toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 10px; flex-shrink: 0; }
-.cs-group { display: flex; gap: 8px; flex-wrap: wrap; }
+.cs-group { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .cs-btn { padding: 8px 16px; border-radius: 8px; border: 1px solid #d5c7a8; background: #fdf8ec; color: #3d3226; cursor: pointer; font-size: .9rem; font-weight: 600; transition: all .15s; outline: none; }
 .cs-btn:hover { background: #f5ecd5; border-color: #b08a5a; }
 .cs-btn.primary { background: #7ba05b; color: #fff; border-color: #7ba05b; }
@@ -41,6 +41,7 @@
 .console-error { color: #f87171; }
 .console-warn { color: #fbbf24; }
 .console-info { color: #60a5fa; }
+.console-debug { color: #a78bfa; }
 .console-log { color: #e2e8f0; }
 
 /* Toast */
