@@ -20,6 +20,8 @@
 .md-auto-save { font-size: 0.75rem; color: #7ba05b; font-weight: normal; opacity: 0; transition: opacity 0.3s; }
 .md-auto-save.show { opacity: 1; }
 
+.md-stats { font-size: 0.75rem; color: #8a7a5f; font-weight: normal; font-family: monospace; }
+
 #md-input { flex: 1; padding: 20px; border: none; resize: none; font-family: "SFMono-Regular", Consolas, Menlo, monospace; font-size: .95rem; line-height: 1.7; outline: none; color: #3d3226; white-space: pre; }
 
 /* 预览区样式 */

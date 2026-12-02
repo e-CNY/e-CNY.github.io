@@ -5,7 +5,7 @@
 
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>实时频谱录音机 · 工具站</title>
+<title>专业录音机 · 工具站</title>
 <link rel="stylesheet" href="../../css/global.css">
 <link rel="stylesheet" href="../../css/audio-recorder.css">
 </head>
@@ -35,13 +35,13 @@
         <div class="ar-setting-group">
           <label>🎚️ 码率:</label>
           <select id="ar-quality-select" class="ar-select">
-            <option value="128000">128 kbps (普通)</option>
-            <option value="256000" selected>256 kbps (高清)</option>
-            <option value="320000">320 kbps (极高)</option>
+            <option value="128000">128 kbps</option>
+            <option value="256000" selected>256 kbps</option>
+            <option value="320000">320 kbps</option>
           </select>
         </div>
         <div class="ar-setting-group">
-          <label>🎛️ 视觉:</label>
+          <label>🎛️ 实时视觉:</label>
           <select id="ar-visual-mode" class="ar-select">
             <option value="wave">波形</option>
             <option value="bars">频谱</option>
@@ -49,10 +49,9 @@
         </div>
       </div>
 
-      <!-- 可视化画布 -->
+      <!-- 实时可视化画布 -->
       <div class="ar-visualizer-wrap" id="visualizer-container">
         <canvas id="ar-canvas"></canvas>
-        <div class="ar-time-ruler" id="time-ruler"></div>
       </div>
       
       <!-- 录音按钮与计时 -->
@@ -81,7 +80,28 @@
       </div>
       
       <div class="ar-editor-content">
-        <audio id="ar-audio-player" controls></audio>
+        <!-- Wavesurfer 波形与播放器 -->
+        <div class="ar-waveform-wrap">
+          <div id="waveform-timeline"></div>
+          <div class="ar-waveform-controls">
+            <button id="btn-play-pause" class="ar-mini-btn" style="padding: 6px 16px;">▶️ 播放</button>
+            <div class="ar-speed-ctrl">
+              <label>速度:</label>
+              <select id="playback-rate" class="ar-select" style="padding: 2px 4px; font-size: 0.75rem;">
+                <option value="0.5">0.5x</option>
+                <option value="0.8">0.8x</option>
+                <option value="1" selected>1.0x</option>
+                <option value="1.2">1.2x</option>
+                <option value="1.5">1.5x</option>
+                <option value="2">2.0x</option>
+              </select>
+            </div>
+            <div class="ar-zoom-ctrl" style="flex: 1; display: flex; align-items: center; gap: 8px; margin-left: 10px;">
+              <label style="font-size: 0.75rem; color:#8a5a2b;">缩放:</label>
+              <input type="range" id="zoom-slider" min="0" max="200" value="0" style="flex:1; accent-color: #8a5a2b;">
+            </div>
+          </div>
+        </div>
         
         <div class="ar-edit-group">
           <label style="display:flex; justify-content:space-between;">
@@ -99,7 +119,7 @@
         </div>
 
         <div class="ar-edit-group">
-          <label>音量增益</label>
+          <label>音量增益 (仅影响导出)</label>
           <div class="ar-slider-wrap">
             <input type="range" id="vol-gain" min="0.1" max="3" step="0.1" value="1">
             <span id="label-gain">1.0x</span>
@@ -131,6 +151,7 @@
 
 <div id="toast" class="toast"></div>
 
+<script src="../../js/libs/wavesurfer.min.js"></script>
 <script src="../../js/audio-recorder.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

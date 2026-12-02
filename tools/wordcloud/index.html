@@ -35,11 +35,13 @@
           <span id="char-count" class="count" style="font-size:0.75rem; font-family:monospace;">0 / 10000</span>
         </div>
         <textarea id="input-text" placeholder="在此粘贴长文本（建议不超过 1 万字）..."></textarea>
-        <div class="row" style="margin-top: 4px;">
+        <div class="row" style="margin-top: 4px; flex-wrap: wrap;">
           <label class="checkbox-label">
             <input type="checkbox" id="enable-stopwords" checked> 
-            过滤常见停用词（的、了、是、the、a...）
+            过滤常见停用词
           </label>
+          <input type="text" id="custom-stopwords" placeholder="自定义排除词(逗号分隔)" style="width:100%; margin-top:4px; padding:4px; border:1px solid #ddd; border-radius:4px; font-size:0.75rem;">
+          <input type="text" id="regex-filter" placeholder="正则过滤(如排除纯数字: ^\d+$)" style="width:100%; margin-top:4px; padding:4px; border:1px solid #ddd; border-radius:4px; font-size:0.75rem;">
         </div>
       </div>
 
@@ -93,14 +95,21 @@
       <div class="panel-section">
         <label class="section-title">🎯 排版与配色</label>
         <div class="row">
-          <label>配色：</label>
+          <label>配色方案：</label>
           <select id="color-theme">
-            <option value="random-dark">随机深色</option>
-            <option value="random-light">随机浅色</option>
-            <option value="ocean">海洋蓝</option>
-            <option value="sunset">日落红</option>
-            <option value="forest">森林绿</option>
-            <option value="monochrome">单色</option>
+            <optgroup label="D3 渐变 (随词频变化)">
+              <option value="d3-viridis" selected>Viridis (深绿-黄)</option>
+              <option value="d3-turbo">Turbo (彩虹)</option>
+              <option value="d3-plasma">Plasma (紫-黄)</option>
+              <option value="d3-magma">Magma (黑-粉白)</option>
+            </optgroup>
+            <optgroup label="常规配色">
+              <option value="random-dark">随机深色</option>
+              <option value="random-light">随机浅色</option>
+              <option value="ocean">海洋蓝</option>
+              <option value="sunset">日落红</option>
+              <option value="monochrome">单色</option>
+            </optgroup>
           </select>
         </div>
         <div class="row">
@@ -117,6 +126,17 @@
           <label>画布密度：</label>
           <input type="range" id="grid-size" min="4" max="32" step="2" value="12">
           <span id="grid-size-val">12</span>
+        </div>
+      </div>
+
+      <!-- D3 词频统计图 -->
+      <div class="panel-section chart-section">
+        <div class="section-title" style="display:flex; justify-content:space-between; align-items:center;">
+          <span>📊 词频 Top 10</span>
+          <button id="btn-export-json" class="secondary-btn" style="padding:2px 6px; font-size:0.7rem;">导出 JSON</button>
+        </div>
+        <div id="top-words-chart-container" style="width:100%; height:150px; position:relative;">
+          <svg id="top-words-svg" width="100%" height="100%"></svg>
         </div>
       </div>
 
@@ -161,8 +181,12 @@
   </div>
 </main>
 
+<!-- 悬浮提示 -->
+<div id="tooltip" class="tooltip" style="display:none;"></div>
 <div id="toast" class="toast"></div>
 
+<!-- 引入依赖库 -->
+<script src="../../js/libs/d3.min.js"></script>
 <script src="../../js/libs/wordcloud2.min.js"></script>
 <script src="../../js/wordcloud.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>

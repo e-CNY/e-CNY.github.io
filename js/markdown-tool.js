@@ -29,21 +29,20 @@
   var container = document.getElementById('md-container');
   var btnToggleView = document.getElementById('btn-toggle-view');
   var autoSaveStatus = document.getElementById('auto-save-status');
+  var mdStats = document.getElementById('md-stats');
 
-  var STORAGE_KEY = 'markdown_editor_data_v1';
+  var STORAGE_KEY = 'markdown_editor_data_v2';
+  var isSyncingScroll = false;
 
   // ================= 默认示例 =================
   var defaultText = `# 欢迎使用 Markdown 编辑器
 
-这是一款**纯前端**的 Markdown 渲染工具，支持 GFM 语法与数学公式。
+这是一款**纯前端**的 Markdown 渲染工具，不仅支持 GFM 语法与数学公式，更能一键导出纯正的 Word (.docx) 文档。
 
-## 1. 支持的功能
-
-- [x] 表格
-- [x] 任务列表 (Task Lists)
-- [x] 代码高亮
-- [x] 数学公式 (KaTeX)
-- [x] 直接粘贴图片
+## 1. 安全与稳定性
+- [x] 引入 DOMPurify，彻底杜绝 XSS 注入攻击
+- [x] 支持粘贴图片
+- [x] 支持双向滚动同步
 
 ## 2. 表格与公式
 
@@ -55,7 +54,9 @@
 ## 3. 代码块演示
 
 \`\`\`javascript
-console.log("Hello Markdown!");
+function greet(name) {
+  console.log("Hello " + name);
+}
 \`\`\`
 
 > 这是一段引用文本，用来测试排版。
@@ -81,8 +82,16 @@ console.log("Hello Markdown!");
     } catch (e) {}
   }
 
-  // ================= 核心渲染逻辑 =================
+  // ================= 核心渲染与字数统计 =================
   var renderTimer = null;
+  
+  function updateStats() {
+    var text = input.value;
+    var lines = text.split('\n').length;
+    var chars = text.length;
+    var charsNoSpace = text.replace(/\s/g, '').length;
+    mdStats.textContent = '字数: ' + charsNoSpace + ' | 字符: ' + chars + ' | 行数: ' + lines;
+  }
   
   function updatePreview() {
     var text = input.value;
@@ -115,10 +124,18 @@ console.log("Hello Markdown!");
       return formula;
     });
 
-    // 4. 渲染到预览区
-    preview.innerHTML = html;
+    // 4. XSS 安全净化 (DOMPurify)
+    if (typeof DOMPurify !== 'undefined') {
+      html = DOMPurify.sanitize(html);
+    }
 
-    // 5. 为所有标题生成 ID 方便目录跳转
+    // 5. 渲染到预览区
+    preview.innerHTML = html;
+    
+    // 6. 更新统计
+    updateStats();
+
+    // 7. 为标题生成 ID
     var headers = preview.querySelectorAll('h1, h2, h3, h4, h5, h6');
     headers.forEach(function(h, i) {
       if (!h.id) h.id = 'heading-' + i;
@@ -133,7 +150,28 @@ console.log("Hello Markdown!");
     }, 300);
   });
 
-  // ================= 富文本快捷插入工具 =================
+  // ================= 双向滚动同步 =================
+  input.addEventListener('scroll', function() {
+    if (isSyncingScroll || container.classList.contains('full-preview')) return;
+    isSyncingScroll = true;
+    
+    var percent = input.scrollTop / (input.scrollHeight - input.clientHeight);
+    preview.scrollTop = percent * (preview.scrollHeight - preview.clientHeight);
+    
+    setTimeout(function() { isSyncingScroll = false; }, 50);
+  });
+
+  preview.addEventListener('scroll', function() {
+    if (isSyncingScroll || container.classList.contains('full-preview')) return;
+    isSyncingScroll = true;
+    
+    var percent = preview.scrollTop / (preview.scrollHeight - preview.clientHeight);
+    input.scrollTop = percent * (input.scrollHeight - input.clientHeight);
+    
+    setTimeout(function() { isSyncingScroll = false; }, 50);
+  });
+
+  // ================= 快捷插入工具 =================
   function insertText(prefix, suffix, defaultText) {
     var start = input.selectionStart;
     var end = input.selectionEnd;
@@ -151,7 +189,6 @@ console.log("Hello Markdown!");
 
   function insertLineBlock(text) {
     var start = input.selectionStart;
-    // 找到当前行的开头
     var lastNewline = input.value.lastIndexOf('\n', start - 1);
     var insertPos = lastNewline === -1 ? 0 : lastNewline + 1;
     
@@ -196,7 +233,7 @@ console.log("Hello Markdown!");
     }
   });
 
-  // ================= 目录生成 =================
+  // ================= 目录与视图切换 =================
   document.getElementById('btn-insert-toc').addEventListener('click', function() {
     var lines = input.value.split('\n');
     var toc = [];
@@ -214,12 +251,10 @@ console.log("Hello Markdown!");
     });
     
     if (toc.length === 0) return showToast('没有找到任何标题', true);
-    
     insertLineBlock('\n## 目录\n\n' + toc.join('\n') + '\n\n');
     showToast('目录已插入');
   });
 
-  // ================= 清空与视图切换 =================
   document.getElementById('btn-clear').addEventListener('click', function() {
     if (confirm('确定要清空当前内容吗？')) {
       input.value = '';
@@ -273,28 +308,99 @@ console.log("Hello Markdown!");
     downloadBlob(blob, 'document_' + Date.now() + '.html');
   });
 
-  // 3. 导出 Word
+  // 3. 导出 Word (.docx) 使用 PizZip + docxtemplater
   document.getElementById('btn-export-word').addEventListener('click', function() {
-    var header = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
-    <head><meta charset='utf-8'><title>Export Word</title>
-    <style>
-      body { font-family: 'Microsoft YaHei', sans-serif; line-height: 1.5; }
-      table { border-collapse: collapse; width: 100%; }
-      th, td { border: 1px solid #000; padding: 5px; }
-      pre { background: #f4f4f4; padding: 10px; font-family: monospace; }
-    </style>
-    </head><body>`;
-    var footer = "</body></html>";
-    var sourceHTML = header + preview.innerHTML + footer;
+    if (typeof PizZip === 'undefined' || typeof docxtemplater === 'undefined') {
+      return showToast('Word 导出库未加载', true);
+    }
     
-    var blob = new Blob(['\ufeff', sourceHTML], { type: 'application/msword' });
-    downloadBlob(blob, 'document_' + Date.now() + '.doc');
+    var btn = this;
+    var origText = btn.textContent;
+    btn.textContent = '⏳ 生成中...';
+    btn.disabled = true;
+
+    setTimeout(function() {
+      try {
+        // 将 Markdown 粗略转换为 DOCX 段落结构
+        var lines = input.value.split('\n');
+        var paragraphs = [];
+        
+        lines.forEach(function(line) {
+          var text = line.trim();
+          if (!text) return; // 忽略空行
+          
+          if (text.startsWith('# ')) {
+            paragraphs.push({ text: text.substring(2), isHeading: true, headingLevel: 1 });
+          } else if (text.startsWith('## ')) {
+            paragraphs.push({ text: text.substring(3), isHeading: true, headingLevel: 2 });
+          } else if (text.startsWith('### ')) {
+            paragraphs.push({ text: text.substring(4), isHeading: true, headingLevel: 3 });
+          } else if (text.startsWith('```')) {
+            // 忽略代码块标记
+          } else {
+            // 普通段落，移除行内 markdown 标记
+            var plainText = text
+              .replace(/\*\*(.*?)\*\*/g, '$1') // bold
+              .replace(/\*(.*?)\*/g, '$1')     // italic
+              .replace(/`(.*?)`/g, '$1')       // inline code
+              .replace(/\[(.*?)\]\(.*?\)/g, '$1'); // links
+            paragraphs.push({ text: plainText, isHeading: false });
+          }
+        });
+
+        // 极简 DOCX 模板 (基于 OpenXML 格式)
+        var zip = new PizZip();
+        
+        zip.file("[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">\n<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>\n<Default Extension="xml" ContentType="application/xml"/>\n<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>\n</Types>');
+        zip.file("_rels/.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">\n<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>\n</Relationships>');
+        
+        var docXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+          '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">\n' +
+          '<w:body>\n' +
+          '{#paragraphs}\n' +
+          '<w:p>\n' +
+          '<w:pPr>\n' +
+          '{#isHeading}<w:pStyle w:val="Heading{headingLevel}"/>{/isHeading}\n' +
+          '</w:pPr>\n' +
+          '<w:r>\n' +
+          '<w:t xml:space="preserve">{text}</w:t>\n' +
+          '</w:r>\n' +
+          '</w:p>\n' +
+          '{/paragraphs}\n' +
+          '</w:body>\n' +
+          '</w:document>';
+          
+        zip.file("word/document.xml", docXml);
+
+        var doc = new docxtemplater(zip, {
+          paragraphLoop: true,
+          linebreaks: true,
+        });
+        
+        doc.setData({ paragraphs: paragraphs });
+        doc.render();
+
+        var out = doc.getZip().generate({
+          type: "blob",
+          mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        });
+        
+        downloadBlob(out, 'document_' + Date.now() + '.docx');
+        showToast('Word 文档已导出');
+      } catch (error) {
+        console.error(error);
+        showToast('Word 生成失败: ' + error.message, true);
+      } finally {
+        btn.textContent = origText;
+        btn.disabled = false;
+      }
+    }, 100);
   });
 
   // 4. 导出 PDF
   document.getElementById('btn-export-pdf').addEventListener('click', function() {
     if (typeof html2pdf === 'undefined') {
-      return showToast('PDF 库未加载，请检查 js/libs/html2pdf.bundle.min.js', true);
+      return showToast('PDF 库未加载', true);
     }
     
     var btn = this;
@@ -302,13 +408,11 @@ console.log("Hello Markdown!");
     btn.textContent = '⏳ 正在生成...';
     btn.disabled = true;
 
-    // 创建一个屏外的容器渲染内容，防止截断和滚动条影响
     var tempDiv = document.createElement('div');
     tempDiv.className = 'markdown-body';
     tempDiv.innerHTML = preview.innerHTML;
     
-    // 设置 A4 纸张规格的宽度及样式
-    tempDiv.style.width = '794px'; // A4 宽度像素
+    tempDiv.style.width = '794px'; // A4 宽度
     tempDiv.style.padding = '40px';
     tempDiv.style.boxSizing = 'border-box';
     tempDiv.style.background = '#fff';
@@ -317,16 +421,14 @@ console.log("Hello Markdown!");
     tempDiv.style.fontSize = '14px';
     tempDiv.style.lineHeight = '1.6';
     
-    // 放到屏幕外
     tempDiv.style.position = 'fixed';
     tempDiv.style.left = '-9999px';
     tempDiv.style.top = '0';
     document.body.appendChild(tempDiv);
 
-    // 给一点时间让图片加载、KaTeX 渲染完毕
     setTimeout(function() {
       var opt = {
-        margin:       [10, 0, 10, 0], // 上下边距 10mm
+        margin:       [10, 0, 10, 0],
         filename:     'document_' + Date.now() + '.pdf',
         image:        { type: 'jpeg', quality: 0.98 },
         html2canvas:  { scale: 2, useCORS: true, scrollY: 0 },
@@ -346,6 +448,23 @@ console.log("Hello Markdown!");
         showToast('PDF 生成失败，请重试', true);
       });
     }, 300);
+  });
+
+  // ================= 快捷键支持 =================
+  document.addEventListener('keydown', function(e) {
+    // Ctrl+S 或 Cmd+S 保存导出
+    if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+      e.preventDefault();
+      document.getElementById('btn-export-md').click();
+    }
+    // Tab 插入缩进
+    if (e.target.tagName === 'TEXTAREA' && e.key === 'Tab') {
+      e.preventDefault();
+      var start = e.target.selectionStart;
+      var end = e.target.selectionEnd;
+      e.target.value = e.target.value.substring(0, start) + "  " + e.target.value.substring(end);
+      e.target.selectionStart = e.target.selectionEnd = start + 2;
+    }
   });
 
   // ================= 初始化 =================

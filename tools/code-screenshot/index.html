@@ -52,18 +52,21 @@
       </div>
 
       <div class="cs-section">
+        <label>主题配色</label>
+        <select id="cs-theme" class="cs-select">
+          <option value="atom">Atom One Dark</option>
+          <option value="dracula">Dracula</option>
+          <option value="github">GitHub Light</option>
+          <option value="solarized">Solarized Light</option>
+        </select>
+      </div>
+
+      <div class="cs-section">
         <label>窗口外观</label>
         <div class="cs-row">
           <select id="cs-window-style" class="cs-select">
             <option value="mac">macOS 风格</option>
             <option value="win">Windows 风格</option>
-          </select>
-        </div>
-        <div class="cs-row" style="margin-top:8px;">
-          <select id="cs-code-bg" class="cs-select">
-            <option value="#282c34">深色背景 (Atom)</option>
-            <option value="#1e1e1e">极客黑 (VSCode)</option>
-            <option value="#f8f9fa">浅色背景</option>
           </select>
         </div>
         <div class="cs-options" style="margin-top: 10px;">
@@ -85,6 +88,11 @@
       </div>
 
       <div class="cs-section">
+        <label>水印设置</label>
+        <input type="text" id="cs-watermark" class="cs-select" placeholder="输入水印文字，如 @你的名字" style="margin-bottom: 8px;">
+      </div>
+
+      <div class="cs-section">
         <label>背景渐变</label>
         <div class="cs-colors">
           <button class="cs-color-btn active" style="background: linear-gradient(135deg, #7ba05b, #4a90e2);" data-bg="linear-gradient(135deg, #7ba05b, #4a90e2)"></button>
@@ -95,10 +103,6 @@
           <button class="cs-color-btn" style="background: linear-gradient(135deg, #232526, #414345);" data-bg="linear-gradient(135deg, #232526, #414345)"></button>
           <button class="cs-color-btn" style="background: linear-gradient(135deg, #ff9a9e, #fecfef);" data-bg="linear-gradient(135deg, #ff9a9e, #fecfef)"></button>
           <button class="cs-color-btn" style="background: linear-gradient(135deg, #667eea, #764ba2);" data-bg="linear-gradient(135deg, #667eea, #764ba2)"></button>
-          <button class="cs-color-btn" style="background: linear-gradient(135deg, #4facfe, #00f2fe);" data-bg="linear-gradient(135deg, #4facfe, #00f2fe)"></button>
-          <button class="cs-color-btn" style="background: linear-gradient(135deg, #fa709a, #fee140);" data-bg="linear-gradient(135deg, #fa709a, #fee140)"></button>
-          <button class="cs-color-btn" style="background: linear-gradient(135deg, #30cfd0, #330867);" data-bg="linear-gradient(135deg, #30cfd0, #330867)"></button>
-          <button class="cs-color-btn" style="background: linear-gradient(135deg, #c79081, #dfa579);" data-bg="linear-gradient(135deg, #c79081, #dfa579)"></button>
         </div>
       </div>
 
@@ -111,7 +115,10 @@
       <div class="cs-editor-wrap" id="cs-editor-wrap">
         <div class="cs-editor-header">
           <span>📝 粘贴或拖拽代码文件</span>
-          <button id="btn-clear-code" class="cs-mini-btn danger">🗑️ 清空</button>
+          <div style="display:flex; gap:8px;">
+            <button id="btn-copy-code" class="cs-mini-btn" data-clipboard-target="#cs-input">📋 复制代码</button>
+            <button id="btn-clear-code" class="cs-mini-btn danger">🗑️ 清空</button>
+          </div>
         </div>
         <textarea id="cs-input" spellcheck="false" placeholder="在此粘贴代码，或拖拽 .js / .py / .html 等文件到这里..."></textarea>
       </div>
@@ -126,6 +133,7 @@
               <option value="2" selected>2x 高清</option>
               <option value="3">3x 超清</option>
             </select>
+            <button id="btn-copy-img" class="cs-btn" style="width:auto; padding:8px 16px; margin:0;">📋 复制图片</button>
             <button id="btn-download" class="cs-btn download-btn" style="width:auto; padding:8px 16px; margin:0;">⬇️ 下载图片</button>
           </div>
         </div>
@@ -133,7 +141,7 @@
         <div class="cs-capture-wrap" id="cs-capture-wrap">
           <div id="capture-target" class="capture-target">
             <!-- 窗口头部 -->
-            <div class="window-header">
+            <div class="window-header" id="window-header">
               <div class="header-mac" id="header-mac">
                 <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
               </div>
@@ -151,6 +159,8 @@
               <div class="line-numbers" id="line-numbers"></div>
               <pre><code id="code-preview" class="hljs"></code></pre>
             </div>
+            <!-- 水印区 -->
+            <div class="capture-watermark" id="capture-watermark"></div>
           </div>
         </div>
       </div>
@@ -166,6 +176,8 @@
 
 <div id="toast" class="toast"></div>
 
+<!-- 引入 Clipboard.js, Highlight.js, html2canvas -->
+<script src="../../js/libs/clipboard.min.js"></script>
 <script src="../../js/libs/highlight.min.js"></script>
 <script src="../../js/libs/html2canvas.min.js"></script>
 <script src="../../js/code-screenshot.js" defer></script>

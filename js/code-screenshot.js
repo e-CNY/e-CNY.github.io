@@ -16,11 +16,12 @@
 
   // ================= DOM 元素 =================
   var languageSelect = document.getElementById('cs-language');
+  var themeSelect = document.getElementById('cs-theme');
   var windowStyleSelect = document.getElementById('cs-window-style');
-  var codeBgSelect = document.getElementById('cs-code-bg');
   var showShadow = document.getElementById('cs-show-shadow');
   var showLines = document.getElementById('cs-show-lines');
   var colorBtns = document.querySelectorAll('.cs-color-btn');
+  var watermarkInput = document.getElementById('cs-watermark');
   
   var fontSizeSlider = document.getElementById('cs-font-size');
   var fontSizeVal = document.getElementById('val-font-size');
@@ -35,9 +36,11 @@
   var langLabel = document.getElementById('lang-label');
   var lineNumbers = document.getElementById('line-numbers');
   var codeContainer = document.getElementById('code-container');
+  var captureWatermark = document.getElementById('capture-watermark');
   
   var btnGenerate = document.getElementById('btn-generate');
   var btnDownload = document.getElementById('btn-download');
+  var btnCopyImg = document.getElementById('btn-copy-img');
   var btnBack = document.getElementById('btn-back');
   var btnClearCode = document.getElementById('btn-clear-code');
   var exportScaleSelect = document.getElementById('cs-export-scale');
@@ -51,7 +54,17 @@
   // 默认示例代码
   input.value = `// 点击左侧生成精美截图\nfunction greet(name) {\n  const message = \`Hello, \${name}!\`;\n  console.log(message);\n  return true;\n}\n\ngreet('Geek');`;
 
-  // 文件扩展名映射
+  // ================= 1. 初始化 Clipboard.js =================
+  var clipboardCode = new ClipboardJS('#btn-copy-code');
+  clipboardCode.on('success', function(e) {
+    showToast('✅ 代码已复制到剪贴板');
+    e.clearSelection();
+  });
+  clipboardCode.on('error', function(e) {
+    showToast('❌ 复制失败，请手动选择复制', true);
+  });
+
+  // ================= 2. 文件扩展名映射 =================
   var extMap = {
     'js': 'javascript', 'ts': 'typescript', 'html': 'html', 'css': 'css',
     'py': 'python', 'java': 'java', 'cpp': 'cpp', 'c': 'c', 'cs': 'csharp',
@@ -59,7 +72,7 @@
     'sql': 'sql', 'sh': 'bash', 'json': 'json', 'yaml': 'yaml', 'md': 'markdown'
   };
 
-  // ================= 交互绑定 =================
+  // ================= 3. 交互绑定 =================
   
   // 切换背景
   colorBtns.forEach(function(btn) {
@@ -98,6 +111,9 @@
     
     lineNumbers.style.fontSize = fs;
     lineNumbers.style.padding = pad + ' 12px ' + pad + ' ' + pad;
+    
+    // 水印位置跟着 padding 调整
+    captureWatermark.style.bottom = Math.max(8, parseInt(pad) * 0.3) + 'px';
   }
 
   // 清空代码
@@ -119,7 +135,7 @@
     }
   });
 
-  // ================= 拖拽上传逻辑 =================
+  // ================= 4. 拖拽上传逻辑 =================
   ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(function(evt) {
     editorWrap.addEventListener(evt, function(e) { e.preventDefault(); e.stopPropagation(); });
   });
@@ -135,44 +151,36 @@
       var reader = new FileReader();
       reader.onload = function(evt) {
         input.value = evt.target.result;
-        if (extMap[ext]) {
-          languageSelect.value = extMap[ext];
-        }
+        if (extMap[ext]) languageSelect.value = extMap[ext];
         showToast('文件导入成功: ' + file.name);
       };
       reader.readAsText(file);
     }
   });
 
-  // ================= 生成预览核心逻辑 =================
+  // ================= 5. 生成预览核心逻辑 =================
   function generatePreview() {
     var code = input.value.trim();
     if (!code) return showToast('请输入代码', true);
 
     var lang = languageSelect.value;
+    var theme = themeSelect.value;
     
     // 1. 高亮代码
     codePreview.className = 'hljs language-' + lang;
     codePreview.textContent = code;
+    // 清除上一次高亮标记，避免切换语言/主题时 hljs 报
+    // "Element previously highlighted. To highlight again, first unset `dataset.highlighted`"
+    codePreview.removeAttribute('data-highlighted');
     try {
       hljs.highlightElement(codePreview);
     } catch(e) { console.warn('Highlight error:', e); }
 
     langLabel.textContent = lang;
 
-    // 2. 应用背景色与主题
-    var bgColor = codeBgSelect.value;
-    captureTarget.style.background = bgColor;
+    // 2. 应用主题与背景
+    captureTarget.className = 'capture-target theme-' + theme;
     
-    if (bgColor === '#f8f9fa') {
-      codeContainer.classList.add('light-theme');
-      // 浅色模式下头部稍微变暗一点
-      captureTarget.querySelector('.window-header').style.background = '#e9ecef';
-    } else {
-      codeContainer.classList.remove('light-theme');
-      captureTarget.querySelector('.window-header').style.background = bgColor === '#1e1e1e' ? '#141414' : '#21252b';
-    }
-
     // 3. 行号渲染
     if (showLines.checked) {
       lineNumbers.style.display = 'block';
@@ -184,11 +192,16 @@
       lineNumbers.style.display = 'none';
     }
 
-    // 4. 阴影与窗口样式
+    // 4. 水印
+    var wmText = watermarkInput.value.trim();
+    captureWatermark.textContent = wmText;
+    captureWatermark.style.display = wmText ? 'block' : 'none';
+
+    // 5. 阴影与窗口样式
     updateHeaderStyle();
     captureTarget.style.boxShadow = showShadow.checked ? '0 20px 40px rgba(0,0,0,0.2)' : 'none';
     
-    // 5. 排版与视图切换
+    // 6. 排版与视图切换
     applyTypography();
     editorWrap.style.display = 'none';
     previewArea.style.display = 'flex';
@@ -203,19 +216,30 @@
     editorWrap.style.display = 'flex';
   });
 
-  // ================= 下载图片 =================
-  btnDownload.addEventListener('click', function() {
+  // ================= 6. 渲染 Canvas (通用) =================
+  function renderToCanvas(callback) {
     var scale = parseInt(exportScaleSelect.value, 10) || 2;
+    html2canvas(captureTarget, {
+      scale: scale,
+      backgroundColor: null,
+      useCORS: true
+    }).then(callback).catch(function(err) {
+      console.error('Screenshot failed:', err);
+      showToast('渲染失败: ' + err.message, true);
+      loadingOverlay.style.display = 'none';
+      btnDownload.disabled = false;
+      btnCopyImg.disabled = false;
+    });
+  }
+
+  // ================= 7. 下载图片 =================
+  btnDownload.addEventListener('click', function() {
     loadingOverlay.style.display = 'flex';
     btnDownload.disabled = true;
+    btnCopyImg.disabled = true;
 
-    // 延迟 100ms 确保 Loading 动画渲染出来
     setTimeout(function() {
-      html2canvas(captureTarget, {
-        scale: scale,
-        backgroundColor: null,
-        useCORS: true
-      }).then(function(canvas) {
+      renderToCanvas(function(canvas) {
         var a = document.createElement('a');
         a.href = canvas.toDataURL('image/png');
         a.download = 'code_screenshot_' + Date.now() + '.png';
@@ -225,12 +249,44 @@
         
         loadingOverlay.style.display = 'none';
         btnDownload.disabled = false;
+        btnCopyImg.disabled = false;
         showToast('图片已开始下载');
-      }).catch(function(err) {
-        console.error('Screenshot failed:', err);
-        showToast('生成失败: ' + err.message, true);
-        loadingOverlay.style.display = 'none';
-        btnDownload.disabled = false;
+      });
+    }, 100);
+  });
+
+  // ================= 8. 复制图片到剪贴板 =================
+  btnCopyImg.addEventListener('click', function() {
+    if (!navigator.clipboard || !window.ClipboardItem) {
+      return showToast('当前浏览器不支持直接复制图片，请使用下载', true);
+    }
+
+    loadingOverlay.style.display = 'flex';
+    btnDownload.disabled = true;
+    btnCopyImg.disabled = true;
+
+    setTimeout(function() {
+      renderToCanvas(function(canvas) {
+        canvas.toBlob(function(blob) {
+          if (!blob) {
+            loadingOverlay.style.display = 'none';
+            btnDownload.disabled = false;
+            btnCopyImg.disabled = false;
+            return showToast('生成图片失败', true);
+          }
+          
+          var item = new ClipboardItem({ 'image/png': blob });
+          navigator.clipboard.write([item]).then(function() {
+            showToast('✅ 图片已复制到剪贴板');
+          }).catch(function(err) {
+            console.error(err);
+            showToast('复制失败，浏览器可能拒绝了权限', true);
+          }).finally(function() {
+            loadingOverlay.style.display = 'none';
+            btnDownload.disabled = false;
+            btnCopyImg.disabled = false;
+          });
+        }, 'image/png');
       });
     }, 100);
   });

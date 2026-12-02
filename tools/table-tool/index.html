@@ -34,6 +34,17 @@
           <span class="tt-hint">支持 .csv / .xlsx / .xls</span>
         </div>
         <input id="tt-input" type="file" accept=".csv,.xlsx,.xls" hidden>
+        
+        <div class="tt-option-row">
+          <label>CSV 分隔符</label>
+          <select id="tt-delimiter" class="tt-select-mini">
+            <option value="auto" selected>自动识别</option>
+            <option value=",">逗号 (,)</option>
+            <option value=";">分号 (;)</option>
+            <option value="\t">制表符 (Tab)</option>
+          </select>
+        </div>
+
         <button id="btn-new-table" class="tt-btn" style="margin-top:10px;">✨ 新建空表格</button>
       </div>
 
@@ -45,8 +56,8 @@
         </div>
         <p class="tt-hint" style="margin-top: 12px; line-height: 1.5;">
           💡 <b>提示：</b><br>
-          • 在单元格内按 <kbd>Tab</kbd> 向右跳转<br>
-          • 按 <kbd>Enter</kbd> 向下跳转<br>
+          • 点击第一行<b>表头</b>可进行排序<br>
+          • 按 <kbd>Tab</kbd> / <kbd>Enter</kbd> 跳转单元格<br>
           • 右键单元格可插入/删除行列<br>
           • 支持直接从 Excel 复制粘贴
         </p>
@@ -54,10 +65,14 @@
 
       <div class="tt-section">
         <h3>💾 导出下载</h3>
-        <button id="btn-export-csv" class="tt-btn" disabled>导出为 CSV</button>
-        <button id="btn-export-json" class="tt-btn" disabled>导出为 JSON</button>
-        <button id="btn-export-xlsx" class="tt-btn" disabled>导出为 Excel</button>
-        <button id="btn-export-md" class="tt-btn" disabled>导出为 Markdown</button>
+        <div class="tt-btn-group" style="margin-bottom: 8px;">
+          <button id="btn-copy-md" class="tt-mini-btn" style="background:#fdf8ec;" disabled>📋 复制 Markdown</button>
+          <button id="btn-copy-json" class="tt-mini-btn" style="background:#fdf8ec;" disabled>📋 复制 JSON</button>
+        </div>
+        <button id="btn-export-csv" class="tt-btn" disabled>下载 CSV</button>
+        <button id="btn-export-json" class="tt-btn" disabled>下载 JSON</button>
+        <button id="btn-export-xlsx" class="tt-btn" disabled>下载 Excel</button>
+        <button id="btn-export-md" class="tt-btn" disabled>下载 Markdown</button>
       </div>
       
     </aside>
@@ -96,10 +111,14 @@
   <div class="ctx-divider"></div>
   <div class="ctx-item danger" data-action="delete-row">❌ 删除当前行</div>
   <div class="ctx-item danger" data-action="delete-col">❌ 删除当前列</div>
+  <div class="ctx-divider"></div>
+  <div class="ctx-item" data-action="clear-row">🧹 清空当前行</div>
+  <div class="ctx-item" data-action="clear-col">🧹 清空当前列</div>
 </div>
 
 <div id="toast" class="toast"></div>
 
+<script src="../../js/libs/papaparse.min.js"></script>
 <script src="../../js/libs/xlsx.full.min.js"></script>
 <script src="../../js/table-tool.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>

@@ -1,4 +1,3 @@
-<!-- tools/seal/index.html -->
 <!doctype html>
 <html lang="zh-CN">
 <head>
@@ -6,7 +5,7 @@
 
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>电子印章生成器 · 工具站</title>
+<title>高级防伪电子印章 · 工具站</title>
 <link rel="stylesheet" href="../../css/global.css">
 <link rel="stylesheet" href="../../css/seal.css">
 </head>
@@ -23,12 +22,10 @@
 </div>
 
 <main class="seal-page">
-
 <div class="seal-layout">
     <!-- 左侧控制面板 -->
     <aside class="panel">
       
-      <!-- 顶部操作栏 -->
       <div class="panel-header-actions">
         <button id="btn-reset" class="mini-btn">🔄 恢复默认</button>
       </div>
@@ -36,24 +33,31 @@
       <div class="group">
         <label class="group-label">印章形状</label>
         <div class="seg" id="shapeSeg" role="group">
-          <button data-value="circle" class="active" type="button">⬤ 圆形</button>
-          <button data-value="square" type="button">■ 方形</button>
+          <button data-value="circle" class="active" type="button">⬤ 圆</button>
+          <button data-value="square" type="button">■ 方</button>
           <button data-value="ellipse" type="button">⬭ 椭圆</button>
+          <button data-value="hexagon" type="button">⬡ 六边</button>
+          <button data-value="octagon" type="button">⯃ 八边</button>
         </div>
       </div>
 
       <div class="group">
-        <label class="group-label">主文字 <span class="hint" id="textLen">0 / 20</span></label>
-        <input id="mainText" type="text" value="华夏科技有限公司" maxlength="20" autocomplete="off">
+        <label class="group-label">主文字 <span class="hint" id="textLen">0 / 25</span></label>
+        <input id="mainText" type="text" value="华夏科技有限公司" maxlength="25" autocomplete="off">
       </div>
 
       <div class="group" id="layoutGroup">
-        <label class="group-label">文字排版</label>
+        <label class="group-label">主字排版</label>
         <div class="seg" id="layoutSeg" role="group">
           <button data-value="arc" class="active" type="button">环形</button>
           <button data-value="horizontal" type="button">横排</button>
           <button data-value="vertical" type="button">竖排</button>
         </div>
+      </div>
+
+      <div class="group" id="arcScaleGroup">
+        <label class="group-label">环形文字弧度占比 <span class="hint" id="arcSpanVal">50%</span></label>
+        <input id="arcSpan" type="range" min="0.2" max="1" step="0.05" value="0.6">
       </div>
 
       <div class="group">
@@ -87,12 +91,15 @@
       </div>
 
       <div class="group">
-        <label class="group-label">五角星</label>
-        <div class="seg" id="starSeg" role="group">
+        <label class="group-label">中心图案</label>
+        <div class="seg" id="iconSeg" role="group" style="margin-bottom: 6px;">
+          <button data-value="star" class="active" type="button">五角星</button>
           <button data-value="none" type="button">无</button>
-          <button data-value="small" type="button">小</button>
-          <button data-value="medium" class="active" type="button">中</button>
-          <button data-value="large" type="button">大</button>
+          <button data-value="custom" type="button">自定义Logo</button>
+        </div>
+        <div id="customIconWrap" style="display:none; text-align:center;">
+          <input type="file" id="logoUpload" accept="image/png,image/svg+xml" hidden>
+          <button class="mini-btn" id="btnUploadLogo" style="width:100%; padding:8px;">📁 上传透明 PNG / SVG</button>
         </div>
       </div>
 
@@ -108,15 +115,31 @@
       <div class="group">
         <label class="group-label">底部文字（可选）</label>
         <input id="subText" type="text" value="合同专用章" maxlength="16" autocomplete="off">
+        <div class="seg" id="subLayoutSeg" role="group" style="margin-top:4px;">
+          <button data-value="horizontal" class="active" type="button">横排</button>
+          <button data-value="arc" type="button">随圆弧</button>
+        </div>
       </div>
 
       <div class="group">
-        <label class="group-label">做旧程度</label>
+        <label class="group-label">防伪流水号</label>
+        <div class="seg" id="serialSeg" role="group">
+          <button data-value="none" class="active" type="button">无</button>
+          <button data-value="short" type="button">短码</button>
+          <button data-value="long" type="button">长码</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <label class="group-label">做旧与质感</label>
         <div class="seg" id="agingSeg" role="group">
           <button data-value="0" class="active" type="button">无</button>
           <button data-value="1" type="button">轻</button>
           <button data-value="2" type="button">中</button>
           <button data-value="3" type="button">重</button>
+        </div>
+        <div class="toggle-label" style="margin-top:8px;">
+          <input type="checkbox" id="doubleStamp"> 盖印重影效果 (错位叠加)
         </div>
       </div>
 
@@ -128,7 +151,6 @@
 
     <!-- 右侧预览与导出 -->
     <section class="stage">
-      <!-- 预览背景切换 -->
       <div class="preview-bg-bar">
         <button class="bg-btn active" data-bg="checker">棋盘格</button>
         <button class="bg-btn" data-bg="white">纯白</button>
@@ -144,9 +166,8 @@
         <label class="export-size-label">
           导出尺寸
           <select id="exportSize">
-            <option value="256">256 × 256</option>
-            <option value="512" selected>512 × 512</option>
-            <option value="1024">1024 × 1024</option>
+            <option value="512">512 × 512</option>
+            <option value="1024" selected>1024 × 1024</option>
             <option value="2048">2048 × 2048</option>
           </select>
         </label>
@@ -159,6 +180,8 @@
 
 <div id="toast" class="toast"></div>
 
+<!-- 引入 FileSaver -->
+<script src="../../js/libs/FileSaver.min.js"></script>
 <script src="../../js/seal.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

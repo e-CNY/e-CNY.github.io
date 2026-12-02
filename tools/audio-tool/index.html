@@ -34,11 +34,8 @@
 
     <!-- 工作区 -->
     <div id="au-workspace" style="display: none;">
-      <!-- 波形显示区 -->
-      <div class="au-wave-wrap" id="wave-wrap">
-        <canvas id="au-canvas"></canvas>
-        <div class="au-playhead" id="au-playhead"></div>
-      </div>
+      <!-- Wavesurfer 波形显示区 -->
+      <div class="au-wave-wrap" id="waveform-timeline"></div>
       
       <!-- 顶部信息与控制 -->
       <div class="au-header-bar">
@@ -46,6 +43,25 @@
           <span id="au-filename" style="font-weight:bold; color:#4b3f2f;">未命名音频</span>
           <span id="au-time" style="font-family:monospace; color:#8a5a2b;">00:00.0 / 00:00.0</span>
         </div>
+        
+        <div class="au-extra-controls">
+          <div class="au-speed-ctrl">
+            <label>速度:</label>
+            <select id="au-speed" class="au-select-mini">
+              <option value="0.5">0.5x</option>
+              <option value="0.8">0.8x</option>
+              <option value="1" selected>1.0x</option>
+              <option value="1.2">1.2x</option>
+              <option value="1.5">1.5x</option>
+              <option value="2">2.0x</option>
+            </select>
+          </div>
+          <div class="au-zoom-ctrl">
+            <span>🔍</span>
+            <input type="range" id="au-zoom" min="0" max="200" value="0" title="缩放波形">
+          </div>
+        </div>
+
         <div class="au-volume-wrap">
           <span>🔊</span>
           <input type="range" id="au-volume" min="0" max="1" step="0.01" value="1">
@@ -59,7 +75,7 @@
           <button id="au-play" class="au-btn primary" title="快捷键: 空格">
             <span style="font-size:1.2rem;">▶️</span> 播放
           </button>
-          <button id="au-pause" class="au-btn" disabled>
+          <button id="au-pause" class="au-btn" disabled style="display: none;">
             <span style="font-size:1.2rem;">⏸️</span> 暂停
           </button>
           <button id="au-reverse" class="au-btn" title="音频倒放">
@@ -74,7 +90,11 @@
         <div class="au-crop-box">
           <div class="au-crop-header">
             <h3>✂️ 选区裁剪与导出</h3>
-            <button class="au-mini-btn" id="btn-reset-trim">🔄 重置选区</button>
+            <div style="display:flex; gap:8px;">
+              <button class="au-mini-btn" id="btn-set-start">将当前设为起点</button>
+              <button class="au-mini-btn" id="btn-set-end">将当前设为终点</button>
+              <button class="au-mini-btn" id="btn-reset-trim">🔄 重置</button>
+            </div>
           </div>
           
           <div class="au-trim-inputs">
@@ -112,6 +132,8 @@
 
 <div id="toast" class="toast"></div>
 
+<!-- 引入 Wavesurfer -->
+<script src="../../js/libs/wavesurfer.min.js"></script>
 <script src="../../js/audio-tool.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

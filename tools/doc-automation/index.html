@@ -37,23 +37,34 @@
       </div>
 
       <div class="da-section" id="da-actions" style="display:none;">
-        <h3>📤 导出与复制</h3>
-        <button id="btn-copy-rich" class="da-btn primary">📋 复制为富文本 (直接粘贴Word)</button>
+        <h3>📤 导出与转换</h3>
+        <button id="btn-print-pdf" class="da-btn" style="margin-bottom: 8px; background: #fdf8ec;">🖨️ 打印 / 导出 PDF</button>
+        
+        <button id="btn-copy-rich" class="da-btn primary">📋 复制为富文本</button>
         <div class="da-btn-group">
           <button id="btn-copy-html" class="da-btn">📋 复制 HTML</button>
           <button id="btn-copy-md" class="da-btn">📋 复制 MD</button>
         </div>
+        
         <div class="da-btn-group" style="margin-top: 8px;">
-          <button id="btn-download-html" class="da-btn" disabled>💾 下载 .html</button>
-          <button id="btn-download-md" class="da-btn" disabled>💾 下载 .md</button>
+          <button id="btn-download-html" class="da-btn">💾 .html</button>
+          <button id="btn-download-md" class="da-btn">💾 .md</button>
+        </div>
+
+        <div class="da-divider"></div>
+        
+        <div class="da-btn-group">
+          <button id="btn-extract-text" class="da-btn">📝 提取纯文本</button>
+          <button id="btn-extract-img" class="da-btn">🖼️ 下载图片</button>
         </div>
       </div>
       
       <div class="da-section" style="flex:1;">
         <h3>💡 使用提示</h3>
         <p class="da-hint">
-          • 支持包含图文、表格的复杂 Word。
-          • 导出 HTML 时会自动附带基础排版样式。
+          • 支持包含图文、表格的复杂 Word。<br>
+          • 为了防止恶意代码，解析出的 HTML 已通过安全净化。<br>
+          • 想获得最佳 PDF 效果，建议先在右侧切换到 <b>A4 纸张</b> 模式再打印。
         </p>
       </div>
     </aside>
@@ -61,15 +72,24 @@
     <!-- 右侧预览区 -->
     <div class="da-main">
       <div class="da-toolbar">
-        <span id="da-status">等待上传文件...</span>
+        <div style="display:flex; align-items:center; gap:12px;">
+          <span id="da-status">等待上传文件...</span>
+          <span id="da-word-count" style="font-weight:normal; font-size:0.8rem; color:#8a5a2b;"></span>
+        </div>
         <div class="da-toolbar-actions">
+          <select id="da-theme" class="da-select-mini" style="display:none;">
+            <option value="default">默认排版</option>
+            <option value="a4">A4 纸张模式</option>
+            <option value="night">夜间护眼</option>
+            <option value="minimal">极简阅读</option>
+          </select>
           <button id="btn-view-mode" class="da-mini-btn" style="display: none;">👁️ 源码模式</button>
         </div>
       </div>
       
       <div class="da-preview-wrap" id="da-preview-wrap">
         <!-- 预览区 -->
-        <div id="da-preview" class="da-preview markdown-body">
+        <div id="da-preview" class="da-preview">
           <div class="da-empty">
             <div style="font-size:3rem; margin-bottom:16px; opacity:0.5;">📝</div>
             <p>请上传 .docx 文件以开始转换</p>
@@ -90,8 +110,13 @@
 
 <div id="toast" class="toast"></div>
 
+<!-- 依赖库 -->
 <script src="../../js/libs/mammoth.browser.min.js"></script>
 <script src="../../js/libs/turndown.js"></script>
+<script src="../../js/libs/purify.min.js"></script>
+<script src="../../js/libs/jszip.min.js"></script>
+<script src="../../js/libs/FileSaver.min.js"></script>
+
 <script src="../../js/doc-automation.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

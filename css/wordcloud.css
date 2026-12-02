@@ -24,18 +24,18 @@
   padding: 20px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
   height: 100%;
   overflow-y: auto;
 }
-.panel-section { display: flex; flex-direction: column; gap: 10px; }
+.panel-section { display: flex; flex-direction: column; gap: 8px; }
 .section-title {
   font-weight: 600; color: #3d3226; font-size: 0.95rem;
   border-bottom: 1px solid #ddcfb3; padding-bottom: 6px;
 }
 
 #input-text {
-  width: 100%; height: 130px; padding: 10px; border: 1px solid #ddcfb3;
+  width: 100%; height: 110px; padding: 10px; border: 1px solid #ddcfb3;
   border-radius: 8px; background: #fff; color: #3d3226; font-size: 0.9rem;
   resize: vertical; outline: none; line-height: 1.5; box-sizing: border-box;
   transition: border-color 0.15s;
@@ -45,7 +45,7 @@
 .count { color: #6b5d47; font-family: monospace; }
 .count.warning { color: #c62828; font-weight: bold; }
 
-.row { display: flex; align-items: center; justify-content: space-between; font-size: 0.9rem; color: #6b5d47; gap: 8px; }
+.row { display: flex; align-items: center; justify-content: space-between; font-size: 0.85rem; color: #6b5d47; gap: 8px; }
 .row label { flex-shrink: 0; }
 .row select {
   padding: 6px 10px; border-radius: 6px; border: 1px solid #ddcfb3;
@@ -69,7 +69,7 @@
 }
 
 .file-upload-wrapper { margin-top: 4px; }
-.action-buttons { display: flex; flex-direction: column; gap: 10px; margin-top: auto; padding-top: 10px; }
+.action-buttons { display: flex; flex-direction: column; gap: 8px; margin-top: auto; padding-top: 10px; }
 
 .primary-btn, .secondary-btn {
   padding: 10px 16px; border-radius: 8px; font-size: 0.95rem; font-weight: 600;
@@ -97,6 +97,10 @@
 }
 #wordcloud-canvas { display: block; max-width: 100%; max-height: 75vh; height: auto; object-fit: contain; }
 
+/* 词频图表容器 */
+.chart-section { border-top: 1px dashed #ddcfb3; padding-top: 12px; }
+#top-words-chart-container { background: #fff; border: 1px solid #ddcfb3; border-radius: 8px; overflow: hidden; padding: 4px; }
+
 /* Loading */
 .loading-overlay {
   position: absolute; top: 0; left: 0; right: 0; bottom: 0;
@@ -110,6 +114,19 @@
   animation: spin 1s linear infinite;
 }
 @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+/* Tooltip */
+.tooltip {
+  position: fixed; background: rgba(61, 50, 38, 0.9); color: #fff;
+  padding: 6px 12px; border-radius: 6px; font-size: 0.85rem;
+  pointer-events: none; z-index: 10000; box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  transform: translate(-50%, -100%); margin-top: -10px;
+  transition: opacity 0.15s; opacity: 1;
+}
+.tooltip::after {
+  content: ''; position: absolute; top: 100%; left: 50%; margin-left: -5px;
+  border-width: 5px; border-style: solid; border-color: rgba(61, 50, 38, 0.9) transparent transparent transparent;
+}
 
 /* Toast */
 .toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%) translateY(20px); background: rgba(61, 50, 38, 0.92); color: #fff; padding: 8px 16px; border-radius: 6px; font-size: 0.85rem; opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; z-index: 9999; max-width: 80vw; text-align: center; word-break: break-all; }

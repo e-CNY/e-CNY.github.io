@@ -1,4 +1,3 @@
-/* js/seal.js */
 (function () {
   'use strict';
 
@@ -28,17 +27,22 @@
     text: '华夏科技有限公司',
     subText: '合同专用章',
     layout: 'arc',
+    arcSpan: 0.6,
+    subLayout: 'horizontal',
     font: 'kai',
     fontScale: 1.0,
     color: '#c8202a',
-    star: 'medium',
+    icon: 'star',
     border: 'double',
+    serial: 'none',
     aging: 0,
+    doubleStamp: false,
     rotation: 0
   };
 
   var state = JSON.parse(JSON.stringify(defaultState));
-  var STORAGE_KEY = 'seal_config_v2';
+  var customLogoImg = null; // 存储上传的Logo对象
+  var STORAGE_KEY = 'seal_config_v3';
 
   // 读取本地缓存
   function loadState() {
@@ -46,7 +50,6 @@
       var saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         var parsed = JSON.parse(saved);
-        // 合并配置，防止旧版本缺失字段
         for (var key in defaultState) {
           if (parsed[key] !== undefined) state[key] = parsed[key];
         }
@@ -74,9 +77,17 @@
   var downloadBtn  = document.getElementById('downloadBtn');
   var layoutGroup  = document.getElementById('layoutGroup');
   var canvasWrap   = document.getElementById('canvasWrap');
+  
+  var arcSpanEl    = document.getElementById('arcSpan');
+  var arcSpanVal   = document.getElementById('arcSpanVal');
+  var arcScaleGroup = document.getElementById('arcScaleGroup');
+
+  var customIconWrap = document.getElementById('customIconWrap');
+  var logoUpload   = document.getElementById('logoUpload');
+  var btnUploadLogo = document.getElementById('btnUploadLogo');
+  var doubleStampEl = document.getElementById('doubleStamp');
 
   /* ============ 绘制核心 ============ */
-  // 伪随机数生成器 (基于坐标，保证同一位置的值固定)
   function pseudoRandom(x, y, seed) {
     var sin = Math.sin(x * 12.9898 + y * 78.233 + seed) * 43758.5453;
     return sin - Math.floor(sin);
@@ -88,106 +99,186 @@
     var cx = size / 2;
     var cy = size / 2;
     var color = state.color;
-    var isCircle = state.shape === 'circle';
-    var isSquare = state.shape === 'square';
-    var isEllipse = state.shape === 'ellipse';
+    var shape = state.shape;
 
+    // 计算形状外接半径
     var pad = size * 0.045;
-    var outerRX, outerRY;
-
-    if (isEllipse) {
-      outerRX = size * 0.46;
-      outerRY = size * 0.33;
-    } else {
-      outerRX = outerRY = size / 2 - pad;
-    }
+    var R = size / 2 - pad;
+    
+    // 对于椭圆，稍微压扁
+    var rx = shape === 'ellipse' ? R : R;
+    var ry = shape === 'ellipse' ? R * 0.75 : R;
 
     var borderWidth = size * 0.018;
-    var gapInside = size * 0.025;
+    var gapInside = size * 0.02;
     var doubleGap = size * 0.012;
 
-    var innerRX = outerRX - borderWidth - gapInside - (state.border === 'double' ? borderWidth + doubleGap : 0);
-    var innerRY = outerRY - borderWidth - gapInside - (state.border === 'double' ? borderWidth + doubleGap : 0);
+    // 内圈半径
+    var innerR = R - borderWidth - gapInside - (state.border === 'double' ? borderWidth + doubleGap : 0);
+    var innerRX = rx - borderWidth - gapInside - (state.border === 'double' ? borderWidth + doubleGap : 0);
+    var innerRY = ry - borderWidth - gapInside - (state.border === 'double' ? borderWidth + doubleGap : 0);
 
-    /* 应用旋转微调 */
+    /* 保存基础状态，用于重影 */
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate((state.rotation * Math.PI) / 180);
     ctx.translate(-cx, -cy);
 
-    ctx.strokeStyle = color;
-    ctx.fillStyle = color;
+    // 绘制内容
+    function drawContent(offsetX, offsetY, alpha) {
+      ctx.save();
+      ctx.translate(offsetX, offsetY);
+      ctx.globalAlpha = alpha;
+      
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
 
-    /* ============ 1. 边框 ============ */
-    if (state.border !== 'none') {
-      // 外框
-      ctx.lineWidth = borderWidth;
-      drawShapePath(ctx, cx, cy, outerRX, outerRY, isSquare);
-      ctx.stroke();
-
-      // 内框（双圈时）
-      if (state.border === 'double') {
-        var innerBorderRX = outerRX - borderWidth - doubleGap;
-        var innerBorderRY = outerRY - borderWidth - doubleGap;
-        if (isSquare) {
-          innerBorderRX = innerBorderRY = Math.min(innerBorderRX, innerBorderRY);
-        }
-        drawShapePath(ctx, cx, cy, innerBorderRX, innerBorderRY, isSquare);
+      /* 1. 边框 */
+      if (state.border !== 'none') {
+        ctx.lineWidth = borderWidth;
+        drawShapePath(ctx, cx, cy, rx, ry, shape, R);
         ctx.stroke();
+
+        if (state.border === 'double') {
+          var ibRX = rx - borderWidth - doubleGap;
+          var ibRY = ry - borderWidth - doubleGap;
+          drawShapePath(ctx, cx, cy, ibRX, ibRY, shape, R - borderWidth - doubleGap);
+          ctx.stroke();
+        }
       }
+
+      /* 2. 防伪流水号 */
+      if (state.serial !== 'none') {
+        drawSerialNumber(ctx, cx, cy, innerRX, innerRY, color, size);
+      }
+
+      /* 3. 中心图案 / Logo */
+      var iconRadius = 0;
+      if (state.icon === 'star') {
+        iconRadius = size * 0.10;
+        drawStar(ctx, cx, cy, iconRadius, color);
+      } else if (state.icon === 'custom' && customLogoImg) {
+        iconRadius = size * 0.14; // 上传的Logo通常需要大一点
+        var imgSize = iconRadius * 2;
+        // 确保图片染上印泥颜色 (通过离屏Canvas处理)
+        var tempCanvas = document.createElement('canvas');
+        tempCanvas.width = imgSize;
+        tempCanvas.height = imgSize;
+        var tCtx = tempCanvas.getContext('2d');
+        // 先画图
+        tCtx.drawImage(customLogoImg, 0, 0, imgSize, imgSize);
+        // 再叠加颜色 (source-in)
+        tCtx.globalCompositeOperation = 'source-in';
+        tCtx.fillStyle = color;
+        tCtx.fillRect(0, 0, imgSize, imgSize);
+        
+        ctx.drawImage(tempCanvas, cx - iconRadius, cy - iconRadius, imgSize, imgSize);
+      }
+
+      /* 4. 主文字 */
+      var layout = state.layout;
+      if (shape === 'square' && layout === 'arc') layout = 'horizontal'; // 方形不支持环形
+
+      var textRX = innerRX;
+      var textRY = innerRY;
+
+      if (layout === 'arc') {
+        // 根据弧度占比计算可用距离
+        var n = Array.from(state.text.replace(/\s+/g, '')).length;
+        var totalSpan = Math.min(4.0, n * 0.4 + 1.2) * (state.arcSpan / 0.6); 
+        
+        // 保证文字字号不会因为弧度太扁而重叠
+        var autoFontSize = innerR * (totalSpan / Math.max(1, n - 1)) * 0.65;
+        autoFontSize = Math.min(autoFontSize, innerR * 0.45);
+        
+        var fontSize = autoFontSize * state.fontScale;
+        // 计算半径
+        textRX = innerRX - fontSize / 2 - innerRX * 0.03;
+        textRY = innerRY - fontSize / 2 - innerRY * 0.03;
+
+        // 防止碰到中心的Logo
+        if (iconRadius > 0) {
+          var minR = iconRadius + fontSize * 0.8;
+          if (textRX < minR) textRX = Math.min(minR, innerRX - fontSize / 2);
+          if (textRY < minR) textRY = Math.min(minR, innerRY - fontSize / 2);
+        }
+
+        drawArcText(ctx, cx, cy, textRX, textRY, totalSpan, state.text, fontSize, color);
+      } 
+      else if (layout === 'horizontal') {
+        drawHorizontalText(ctx, cx, cy, innerRX, innerRY, iconRadius, color, size);
+      } 
+      else {
+        drawVerticalText(ctx, cx, cy, innerRX, innerRY, iconRadius, color, size);
+      }
+
+      /* 5. 副文字 (底部) */
+      if (state.subText.trim()) {
+        if (state.subLayout === 'arc' && shape !== 'square') {
+          // 底部弧形文字：反向计算角度
+          var subFontSize = size * 0.065 * state.fontScale;
+          var subRX = textRX + fontSize * 0.1; // 比主字稍微靠外一点点？
+          var subRY = textRY + fontSize * 0.1;
+          
+          // 底部环的跨度
+          var subN = Array.from(state.subText).length;
+          var subSpan = Math.min(2.5, subN * 0.4 + 0.8) * (state.arcSpan / 0.6);
+          
+          drawBottomArcText(ctx, cx, cy, innerRX * 0.9, innerRY * 0.9, subSpan, state.subText, subFontSize, color);
+        } else {
+          drawSubText(ctx, cx, cy, innerRX, innerRY, color, size);
+        }
+      }
+
+      ctx.restore();
     }
 
-    /* ============ 2. 五角星 ============ */
-    var starRadius = 0;
-    if (state.star !== 'none') {
-      var starRatios = { small: 0.07, medium: 0.10, large: 0.13 };
-      starRadius = size * (starRatios[state.star] || 0.10);
-      drawStar(ctx, cx, cy, starRadius, color);
-    }
-
-    /* ============ 3. 主文字 ============ */
-    var layout = state.layout;
-    // 如果当前是方形，且设置为环形，强制降级为横排
-    if (isSquare && layout === 'arc') layout = 'horizontal';
-
-    if (layout === 'arc') {
-      drawArcText(ctx, cx, cy, innerRX, innerRY, starRadius, color, size);
-    } else if (layout === 'horizontal') {
-      drawHorizontalText(ctx, cx, cy, innerRX, innerRY, starRadius, color, size);
+    /* 执行绘制 (处理重影) */
+    if (state.doubleStamp) {
+      // 第一层重影 (偏移，低透明度)
+      drawContent(size * 0.01, size * 0.012, 0.3);
+      // 第二层实印
+      drawContent(0, 0, 1.0);
     } else {
-      drawVerticalText(ctx, cx, cy, innerRX, innerRY, starRadius, color, size);
-    }
-
-    /* ============ 4. 副文字 ============ */
-    if (state.subText.trim()) {
-      drawSubText(ctx, cx, cy, innerRX, innerRY, color, size);
+      drawContent(0, 0, 1.0);
     }
 
     ctx.restore();
 
-    /* ============ 5. 真实印油质感与做旧 ============ */
+    /* 6. 噪点与做旧 */
     applyRealisticInk(ctx, size, seed);
-
     if (state.aging > 0) {
       applyAging(ctx, size, state.aging, seed);
     }
   }
 
-  /* ---------- 通用形状路径 ---------- */
-  function drawShapePath(ctx, cx, cy, rx, ry, isSquare) {
+  /* ---------- 通用形状路径 (支持多边形) ---------- */
+  function drawShapePath(ctx, cx, cy, rx, ry, shape, R) {
     ctx.beginPath();
-    if (isSquare) {
-      var side = Math.min(rx, ry) * 2;
-      var r = side * 0.04;
-      ctx.moveTo(cx - side / 2 + r, cy - side / 2);
-      ctx.lineTo(cx + side / 2 - r, cy - side / 2);
-      ctx.quadraticCurveTo(cx + side / 2, cy - side / 2, cx + side / 2, cy - side / 2 + r);
-      ctx.lineTo(cx + side / 2, cy + side / 2 - r);
-      ctx.quadraticCurveTo(cx + side / 2, cy + side / 2, cx + side / 2 - r, cy + side / 2);
-      ctx.lineTo(cx - side / 2 + r, cy + side / 2);
-      ctx.quadraticCurveTo(cx - side / 2, cy + side / 2, cx - side / 2, cy + side / 2 - r);
-      ctx.lineTo(cx - side / 2, cy - side / 2 + r);
-      ctx.quadraticCurveTo(cx - side / 2, cy - side / 2, cx - side / 2 + r, cy - side / 2);
+    if (shape === 'square') {
+      var side = R * 1.8;
+      var r = side * 0.04; // 圆角
+      var half = side / 2;
+      ctx.moveTo(cx - half + r, cy - half);
+      ctx.lineTo(cx + half - r, cy - half);
+      ctx.quadraticCurveTo(cx + half, cy - half, cx + half, cy - half + r);
+      ctx.lineTo(cx + half, cy + half - r);
+      ctx.quadraticCurveTo(cx + half, cy + half, cx + half - r, cy + half);
+      ctx.lineTo(cx - half + r, cy + half);
+      ctx.quadraticCurveTo(cx - half, cy + half, cx - half, cy + half - r);
+      ctx.lineTo(cx - half, cy - half + r);
+      ctx.quadraticCurveTo(cx - half, cy - half, cx - half + r, cy - half);
+      ctx.closePath();
+    } else if (shape === 'hexagon' || shape === 'octagon') {
+      var sides = shape === 'hexagon' ? 6 : 8;
+      // 让边角看起来更圆润一点
+      for (var i = 0; i < sides; i++) {
+        var angle = -Math.PI / 2 + (i * 2 * Math.PI) / sides;
+        var x = cx + R * Math.cos(angle);
+        var y = cy + R * Math.sin(angle);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
       ctx.closePath();
     } else {
       ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
@@ -213,29 +304,13 @@
     ctx.fill();
   }
 
-  /* ---------- 环形文字 ---------- */
-  function drawArcText(ctx, cx, cy, rx, ry, starRadius, color, size) {
-    var chars = Array.from(state.text.replace(/\s+/g, ''));
+  /* ---------- 环形文字 (顶部) ---------- */
+  function drawArcText(ctx, cx, cy, rx, ry, totalSpan, text, fontSize, color) {
+    var chars = Array.from(text.replace(/\s+/g, ''));
     var n = chars.length;
     if (n === 0) return;
 
-    var totalSpan = Math.min(4.2, n * 0.4 + 1.2);
     var startAngle = 3 * Math.PI / 2 - totalSpan / 2;
-
-    var avgR = Math.min(rx, ry);
-    var deltaAngle = n > 1 ? totalSpan / (n - 1) : 0;
-    var autoFontSize = n > 1 ? avgR * deltaAngle * 0.62 : avgR * 0.45;
-    autoFontSize = Math.min(autoFontSize, avgR * 0.55);
-
-    var fontSize = autoFontSize * state.fontScale;
-    var textRX = rx - fontSize / 2 - rx * 0.02;
-    var textRY = ry - fontSize / 2 - ry * 0.02;
-
-    if (starRadius > 0) {
-      var minR = starRadius + fontSize * 0.7;
-      if (textRX < minR) textRX = Math.min(minR, rx - fontSize / 2);
-      if (textRY < minR) textRY = Math.min(minR, ry - fontSize / 2);
-    }
 
     ctx.save();
     ctx.font = '700 ' + fontSize.toFixed(1) + 'px ' + FONTS[state.font];
@@ -247,8 +322,8 @@
       var t = n === 1 ? 0.5 : i / (n - 1);
       var angle = startAngle + totalSpan * t;
 
-      var x = cx + textRX * Math.cos(angle);
-      var y = cy + textRY * Math.sin(angle);
+      var x = cx + rx * Math.cos(angle);
+      var y = cy + ry * Math.sin(angle);
       var rot = Math.atan2(ry * Math.cos(angle), -rx * Math.sin(angle));
 
       ctx.save();
@@ -260,8 +335,44 @@
     ctx.restore();
   }
 
+  /* ---------- 环形文字 (底部，副文字专用) ---------- */
+  function drawBottomArcText(ctx, cx, cy, rx, ry, totalSpan, text, fontSize, color) {
+    var chars = Array.from(text.replace(/\s+/g, ''));
+    var n = chars.length;
+    if (n === 0) return;
+
+    // 起始角度在正下方 (PI/2) 左右分布
+    var startAngle = Math.PI / 2 - totalSpan / 2;
+
+    ctx.save();
+    ctx.font = '700 ' + fontSize.toFixed(1) + 'px ' + FONTS[state.font];
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    for (var i = 0; i < n; i++) {
+      var t = n === 1 ? 0.5 : i / (n - 1);
+      var angle = startAngle + totalSpan * t;
+
+      var x = cx + rx * Math.cos(angle);
+      var y = cy + ry * Math.sin(angle);
+      // 底部的文字方向需要反转，否则字是倒着的
+      var rot = Math.atan2(ry * Math.cos(angle), -rx * Math.sin(angle)) + Math.PI; 
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      // 由于旋转了PI，需要把文字本身再翻回来，或者直接利用倒置特性
+      // 实际上标准公章底部的字，相对圆心是放射状的，不需要加PI
+      ctx.rotate(-Math.PI);
+      ctx.fillText(chars[i], 0, 0);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   /* ---------- 横排文字 ---------- */
-  function drawHorizontalText(ctx, cx, cy, rx, ry, starRadius, color, size) {
+  function drawHorizontalText(ctx, cx, cy, rx, ry, iconRadius, color, size) {
     var text = state.text.trim();
     if (!text) return;
 
@@ -282,7 +393,7 @@
     ctx.textBaseline = 'middle';
 
     var textY = cy;
-    if (starRadius > 0) textY = cy + starRadius + fontSize * 0.6;
+    if (iconRadius > 0) textY = cy + iconRadius + fontSize * 0.6;
     if (textY + fontSize / 2 > cy + ry * 0.7) textY = cy + ry * 0.55;
 
     ctx.fillText(text, cx, textY);
@@ -290,7 +401,7 @@
   }
 
   /* ---------- 竖排文字 ---------- */
-  function drawVerticalText(ctx, cx, cy, rx, ry, starRadius, color, size) {
+  function drawVerticalText(ctx, cx, cy, rx, ry, iconRadius, color, size) {
     var chars = Array.from(state.text.replace(/\s+/g, ''));
     var n = chars.length;
     if (n === 0) return;
@@ -303,8 +414,8 @@
     var totalH = lineHeight * n;
     var startY = cy - totalH / 2 + lineHeight / 2;
 
-    if (starRadius > 0 && startY - fontSize / 2 < cy - starRadius - fontSize * 0.5) {
-      startY = cy + starRadius + fontSize * 0.7 + lineHeight / 2;
+    if (iconRadius > 0 && startY - fontSize / 2 < cy - iconRadius - fontSize * 0.5) {
+      startY = cy + iconRadius + fontSize * 0.7 + lineHeight / 2;
     }
 
     ctx.save();
@@ -321,7 +432,7 @@
     ctx.restore();
   }
 
-  /* ---------- 副文字 ---------- */
+  /* ---------- 底部横排文字 ---------- */
   function drawSubText(ctx, cx, cy, rx, ry, color, size) {
     var text = state.subText.trim();
     if (!text) return;
@@ -349,27 +460,44 @@
     ctx.restore();
   }
 
-  /* ---------- 真实印油质感 (透明度渐变 + 边缘毛刺) ---------- */
+  /* ---------- 防伪流水号 ---------- */
+  function drawSerialNumber(ctx, cx, cy, rx, ry, color, size) {
+    var fontSize = size * 0.045;
+    var chars = state.serial === 'long' ? 'No. ' + Date.now().toString().slice(-8) : Math.random().toString(36).slice(-6).toUpperCase();
+    
+    ctx.save();
+    ctx.font = '500 ' + fontSize + 'px monospace';
+    ctx.fillStyle = color;
+    
+    // 在左下角斜着印
+    var x = cx - rx * 0.75;
+    var y = cy + ry * 0.65;
+    
+    ctx.translate(x, y);
+    ctx.rotate(-Math.PI / 4);
+    ctx.fillText(chars, 0, 0);
+    ctx.restore();
+  }
+
+  /* ---------- 真实印油质感 ---------- */
   function applyRealisticInk(ctx, size, seed) {
     ctx.save();
-    // 1. 制造印油浓淡不均 (覆盖一层半透明的白色，带极细噪点)
     ctx.globalCompositeOperation = 'destination-out';
     
-    // 用径向渐变让边缘颜色浅一点，中心深一点
+    // 边缘变浅
     var gradient = ctx.createRadialGradient(size/2, size/2, size*0.1, size/2, size/2, size*0.5);
-    gradient.addColorStop(0, 'rgba(0,0,0,0)'); // 中心完全保留
-    gradient.addColorStop(0.7, 'rgba(0,0,0,0.05)');
-    gradient.addColorStop(1, 'rgba(0,0,0,0.15)'); // 边缘淡一点
+    gradient.addColorStop(0, 'rgba(0,0,0,0)');
+    gradient.addColorStop(0.75, 'rgba(0,0,0,0.05)');
+    gradient.addColorStop(1, 'rgba(0,0,0,0.2)');
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, size, size);
 
-    // 2. 边缘毛刺 (专门针对边框和文字边缘，用大颗粒噪点擦拭)
-    // 这里用大量大半径的圆去擦除，制造印章盖下时的毛边感
-    var spikes = 300;
-    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    // 边缘毛刺 (大颗粒噪点)
+    var spikes = 400;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
     for (var i = 0; i < spikes; i++) {
       var angle = pseudoRandom(i, 1, seed) * Math.PI * 2;
-      var dist = size * 0.44 + pseudoRandom(i, 2, seed) * size * 0.06; // 集中在边缘
+      var dist = size * 0.44 + pseudoRandom(i, 2, seed) * size * 0.06;
       var x = size/2 + Math.cos(angle) * dist;
       var y = size/2 + Math.sin(angle) * dist;
       var r = pseudoRandom(i, 3, seed) * size * 0.008 + 0.5;
@@ -379,10 +507,24 @@
       ctx.fill();
     }
     
+    // 内部随机小划痕
+    var scratches = 100;
+    ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+    ctx.lineWidth = 1;
+    for (var j = 0; j < scratches; j++) {
+      var sx = pseudoRandom(j, 4, seed) * size;
+      var sy = pseudoRandom(j, 5, seed) * size;
+      var len = pseudoRandom(j, 6, seed) * size * 0.05;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + len, sy + len);
+      ctx.stroke();
+    }
+
     ctx.restore();
   }
 
-  /* ---------- 固定噪点做旧效果 ---------- */
+  /* ---------- 固定噪点做旧 ---------- */
   function applyAging(ctx, size, level, seed) {
     var densities = [0, 0.0006, 0.0018, 0.0040];
     var density = densities[level] || 0;
@@ -392,9 +534,7 @@
     ctx.globalCompositeOperation = 'destination-out';
     ctx.fillStyle = 'rgba(0,0,0,1)';
 
-    // 细密噪点 (坐标伪随机固定)
     for (var i = 0; i < count; i++) {
-      // 使用 i 和 seed 生成固定的 x y
       var x = pseudoRandom(i, 1, seed) * size;
       var y = pseudoRandom(i, 2, seed) * size;
       var r = pseudoRandom(i, 3, seed) * size * 0.0025 + 0.4;
@@ -404,7 +544,6 @@
       ctx.fill();
     }
 
-    // 大斑块
     var bigCount = Math.floor(count * 0.04);
     for (var j = 0; j < bigCount; j++) {
       var bx = pseudoRandom(j, 11, seed) * size;
@@ -419,8 +558,7 @@
     ctx.restore();
   }
 
-  /* ============ 预览 ============ */
-  // 生成一个固定的种子，保证当前页面生命周期内做旧纹理不变
+  /* ============ 预览与导出 ============ */
   var globalSeed = Date.now() % 10000;
 
   function drawPreview() {
@@ -436,9 +574,8 @@
     renderSeal(ctx, cssSize, globalSeed);
   }
 
-  /* ============ 导出 ============ */
   function exportPNG() {
-    var outSize = parseInt(exportSizeEl.value, 10) || 512;
+    var outSize = parseInt(exportSizeEl.value, 10) || 1024;
     var off = document.createElement('canvas');
     off.width = outSize;
     off.height = outSize;
@@ -447,8 +584,6 @@
 
     off.toBlob(function (blob) {
       if (!blob) return;
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement('a');
       var d = new Date();
       var ts = d.getFullYear()
         + String(d.getMonth() + 1).padStart(2, '0')
@@ -456,12 +591,18 @@
         + '_' + String(d.getHours()).padStart(2, '0')
         + String(d.getMinutes()).padStart(2, '0')
         + String(d.getSeconds()).padStart(2, '0');
-      a.href = url;
-      a.download = 'seal_' + ts + '_' + outSize + '.png';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+      
+      var filename = 'seal_' + ts + '_' + outSize + '.png';
+      // 使用 FileSaver
+      if (window.saveAs) {
+        window.saveAs(blob, filename);
+      } else {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+      }
       showToast('印章已下载');
     }, 'image/png');
   }
@@ -483,9 +624,8 @@
     });
   }
 
-  /* 形状 */
+  // 形状
   bindSeg('shapeSeg', 'shape', function () {
-    // 方形时自动切横排
     if (state.shape === 'square' && state.layout === 'arc') {
       state.layout = 'horizontal';
       Array.prototype.forEach.call(
@@ -493,45 +633,50 @@
         function (b) { b.classList.toggle('active', b.dataset.value === 'horizontal'); }
       );
     }
-    // 如果是圆形/椭圆，且当前是横排，且用户之前是方形切过来的，可以自动切回环形，但尊重用户选择
     layoutGroup.style.opacity = (state.shape === 'square') ? '.55' : '1';
+    arcScaleGroup.style.opacity = (state.shape === 'square') ? '.55' : '1';
   });
 
-  /* 文字排版 */
   bindSeg('layoutSeg', 'layout');
-
-  /* 五角星 */
-  bindSeg('starSeg', 'star');
-
-  /* 边框 */
+  bindSeg('subLayoutSeg', 'subLayout');
+  bindSeg('iconSeg', 'icon', function(val) {
+    customIconWrap.style.display = val === 'custom' ? 'block' : 'none';
+  });
   bindSeg('borderSeg', 'border');
-
-  /* 做旧 */
+  bindSeg('serialSeg', 'serial');
   bindSeg('agingSeg', 'aging');
 
-  /* 主文字 */
-  mainTextEl.addEventListener('input', function () {
-    state.text = mainTextEl.value;
-    textLenEl.textContent = Array.from(state.text).length + ' / 20';
+  // 环形文字占比
+  arcSpanEl.addEventListener('input', function() {
+    state.arcSpan = parseFloat(this.value);
+    arcSpanVal.textContent = Math.round(state.arcSpan * 100) + '%';
     saveState();
     drawPreview();
   });
 
-  /* 副文字 */
+  // 主文字
+  mainTextEl.addEventListener('input', function () {
+    state.text = mainTextEl.value;
+    textLenEl.textContent = Array.from(state.text).length + ' / 25';
+    saveState();
+    drawPreview();
+  });
+
+  // 副文字
   subTextEl.addEventListener('input', function () {
     state.subText = subTextEl.value;
     saveState();
     drawPreview();
   });
 
-  /* 字体 */
+  // 字体
   fontSelect.addEventListener('change', function () {
     state.font = fontSelect.value;
     saveState();
     drawPreview();
   });
 
-  /* 字号 */
+  // 字号
   fontScaleEl.addEventListener('input', function () {
     state.fontScale = parseFloat(fontScaleEl.value) || 1;
     fontScaleVal.textContent = state.fontScale.toFixed(2) + '×';
@@ -539,7 +684,7 @@
     drawPreview();
   });
 
-  /* 颜色预设 */
+  // 颜色预设
   Array.prototype.forEach.call(document.querySelectorAll('.swatch'), function (btn) {
     btn.addEventListener('click', function () {
       var c = btn.dataset.color;
@@ -553,17 +698,14 @@
     });
   });
 
-  /* 自定义颜色 */
   colorPicker.addEventListener('input', function () {
     state.color = colorPicker.value;
-    document.querySelectorAll('.swatch').forEach(function (s) {
-      s.classList.remove('active');
-    });
+    document.querySelectorAll('.swatch').forEach(function (s) { s.classList.remove('active'); });
     saveState();
     drawPreview();
   });
 
-  /* 旋转 */
+  // 旋转
   rotationEl.addEventListener('input', function () {
     state.rotation = parseFloat(rotationEl.value) || 0;
     rotationVal.textContent = state.rotation + '°';
@@ -571,32 +713,59 @@
     drawPreview();
   });
 
-  /* 导出 */
+  // 盖印重影
+  doubleStampEl.addEventListener('change', function() {
+    state.doubleStamp = this.checked;
+    saveState();
+    drawPreview();
+  });
+
+  // Logo上传
+  btnUploadLogo.addEventListener('click', function() {
+    logoUpload.click();
+  });
+
+  logoUpload.addEventListener('change', function(e) {
+    var file = e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function(evt) {
+      var img = new Image();
+      img.onload = function() {
+        customLogoImg = img;
+        drawPreview();
+        showToast('Logo 上传成功');
+      };
+      img.src = evt.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  // 导出与重置
   downloadBtn.addEventListener('click', exportPNG);
 
-  /* 恢复默认 */
   document.getElementById('btn-reset').addEventListener('click', function () {
     if (confirm('确定要恢复所有默认设置吗？')) {
       state = JSON.parse(JSON.stringify(defaultState));
+      customLogoImg = null;
       localStorage.removeItem(STORAGE_KEY);
-      globalSeed = Date.now() % 10000; // 重新生成噪点
+      globalSeed = Date.now() % 10000;
       syncUI();
       drawPreview();
       showToast('已恢复默认设置');
     }
   });
 
-  /* 预览背景切换 */
+  // 预览背景
   document.querySelectorAll('.bg-btn').forEach(function(btn) {
     btn.addEventListener('click', function() {
       document.querySelectorAll('.bg-btn').forEach(function(b) { b.classList.remove('active'); });
       this.classList.add('active');
-      
       canvasWrap.className = 'canvas-wrap bg-' + this.dataset.bg;
     });
   });
 
-  /* 尺寸变化重绘 */
+  // 响应式
   if (window.ResizeObserver) {
     new ResizeObserver(drawPreview).observe(canvas);
   } else {
@@ -605,10 +774,9 @@
 
   /* ============ 初始化 ============ */
   function syncUI() {
-    // 输入框
     mainTextEl.value = state.text;
     subTextEl.value = state.subText;
-    textLenEl.textContent = Array.from(state.text).length + ' / 20';
+    textLenEl.textContent = Array.from(state.text).length + ' / 25';
     
     fontSelect.value = state.font;
     fontScaleEl.value = state.fontScale;
@@ -622,7 +790,11 @@
     rotationEl.value = state.rotation;
     rotationVal.textContent = state.rotation + '°';
 
-    // 按钮组
+    arcSpanEl.value = state.arcSpan;
+    arcSpanVal.textContent = Math.round(state.arcSpan * 100) + '%';
+
+    doubleStampEl.checked = state.doubleStamp;
+
     function setSeg(segId, value) {
       Array.prototype.forEach.call(document.getElementById(segId).children, function (b) {
         b.classList.toggle('active', b.dataset.value === String(value));
@@ -630,18 +802,21 @@
     }
     setSeg('shapeSeg', state.shape);
     setSeg('layoutSeg', state.layout);
-    setSeg('starSeg', state.star);
+    setSeg('subLayoutSeg', state.subLayout);
+    setSeg('iconSeg', state.icon);
     setSeg('borderSeg', state.border);
+    setSeg('serialSeg', state.serial);
     setSeg('agingSeg', state.aging);
 
     layoutGroup.style.opacity = (state.shape === 'square') ? '.55' : '1';
+    arcScaleGroup.style.opacity = (state.shape === 'square') ? '.55' : '1';
+    customIconWrap.style.display = state.icon === 'custom' ? 'block' : 'none';
   }
 
   function init() {
     loadState();
     syncUI();
     drawPreview();
-    showToast('配置已加载');
   }
 
   if (document.fonts && document.fonts.ready) {

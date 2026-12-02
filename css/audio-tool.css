@@ -10,16 +10,31 @@
 /* 工作区 */
 #au-workspace { display: flex; flex-direction: column; gap: 20px; flex: 1; }
 
-/* 波形图 */
-.au-wave-wrap { background: #fff; border: 1px solid #d5c7a8; border-radius: 10px; height: 180px; position: relative; overflow: hidden; cursor: pointer; box-shadow: inset 0 2px 8px rgba(0,0,0,0.05); }
-#au-canvas { width: 100%; height: 100%; display: block; }
-.au-playhead { position: absolute; top: 0; bottom: 0; width: 2px; background: #e74c3c; left: 0; pointer-events: none; z-index: 10; box-shadow: 0 0 6px rgba(231, 76, 60, 0.6); transition: left 0.05s linear; }
+/* Wavesurfer 波形图 */
+.au-wave-wrap { 
+  background: #fff; 
+  border: 1px solid #d5c7a8; 
+  border-radius: 10px; 
+  padding: 10px 0;
+  position: relative; 
+  overflow: hidden; 
+  box-shadow: inset 0 2px 8px rgba(0,0,0,0.05); 
+}
+#waveform-timeline { width: 100%; height: 120px; cursor: pointer; }
 
 /* 头部信息栏 */
 .au-header-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; background: #fff; padding: 12px 16px; border-radius: 8px; border: 1px solid #e5d9bd; }
 .au-file-info { display: flex; flex-direction: column; gap: 4px; }
+
+/* 附加控制 (倍速、缩放) */
+.au-extra-controls { display: flex; align-items: center; gap: 20px; }
+.au-speed-ctrl { display: flex; align-items: center; gap: 6px; font-size: .85rem; color: #6b5d47; font-weight: bold; }
+.au-select-mini { padding: 4px 6px; border: 1px solid #d5c7a8; border-radius: 6px; background: #fdf8ec; outline: none; font-size: 0.8rem; cursor: pointer; }
+.au-zoom-ctrl { display: flex; align-items: center; gap: 6px; }
+.au-zoom-ctrl input { width: 80px; accent-color: #8a5a2b; cursor: pointer; }
+
 .au-volume-wrap { display: flex; align-items: center; gap: 8px; font-size: 1.1rem; }
-.au-volume-wrap input { width: 120px; accent-color: #8a5a2b; cursor: pointer; }
+.au-volume-wrap input { width: 100px; accent-color: #8a5a2b; cursor: pointer; }
 
 /* 控制按钮 */
 .au-controls { display: flex; flex-direction: column; gap: 20px; }
@@ -32,7 +47,7 @@
 
 /* 裁剪区 */
 .au-crop-box { background: #fff; border: 1px solid #e5d9bd; border-radius: 10px; padding: 16px; }
-.au-crop-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px dashed #e5d9bd; padding-bottom: 10px; }
+.au-crop-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px dashed #e5d9bd; padding-bottom: 10px; flex-wrap: wrap; gap: 8px;}
 .au-crop-header h3 { font-size: .95rem; margin: 0; color: #4b3f2f; }
 .au-mini-btn { padding: 4px 8px; font-size: .75rem; border: 1px solid #d5c7a8; border-radius: 4px; background: #fdf8ec; cursor: pointer; color: #8a5a2b; font-weight: bold; transition: all 0.15s; outline: none; }
 .au-mini-btn:hover { background: #f5ecd5; border-color: #b08a5a; }

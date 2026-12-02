@@ -8,7 +8,7 @@
 .cs-sidebar { width: 300px; flex-shrink: 0; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; padding-right: 4px; }
 .cs-section { background: #f9f3e3; border: 1px solid #ddcfb3; border-radius: 12px; padding: 16px; }
 .cs-section label { display: block; font-size: .85rem; font-weight: bold; color: #4b3f2f; margin-bottom: 10px; }
-.cs-select { width: 100%; padding: 8px 12px; border: 1px solid #d5c7a8; border-radius: 8px; font-size: .85rem; background: #fff; outline: none; cursor: pointer; transition: border-color 0.15s; }
+.cs-select { width: 100%; padding: 8px 12px; border: 1px solid #d5c7a8; border-radius: 8px; font-size: .85rem; background: #fff; outline: none; cursor: pointer; transition: border-color 0.15s; box-sizing: border-box;}
 .cs-select:focus { border-color: #8a5a2b; }
 
 .cs-colors { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -54,7 +54,7 @@
 .capture-target { 
   background: #282c34; border-radius: 12px; overflow: hidden; 
   max-width: 100%; box-shadow: 0 20px 40px rgba(0,0,0,0.2);
-  display: inline-block; text-align: left;
+  display: inline-block; text-align: left; position: relative;
 }
 
 /* ================= 头部完美布局 ================= */
@@ -80,7 +80,7 @@
 /* 代码容器与行号 */
 .code-container { display: flex; padding: 0; }
 .line-numbers { 
-  padding: 24px 12px 24px 24px; /* 默认内边距 */
+  padding: 24px 12px 24px 24px;
   color: #5c6370; font-family: "SFMono-Regular", Consolas, monospace; 
   font-size: 15px; line-height: 1.6; text-align: right; user-select: none; 
   border-right: 1px solid #3d414d; background: rgba(0,0,0,0.1);
@@ -89,25 +89,169 @@
 .capture-target pre { margin: 0; padding: 24px; overflow: visible; }
 .capture-target code { font-family: 'Fira Code', 'Consolas', monospace; font-size: 15px; line-height: 1.6; display: block; }
 
-/* 行内默认高亮 (内联了 Atom One Dark 的关键配色，防止外部样式丢失) */
-.hljs { color: #abb2bf; background: transparent; }
-.hljs-comment, .hljs-quote { color: #5c6370; font-style: italic; }
-.hljs-doctag, .hljs-keyword, .hljs-formula { color: #c678dd; }
-.hljs-section, .hljs-name, .hljs-selector-tag, .hljs-deletion, .hljs-subst { color: #e06c75; }
-.hljs-literal { color: #56b6c2; }
-.hljs-string, .hljs-regexp, .hljs-addition, .hljs-attribute, .hljs-meta .hljs-string { color: #98c379; }
-.hljs-attr, .hljs-variable, .hljs-template-variable, .hljs-type, .hljs-selector-class, .hljs-selector-attr, .hljs-selector-pseudo, .hljs-number { color: #d19a66; }
-.hljs-symbol, .hljs-bullet, .hljs-link, .hljs-meta, .hljs-selector-id, .hljs-title { color: #61aeee; }
+/* 水印 */
+.capture-watermark {
+  position: absolute; bottom: 8px; left: 16px;
+  color: rgba(255,255,255,0.2); font-size: 12px; font-family: sans-serif;
+  pointer-events: none; z-index: 10; letter-spacing: 1px;
+}
 
-/* 浅色主题代码调整 */
-.code-container.light-theme .line-numbers { color: #adb5bd; border-right-color: #dee2e6; background: rgba(0,0,0,0.02); }
-.code-container.light-theme .hljs { color: #383a42; }
-.code-container.light-theme .hljs-comment, .code-container.light-theme .hljs-quote { color: #a0a1a7; }
-.code-container.light-theme .hljs-doctag, .code-container.light-theme .hljs-keyword { color: #a626a4; }
-.code-container.light-theme .hljs-section, .code-container.light-theme .hljs-name { color: #e45649; }
-.code-container.light-theme .hljs-string, .code-container.light-theme .hljs-regexp { color: #50a14f; }
-.code-container.light-theme .hljs-attr, .code-container.light-theme .hljs-number { color: #986801; }
-.code-container.light-theme .hljs-symbol, .code-container.light-theme .hljs-title { color: #4078f2; }
+/* ================= 主题系统 ================= */
+
+/* 强制清理内部容器的背景色，防止被 Highlight.js 默认样式污染 */
+.code-container, 
+.capture-target pre, 
+.capture-target code,
+.capture-target .hljs {
+  background: transparent !important;
+}
+
+/* Atom One Dark (Default) */
+.theme-atom .capture-target { background: #282c34; }
+.theme-atom .window-header { background: #21252b; }
+.theme-atom .hljs { color: #abb2bf; }
+.theme-atom .hljs-comment { color: #5c6370; font-style: italic; }
+.theme-atom .hljs-keyword { color: #c678dd; }
+.theme-atom .hljs-string { color: #98c379; }
+.theme-atom .hljs-number { color: #d19a66; }
+.theme-atom .hljs-function { color: #61aeee; }
+
+/* Dracula */
+.theme-dracula .capture-target { background: #282a36; }
+.theme-dracula .window-header { background: #1e1f29; }
+.theme-dracula .line-numbers { border-right-color: #44475a; background: rgba(0,0,0,0.2); color: #6272a4; }
+.theme-dracula .hljs { color: #f8f8f2; }
+.theme-dracula .hljs-keyword { color: #ff79c6; }
+.theme-dracula .hljs-string { color: #f1fa8c; }
+.theme-dracula .hljs-comment { color: #6272a4; }
+.theme-dracula .hljs-number { color: #bd93f9; }
+.theme-dracula .hljs-function { color: #50fa7b; }
+.theme-dracula .lang-label { color: #6272a4; }
+
+/* GitHub Light (补全全部 token 配色，修复白底浅字看不清) */
+.theme-github .capture-target { 
+  background: #ffffff; 
+  border: 1px solid #d0d7de; 
+}
+.theme-github .window-header { 
+  background: #f6f8fa; 
+  border-bottom: 1px solid #d0d7de; 
+}
+.theme-github .header-mac .dot { opacity: 0.5; }
+.theme-github .line-numbers { 
+  border-right-color: #d0d7de; 
+  background: #f6f8fa; 
+  color: #8c959f; 
+}
+.theme-github .lang-label { color: #57606a; }
+/* 强制代码区所有文字为深色，兜住未被下面 token 规则覆盖的裸文本 */
+.theme-github .capture-target pre,
+.theme-github .capture-target code,
+.theme-github .capture-target .hljs { color: #24292f !important; }
+.theme-github .hljs-keyword,
+.theme-github .hljs-selector-tag,
+.theme-github .hljs-literal,
+.theme-github .hljs-constant { color: #cf222e !important; }
+.theme-github .hljs-string,
+.theme-github .hljs-regexp,
+.theme-github .hljs-addition { color: #0a3069 !important; }
+.theme-github .hljs-comment,
+.theme-github .hljs-quote,
+.theme-github .hljs-meta { color: #6e7781 !important; }
+.theme-github .hljs-number { color: #0550ae !important; }
+.theme-github .hljs-function,
+.theme-github .hljs-title,
+.theme-github .hljs-title.function_,
+.theme-github .hljs-selector-class,
+.theme-github .hljs-selector-id { color: #8250df !important; }
+.theme-github .hljs-built_in,
+.theme-github .hljs-type,
+.theme-github .hljs-attr,
+.theme-github .hljs-attribute,
+.theme-github .hljs-property,
+.theme-github .hljs-symbol { color: #0550ae !important; }
+.theme-github .hljs-name,
+.theme-github .hljs-tag,
+.theme-github .hljs-selector-pseudo,
+.theme-github .hljs-deletion { color: #116329 !important; }
+.theme-github .hljs-variable,
+.theme-github .hljs-template-variable,
+.theme-github .hljs-params { color: #953800 !important; }
+.theme-github .capture-watermark { color: rgba(0,0,0,0.15); }
+
+/* 关键修复：强制钉死代码区为白底深字，压过任何外部 hljs 深色主题/基础 #282c34 背景 */
+.theme-github .capture-target,
+.theme-github .capture-target .code-container,
+.theme-github .capture-target pre,
+.theme-github .capture-target code,
+.theme-github .capture-target .hljs {
+  background: #ffffff !important;
+  color: #24292f !important;
+}
+.theme-github .capture-target .code-container .hljs,
+.theme-github .capture-target pre .hljs,
+.theme-github .capture-target code .hljs {
+  background: #ffffff !important;
+}
+
+/* Solarized Light (修复看不清的问题) */
+.theme-solarized .capture-target { 
+  background: #fdf6e3; 
+  border: 1px solid #eee8d5; 
+}
+.theme-solarized .window-header { 
+  background: #eee8d5; 
+  border-bottom: 1px solid #d3cbb7; 
+}
+.theme-solarized .line-numbers { 
+  border-right-color: #eee8d5; 
+  background: #fdf6e3; 
+  color: #93a1a1; 
+}
+.theme-solarized .lang-label { color: #93a1a1; }
+.theme-solarized .capture-target pre,
+.theme-solarized .capture-target code,
+.theme-solarized .capture-target .hljs { color: #657b83 !important; }
+.theme-solarized .hljs-keyword,
+.theme-solarized .hljs-selector-tag,
+.theme-solarized .hljs-literal { color: #859900 !important; }
+.theme-solarized .hljs-string,
+.theme-solarized .hljs-regexp { color: #2aa198 !important; }
+.theme-solarized .hljs-comment,
+.theme-solarized .hljs-quote,
+.theme-solarized .hljs-meta { color: #93a1a1 !important; }
+.theme-solarized .hljs-number { color: #d33682 !important; }
+.theme-solarized .hljs-function,
+.theme-solarized .hljs-title,
+.theme-solarized .hljs-title.function_,
+.theme-solarized .hljs-selector-class,
+.theme-solarized .hljs-selector-id { color: #268bd2 !important; }
+.theme-solarized .hljs-built_in,
+.theme-solarized .hljs-name,
+.theme-solarized .hljs-tag,
+.theme-solarized .hljs-type { color: #268bd2 !important; }
+.theme-solarized .hljs-attr,
+.theme-solarized .hljs-attribute,
+.theme-solarized .hljs-property { color: #b58900 !important; }
+.theme-solarized .hljs-variable,
+.theme-solarized .hljs-template-variable,
+.theme-solarized .hljs-params { color: #cb4b16 !important; }
+.theme-solarized .capture-watermark { color: rgba(0,0,0,0.1); }
+
+/* 关键修复：强制钉死代码区为浅底深字，压过任何外部 hljs 深色主题/基础 #282c34 背景 */
+.theme-solarized .capture-target,
+.theme-solarized .capture-target .code-container,
+.theme-solarized .capture-target pre,
+.theme-solarized .capture-target code,
+.theme-solarized .capture-target .hljs {
+  background: #fdf6e3 !important;
+  color: #657b83 !important;
+}
+.theme-solarized .capture-target .code-container .hljs,
+.theme-solarized .capture-target pre .hljs,
+.theme-solarized .capture-target code .hljs {
+  background: #fdf6e3 !important;
+}
 
 /* Loading */
 .cs-loading { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.85); z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; backdrop-filter: blur(2px); }
@@ -118,3 +262,60 @@
 /* Toast */
 .toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%) translateY(20px); background: rgba(61, 50, 38, 0.92); color: #fff; padding: 8px 16px; border-radius: 6px; font-size: 0.85rem; opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; z-index: 9999; max-width: 80vw; text-align: center; word-break: break-all; }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+/* ================= 追加修复：theme 类在 #capture-target 自身，必须用复合选择器 .capture-target.theme-xxx（后代选择器 .theme-xxx .capture-target 永远匹配不到） ================= */
+/* GitHub Light：白底深字，钉死整块代码区 */
+.capture-target.theme-github,
+.capture-target.theme-github .code-container,
+.capture-target.theme-github pre,
+.capture-target.theme-github code,
+.capture-target.theme-github .hljs {
+  background: #ffffff !important;
+  color: #24292f !important;
+}
+.capture-target.theme-github .window-header { background: #f6f8fa !important; border-bottom: 1px solid #d0d7de; }
+.capture-target.theme-github .line-numbers { background: #f6f8fa !important; color: #8c959f !important; border-right-color: #d0d7de; }
+.capture-target.theme-github .lang-label { color: #57606a !important; }
+.capture-target.theme-github .hljs-keyword,
+.capture-target.theme-github .hljs-selector-tag,
+.capture-target.theme-github .hljs-literal { color: #cf222e !important; }
+.capture-target.theme-github .hljs-string,
+.capture-target.theme-github .hljs-regexp { color: #0a3069 !important; }
+.capture-target.theme-github .hljs-comment,
+.capture-target.theme-github .hljs-meta { color: #6e7781 !important; }
+.capture-target.theme-github .hljs-number { color: #0550ae !important; }
+.capture-target.theme-github .hljs-function,
+.capture-target.theme-github .hljs-title,
+.capture-target.theme-github .hljs-selector-class { color: #8250df !important; }
+.capture-target.theme-github .hljs-built_in,
+.capture-target.theme-github .hljs-type,
+.capture-target.theme-github .hljs-attr,
+.capture-target.theme-github .hljs-property { color: #0550ae !important; }
+.capture-target.theme-github .hljs-name,
+.capture-target.theme-github .hljs-tag { color: #116329 !important; }
+.capture-target.theme-github .hljs-variable,
+.capture-target.theme-github .hljs-params { color: #953800 !important; }
+.capture-target.theme-github .capture-watermark { color: rgba(0,0,0,0.15); }
+
+/* Solarized Light：米黄底深字 */
+.capture-target.theme-solarized,
+.capture-target.theme-solarized .code-container,
+.capture-target.theme-solarized pre,
+.capture-target.theme-solarized code,
+.capture-target.theme-solarized .hljs {
+  background: #fdf6e3 !important;
+  color: #657b83 !important;
+}
+.capture-target.theme-solarized .window-header { background: #eee8d5 !important; border-bottom: 1px solid #d3cbb7; }
+.capture-target.theme-solarized .line-numbers { background: #fdf6e3 !important; color: #93a1a1 !important; border-right-color: #eee8d5; }
+.capture-target.theme-solarized .lang-label { color: #93a1a1 !important; }
+.capture-target.theme-solarized .hljs-keyword { color: #859900 !important; }
+.capture-target.theme-solarized .hljs-string,
+.capture-target.theme-solarized .hljs-regexp { color: #2aa198 !important; }
+.capture-target.theme-solarized .hljs-comment,
+.capture-target.theme-solarized .hljs-meta { color: #93a1a1 !important; }
+.capture-target.theme-solarized .hljs-number { color: #d33682 !important; }
+.capture-target.theme-solarized .hljs-function,
+.capture-target.theme-solarized .hljs-title { color: #268bd2 !important; }
+.capture-target.theme-solarized .hljs-built_in,
+.capture-target.theme-solarized .hljs-type { color: #b58900 !important; }
+.capture-target.theme-solarized .capture-watermark { color: rgba(0,0,0,0.1); }

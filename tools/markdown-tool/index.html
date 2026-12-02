@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Markdown编辑 · 工具站</title>
 <link rel="stylesheet" href="../../css/global.css">
-<!-- 建议将 KaTeX 样式放入 css/libs/ 目录下，若未找到则自动降级 -->
+<!-- KaTeX 样式 -->
 <link rel="stylesheet" href="../../css/libs/katex.min.css">
 <link rel="stylesheet" href="../../css/markdown-tool.css">
 </head>
@@ -45,7 +45,7 @@
     </div>
     
     <div class="md-actions-group" style="margin-left: auto;">
-      <button id="btn-export-md" class="md-btn">.md</button>
+      <button id="btn-export-md" class="md-btn" title="快捷键 Ctrl+S">.md</button>
       <button id="btn-export-html" class="md-btn">HTML</button>
       <button id="btn-export-word" class="md-btn">Word</button>
       <button id="btn-export-pdf" class="md-btn primary">导出 PDF</button>
@@ -64,6 +64,7 @@
     <div class="md-col" id="col-preview">
       <div class="md-col-header">
         <span>👁️ 实时预览</span>
+        <span class="md-stats" id="md-stats">字数: 0 | 行数: 0</span>
       </div>
       <div id="md-preview" class="markdown-body"></div>
     </div>
@@ -72,9 +73,15 @@
 
 <div id="toast" class="toast"></div>
 
+<!-- 引入依赖库 -->
 <script src="../../js/libs/marked.min.js"></script>
 <script src="../../js/libs/katex.min.js"></script>
 <script src="../../js/libs/html2pdf.bundle.min.js"></script>
+<!-- 新增依赖 -->
+<script src="../../js/libs/purify.min.js"></script>
+<script src="../../js/libs/pizzip.min.js"></script>
+<script src="../../js/libs/docxtemplater.js"></script>
+
 <script src="../../js/markdown-tool.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

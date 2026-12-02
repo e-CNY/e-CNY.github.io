@@ -1,11 +1,11 @@
-.ng-layout { max-width: 1200px; margin: 0 auto; padding: 0 16px 32px; height: calc(100vh - 130px); min-height: 600px; }
+.ng-layout { max-width: 1300px; margin: 0 auto; padding: 0 16px 32px; height: calc(100vh - 130px); min-height: 600px; }
 @media (max-width: 900px) { .ng-layout { height: auto; } }
 
 .ng-container { display: flex; gap: 20px; height: 100%; }
 @media (max-width: 900px) { .ng-container { flex-direction: column; } .ng-sidebar { width: 100%; height: auto; } .ng-main { height: 500px; } }
 
 /* 左侧面板 */
-.ng-sidebar { width: 320px; flex-shrink: 0; display: flex; flex-direction: column; gap: 16px; background: #f9f3e3; border: 1px solid #ddcfb3; border-radius: 14px; padding: 16px; overflow-y: auto; }
+.ng-sidebar { width: 340px; flex-shrink: 0; display: flex; flex-direction: column; gap: 16px; background: #f9f3e3; border: 1px solid #ddcfb3; border-radius: 14px; padding: 16px; overflow-y: auto; }
 .ng-panel-section { display: flex; flex-direction: column; gap: 10px; }
 .ng-panel-section h3 { font-size: .9rem; margin: 0 0 4px 0; color: #4b3f2f; border-bottom: 1px solid #e5d9bd; padding-bottom: 6px; font-weight: 600; }
 
@@ -17,7 +17,7 @@
 .ng-select, .ng-input, .ng-textarea { width: 100%; padding: 8px 12px; border: 1px solid #d5c7a8; border-radius: 8px; background: #fff; font-size: .85rem; outline: none; transition: border-color 0.15s; box-sizing: border-box; }
 .ng-select:focus, .ng-input:focus, .ng-textarea:focus { border-color: #8a5a2b; box-shadow: 0 0 0 2px rgba(138,90,43,.1); }
 
-.ng-textarea { flex: 1; resize: none; font-family: "SFMono-Regular", Consolas, monospace; line-height: 1.5; min-height: 150px; }
+.ng-textarea { flex: 1; resize: none; font-family: "SFMono-Regular", Consolas, monospace; line-height: 1.5; min-height: 180px; font-size: 0.8rem; }
 
 .ng-btn { padding: 8px 16px; border-radius: 8px; border: 1px solid #d5c7a8; background: #fff; cursor: pointer; font-size: .85rem; font-weight: bold; transition: all .15s; outline: none; text-align: center; white-space: nowrap; }
 .ng-btn:hover { background: #f5ecd5; border-color: #b08a5a; }
@@ -33,7 +33,10 @@
 .ng-chart-header span:first-child { font-weight: bold; color: #4b3f2f; font-size: .95rem; }
 .ng-hint { font-size: 0.75rem; color: #8a7a5f; }
 
-.ng-chart { flex: 1; width: 100%; min-height: 400px; border-radius: 8px; }
+.ng-chart { flex: 1; width: 100%; min-height: 400px; border-radius: 8px; outline: none; background: #fafbfc; border: 1px solid #eee; }
+
+/* Vis.js 特定样式 */
+.vis-network:focus { outline: none; }
 
 /* Loading */
 .ng-loading-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,0.85); z-index: 999; display: flex; flex-direction: column; align-items: center; justify-content: center; backdrop-filter: blur(2px); border-radius: 14px; }

@@ -14,6 +14,25 @@
     toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 1800);
   }
 
+  function copyToClipboard(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function() {
+        showToast('✅ 已复制到剪贴板');
+      }).catch(function() {
+        fallbackCopy(text);
+      });
+    } else {
+      fallbackCopy(text);
+    }
+    function fallbackCopy(text) {
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); document.body.removeChild(ta);
+      showToast('✅ 已复制到剪贴板');
+    }
+  }
+
   // ================= DOM 元素 =================
   var fileInput = document.getElementById('tt-input');
   var dropZone = document.getElementById('tt-drop-zone');
@@ -21,11 +40,14 @@
   var emptyState = document.getElementById('tt-empty-state');
   var statusText = document.getElementById('tt-status');
   var contextMenu = document.getElementById('tt-context-menu');
+  var delimiterSelect = document.getElementById('tt-delimiter');
 
   var btnUndo = document.getElementById('btn-undo');
   var btnRedo = document.getElementById('btn-redo');
   var btnNew = document.getElementById('btn-new-table');
   
+  var btnCopyMd = document.getElementById('btn-copy-md');
+  var btnCopyJson = document.getElementById('btn-copy-json');
   var btnCsv = document.getElementById('btn-export-csv');
   var btnJson = document.getElementById('btn-export-json');
   var btnXlsx = document.getElementById('btn-export-xlsx');
@@ -41,13 +63,15 @@
   var historyStack = [];     // 撤销栈
   var historyIndex = -1;
   var MAX_HISTORY = 50;
+  
+  var sortCol = -1;
+  var sortDir = 1; // 1: asc, -1: desc
 
   // ================= 初始化与历史记录 =================
   function saveHistory() {
     if (historyIndex < historyStack.length - 1) {
       historyStack = historyStack.slice(0, historyIndex + 1);
     }
-    // 深拷贝当前状态入栈
     historyStack.push(JSON.stringify(gridData));
     if (historyStack.length > MAX_HISTORY) {
       historyStack.shift();
@@ -68,6 +92,7 @@
       gridData = JSON.parse(historyStack[historyIndex]);
       renderTable();
       updateUndoRedoBtn();
+      showToast('已撤销');
     }
   }
 
@@ -77,6 +102,7 @@
       gridData = JSON.parse(historyStack[historyIndex]);
       renderTable();
       updateUndoRedoBtn();
+      showToast('已重做');
     }
   }
 
@@ -110,9 +136,25 @@
         cell.dataset.r = r;
         cell.dataset.c = c;
 
+        if (r === 0) {
+          // 表头绑定排序点击事件
+          cell.addEventListener('click', function(e) {
+            // 如果当前处于编辑状态或点击了冒泡，稍微延时处理
+            if (e.target.tagName === 'TH' && !e.target.isContentEditable) return;
+            // 这里为了不冲突，点击表头默认触发排序，不聚焦编辑
+            sortTable(c);
+          });
+          if (sortCol === c) {
+            cell.className = sortDir === 1 ? 'sort-asc' : 'sort-desc';
+          }
+        }
+
         // 监听编辑完成（失焦时保存到 gridData）
         cell.addEventListener('blur', function() {
-          gridData[r][c] = this.textContent;
+          if (gridData[r][c] !== this.textContent) {
+            gridData[r][c] = this.textContent;
+            saveHistory();
+          }
         });
         
         // 监听键盘快捷键 (Tab / Enter)
@@ -144,10 +186,47 @@
   }
 
   function toggleExportBtns(enable) {
+    btnCopyMd.disabled = !enable;
+    btnCopyJson.disabled = !enable;
     btnCsv.disabled = !enable;
     btnJson.disabled = !enable;
     btnXlsx.disabled = !enable;
     btnMd.disabled = !enable;
+  }
+
+  // ================= 排序逻辑 =================
+  function sortTable(colIndex) {
+    if (gridData.length < 2) return;
+    
+    if (sortCol === colIndex) {
+      sortDir *= -1; // 切换方向
+    } else {
+      sortCol = colIndex;
+      sortDir = 1;
+    }
+
+    var header = gridData[0];
+    var dataRows = gridData.slice(1);
+
+    dataRows.sort(function(a, b) {
+      var valA = a[colIndex] || '';
+      var valB = b[colIndex] || '';
+      
+      // 尝试作为数字比较
+      var numA = parseFloat(valA);
+      var numB = parseFloat(valB);
+      if (!isNaN(numA) && !isNaN(numB)) {
+        return (numA - numB) * sortDir;
+      }
+      
+      // 字符串比较
+      return valA.localeCompare(valB, 'zh-CN') * sortDir;
+    });
+
+    gridData = [header].concat(dataRows);
+    saveHistory();
+    renderTable();
+    showToast('已按第 ' + (colIndex + 1) + ' 列排序');
   }
 
   // ================= 键盘导航与编辑同步 =================
@@ -157,8 +236,7 @@
     
     if (e.key === 'Tab') {
       e.preventDefault();
-      this.blur(); // 触发保存
-      // 移动到右侧，如果到底了就换行
+      this.blur(); 
       var nextCell;
       if (c + 1 < gridData[0].length) {
         nextCell = table.querySelector('tr:nth-child(' + (r + 1) + ') > *:nth-child(' + (c + 2) + ')');
@@ -170,11 +248,9 @@
     else if (e.key === 'Enter') {
       e.preventDefault();
       this.blur();
-      // 移动到下方
       var nextCell = table.querySelector('tr:nth-child(' + (r + 2) + ') > *:nth-child(' + (c + 1) + ')');
       if (nextCell) nextCell.focus();
     }
-    // Ctrl + Z 撤销
     else if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
       e.preventDefault();
       undo();
@@ -204,36 +280,65 @@
 
   function handleFile(file) {
     if (file.size > 20 * 1024 * 1024) return showToast('文件太大，请小于 20MB', true);
+    
     statusText.textContent = '正在解析文件...';
-    var reader = new FileReader();
+    var isCsv = file.name.toLowerCase().endsWith('.csv');
+    
+    if (isCsv && typeof Papa !== 'undefined') {
+      // 使用 PapaParse 解析 CSV
+      var delim = delimiterSelect.value === 'auto' ? '' : delimiterSelect.value;
+      Papa.parse(file, {
+        delimiter: delim,
+        skipEmptyLines: 'greedy',
+        complete: function(results) {
+          if (results.errors.length && results.errors[0].type !== 'Delimiter') {
+            console.warn('CSV 解析警告:', results.errors);
+          }
+          
+          gridData = results.data;
+          normalizeGridData();
+          saveHistory();
+          renderTable();
+          statusText.textContent = '✅ 已加载: ' + file.name;
+          showToast('CSV 解析成功');
+        },
+        error: function(err) {
+          statusText.textContent = '❌ 解析失败';
+          showToast('CSV 解析失败: ' + err.message, true);
+        }
+      });
+    } else {
+      // 使用 SheetJS 解析 Excel 或降级
+      var reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          var data = new Uint8Array(e.target.result);
+          var workbook = XLSX.read(data, { type: 'array' });
+          var firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+          
+          gridData = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
+          normalizeGridData();
+          saveHistory();
+          renderTable();
+          statusText.textContent = '✅ 已加载: ' + file.name;
+          showToast('文件解析成功');
+        } catch (err) {
+          console.error(err);
+          statusText.textContent = '❌ 解析失败';
+          showToast('文件解析失败，请确保格式正确', true);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+  }
 
-    reader.onload = function (e) {
-      try {
-        var data = new Uint8Array(e.target.result);
-        var workbook = XLSX.read(data, { type: 'array' });
-        var firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-        
-        gridData = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
-        
-        if (gridData.length === 0) gridData = [['']];
-        
-        // 补齐所有行，确保长度一致
-        var maxCols = 0;
-        gridData.forEach(function(row) { if (row.length > maxCols) maxCols = row.length; });
-        gridData.forEach(function(row) {
-          while (row.length < maxCols) row.push('');
-        });
-
-        saveHistory();
-        renderTable();
-        statusText.textContent = '✅ 已加载: ' + file.name;
-        showToast('文件解析成功');
-      } catch (err) {
-        statusText.textContent = '❌ 解析失败';
-        showToast('文件解析失败，请确保格式正确', true);
-      }
-    };
-    reader.readAsArrayBuffer(file);
+  function normalizeGridData() {
+    if (gridData.length === 0) gridData = [['']];
+    var maxCols = 0;
+    gridData.forEach(function(row) { if (row.length > maxCols) maxCols = row.length; });
+    gridData.forEach(function(row) {
+      while (row.length < maxCols) row.push('');
+    });
   }
 
   // 新建空表格
@@ -243,6 +348,7 @@
       ['', '', ''],
       ['', '', '']
     ];
+    sortCol = -1;
     saveHistory();
     renderTable();
     statusText.textContent = '已新建空表格';
@@ -250,35 +356,33 @@
 
   // ================= 粘贴 Excel 数据 =================
   document.addEventListener('paste', function(e) {
-    // 如果当前不在表格区域内，且没有被聚焦的输入框
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-    
     var pasteText = (e.clipboardData || window.clipboardData).getData('text');
     if (!pasteText) return;
     
-    // 判断是否像多行多列数据 (包含制表符或换行)
     if (pasteText.indexOf('\t') !== -1 || pasteText.indexOf('\n') !== -1) {
       e.preventDefault();
       
-      // 解析 TSV (Tab-Separated Values)
-      var rows = pasteText.split(/\r?\n/);
-      if (rows[rows.length - 1] === '') rows.pop(); // 去掉末尾空行
-      
-      var parsedData = rows.map(function(row) {
-        return row.split('\t');
-      });
+      // 这里直接用 \t 和 \n 分割即可，或者用 PapaParse
+      var parsedData;
+      if (typeof Papa !== 'undefined') {
+        parsedData = Papa.parse(pasteText, { delimiter: '\t', skipEmptyLines: 'greedy' }).data;
+      } else {
+        var rows = pasteText.split(/\r?\n/);
+        if (rows[rows.length - 1] === '') rows.pop();
+        parsedData = rows.map(function(row) { return row.split('\t'); });
+      }
 
-      // 如果当前表格为空，直接覆盖；否则追加到末尾
       if (gridData.length === 0) {
         gridData = parsedData;
       } else {
         parsedData.forEach(function(newRow) {
-          // 补齐列数
           while (newRow.length < gridData[0].length) newRow.push('');
           gridData.push(newRow);
         });
       }
       
+      normalizeGridData();
       saveHistory();
       renderTable();
       showToast('已粘贴 ' + parsedData.length + ' 行数据');
@@ -288,7 +392,6 @@
   // ================= 右键菜单与行列操作 =================
   function showContextMenu(x, y) {
     contextMenu.style.display = 'block';
-    // 防止菜单超出屏幕
     var menuW = contextMenu.offsetWidth;
     var menuH = contextMenu.offsetHeight;
     if (x + menuW > window.innerWidth) x = window.innerWidth - menuW - 10;
@@ -298,9 +401,7 @@
     contextMenu.style.top = y + 'px';
   }
 
-  function hideContextMenu() {
-    contextMenu.style.display = 'none';
-  }
+  function hideContextMenu() { contextMenu.style.display = 'none'; }
 
   window.addEventListener('click', hideContextMenu);
   window.addEventListener('scroll', hideContextMenu);
@@ -334,6 +435,12 @@
       if (cols <= 1) return showToast('无法删除所有列', true);
       gridData.forEach(function(row) { row.splice(c, 1); });
     }
+    else if (action === 'clear-row') {
+      for(var i=0; i<cols; i++) gridData[r][i] = '';
+    }
+    else if (action === 'clear-col') {
+      for(var i=0; i<gridData.length; i++) gridData[i][c] = '';
+    }
     
     saveHistory();
     renderTable();
@@ -350,28 +457,19 @@
     setTimeout(function() { URL.revokeObjectURL(url); }, 1500);
   }
 
-  function syncDataFromDOM() {
-    // 确保数据是最新的，由于我们绑定了 blur 事件，这里主要是保险起见
-    var cells = table.querySelectorAll('th, td');
-    cells.forEach(function(cell) {
-      var r = parseInt(cell.dataset.r, 10);
-      var c = parseInt(cell.dataset.c, 10);
-      if (gridData[r] && gridData[r][c] !== undefined) {
-        gridData[r][c] = cell.textContent;
-      }
-    });
+  function getMarkdownText() {
+    if (!gridData.length) return '';
+    var headers = gridData[0];
+    var md = '| ' + headers.join(' | ') + ' |\n';
+    md += '| ' + headers.map(function() { return '---'; }).join(' | ') + ' |\n';
+    for (var i = 1; i < gridData.length; i++) {
+      md += '| ' + gridData[i].join(' | ') + ' |\n';
+    }
+    return md;
   }
 
-  btnCsv.addEventListener('click', function () {
-    if (!gridData.length) return;
-    var csvContent = gridData.map(function(row) {
-      return row.map(function(cell) { return '"' + String(cell).replace(/"/g, '""') + '"'; }).join(',');
-    }).join('\n');
-    downloadBlob('\uFEFF' + csvContent, 'table_' + Date.now() + '.csv', 'text/csv;charset=utf-8');
-  });
-
-  btnJson.addEventListener('click', function () {
-    if (!gridData.length) return;
+  function getJsonText() {
+    if (!gridData.length) return '';
     var headers = gridData[0];
     var jsonArr = [];
     for (var i = 1; i < gridData.length; i++) {
@@ -381,7 +479,34 @@
       }
       jsonArr.push(obj);
     }
-    downloadBlob(JSON.stringify(jsonArr, null, 2), 'table_' + Date.now() + '.json', 'application/json');
+    return JSON.stringify(jsonArr, null, 2);
+  }
+
+  // 复制到剪贴板
+  btnCopyMd.addEventListener('click', function() { copyToClipboard(getMarkdownText()); });
+  btnCopyJson.addEventListener('click', function() { copyToClipboard(getJsonText()); });
+
+  // 下载文件
+  btnCsv.addEventListener('click', function () {
+    if (!gridData.length) return;
+    
+    var delim = delimiterSelect.value === 'auto' ? ',' : delimiterSelect.value;
+    if (delim === '\\t') delim = '\t';
+    
+    var csvContent = '';
+    if (typeof Papa !== 'undefined') {
+      csvContent = Papa.unparse(gridData, { delimiter: delim });
+    } else {
+      csvContent = gridData.map(function(row) {
+        return row.map(function(cell) { return '"' + String(cell).replace(/"/g, '""') + '"'; }).join(delim);
+      }).join('\n');
+    }
+    
+    downloadBlob('\uFEFF' + csvContent, 'table_' + Date.now() + '.csv', 'text/csv;charset=utf-8');
+  });
+
+  btnJson.addEventListener('click', function () {
+    downloadBlob(getJsonText(), 'table_' + Date.now() + '.json', 'application/json');
   });
 
   btnXlsx.addEventListener('click', function () {
@@ -393,14 +518,7 @@
   });
 
   btnMd.addEventListener('click', function() {
-    if (!gridData.length) return;
-    var headers = gridData[0];
-    var md = '| ' + headers.join(' | ') + ' |\n';
-    md += '| ' + headers.map(function() { return '---'; }).join(' | ') + ' |\n';
-    for (var i = 1; i < gridData.length; i++) {
-      md += '| ' + gridData[i].join(' | ') + ' |\n';
-    }
-    downloadBlob(md, 'table_' + Date.now() + '.md', 'text/markdown;charset=utf-8');
+    downloadBlob(getMarkdownText(), 'table_' + Date.now() + '.md', 'text/markdown;charset=utf-8');
   });
 
   // ================= 初始化 =================

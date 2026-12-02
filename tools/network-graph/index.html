@@ -5,7 +5,7 @@
 
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>知识关系网络图 · 工具站</title>
+<title>多引擎网络关系图 · 工具站</title>
 <link rel="stylesheet" href="../../css/global.css">
 <link rel="stylesheet" href="../../css/network-graph.css">
 </head>
@@ -28,30 +28,35 @@
     <!-- 左侧控制面板 -->
     <aside class="ng-sidebar">
       <div class="ng-panel-section">
+        <h3>🚀 渲染引擎</h3>
+        <div class="ng-row">
+          <label>选择引擎</label>
+          <select id="ng-engine" class="ng-select" style="font-weight: bold; color: #8a5a2b;">
+            <option value="echarts">ECharts (平滑轻量)</option>
+            <option value="vis">Vis.js (极致物理引擎)</option>
+            <option value="cytoscape">Cytoscape.js (专业拓扑分析)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="ng-panel-section" id="engine-options">
         <h3>⚙️ 视图设置</h3>
         <div class="ng-row">
           <label>布局方式</label>
           <select id="ng-layout" class="ng-select">
-            <option value="force">力导向布局 (Force)</option>
-            <option value="circular">环形布局 (Circular)</option>
+            <!-- 动态填充 -->
           </select>
         </div>
-        <div class="ng-row">
-          <label>节点形状</label>
-          <select id="ng-symbol" class="ng-select">
-            <option value="circle">圆形</option>
-            <option value="rect">矩形</option>
-            <option value="roundRect">圆角矩形</option>
-            <option value="triangle">三角形</option>
-            <option value="diamond">菱形</option>
-          </select>
+        <div class="ng-row" id="row-freeze" style="display: none;">
+          <label>物理引擎</label>
+          <button id="btn-freeze" class="ng-btn" style="width: 100%;">❄️ 冻结节点</button>
         </div>
       </div>
 
       <div class="ng-panel-section">
         <h3>🔍 搜索与操作</h3>
         <div class="ng-row">
-          <input type="text" id="ng-search" class="ng-input" placeholder="搜索节点名称，如 JavaScript...">
+          <input type="text" id="ng-search" class="ng-input" placeholder="搜索节点名称...">
         </div>
         <div class="ng-row btn-group">
           <button id="btn-search" class="ng-btn primary">🔍 搜索</button>
@@ -76,15 +81,23 @@
     <!-- 右侧图表区域 -->
     <div class="ng-main">
       <div class="ng-chart-header">
-        <span>👁️ 拓扑预览</span>
-        <span class="ng-hint">提示：按住鼠标左键可拖拽画布，按住节点可拖拽固定</span>
+        <span id="chart-title">👁️ ECharts 拓扑预览</span>
+        <span class="ng-hint">提示：滚轮缩放，拖拽节点，右键无菜单</span>
       </div>
-      <div id="ng-chart" class="ng-chart"></div>
+      
+      <!-- ECharts 容器 -->
+      <div id="chart-echarts" class="ng-chart" style="display: block;"></div>
+      
+      <!-- Vis.js 容器 -->
+      <div id="chart-vis" class="ng-chart" style="display: none;"></div>
+      
+      <!-- Cytoscape 容器 -->
+      <div id="chart-cytoscape" class="ng-chart" style="display: none;"></div>
       
       <!-- Loading 遮罩 -->
       <div id="ng-loading" class="ng-loading-overlay" style="display: none;">
         <div class="spinner"></div>
-        <div class="loading-text">正在解析图谱数据...</div>
+        <div class="loading-text">正在渲染关系网络...</div>
       </div>
     </div>
 
@@ -93,7 +106,12 @@
 
 <div id="toast" class="toast"></div>
 
+<!-- 引入三大引擎 -->
 <script src="../../js/libs/echarts.min.js"></script>
+<script src="../../js/libs/vis-network.min.js"></script>
+<script src="../../js/libs/cytoscape.min.js"></script>
+<script src="../../js/libs/d3.min.js"></script>
+
 <script src="../../js/network-graph.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

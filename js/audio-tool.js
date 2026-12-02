@@ -22,14 +22,55 @@
     return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0') + '.' + ms;
   }
 
+  // ================= 音频核心：将 AudioBuffer 转换为 WAV Blob =================
+  // 彻底解决浏览器原生 <audio> 无法解码某些 MP3/M4A/FLAC 格式导致的 NotSupportedError
+  function bufferToWavBlob(buffer) {
+    var numOfChan = buffer.numberOfChannels;
+    var length = buffer.length * numOfChan * 2 + 44;
+    var bufferArr = new ArrayBuffer(length);
+    var view = new DataView(bufferArr);
+    var channels = [], i, sample, offset = 0, pos = 0;
+
+    function setUint16(data) { view.setUint16(pos, data, true); pos += 2; }
+    function setUint32(data) { view.setUint32(pos, data, true); pos += 4; }
+
+    // WAV 头信息
+    setUint32(0x46464952); // "RIFF"
+    setUint32(length - 8); // file length - 8
+    setUint32(0x45564157); // "WAVE"
+    setUint32(0x20746d66); // "fmt " chunk
+    setUint32(16);         // length = 16
+    setUint16(1);          // PCM (uncompressed)
+    setUint16(numOfChan);
+    setUint32(buffer.sampleRate);
+    setUint32(buffer.sampleRate * 2 * numOfChan); // avg. bytes/sec
+    setUint16(numOfChan * 2); // block-align
+    setUint16(16);            // 16-bit
+    setUint32(0x61746164);    // "data" - chunk
+    setUint32(length - pos - 4); // chunk length
+
+    // 获取各个声道的 PCM 数据
+    for (i = 0; i < buffer.numberOfChannels; i++) {
+      channels.push(buffer.getChannelData(i));
+    }
+
+    // 交错写入数据 (Interleave)
+    while (pos < length) {
+      for (i = 0; i < numOfChan; i++) {
+        sample = Math.max(-1, Math.min(1, channels[i][offset])); // clamp
+        sample = (sample < 0 ? sample * 32768 : sample * 32767) | 0; // scale to 16-bit signed int
+        view.setInt16(pos, sample, true);
+        pos += 2;
+      }
+      offset++;
+    }
+    return new Blob([bufferArr], { type: "audio/wav" });
+  }
+
   // ================= DOM 元素 =================
   var dropZone = document.getElementById('au-drop-zone');
   var fileInput = document.getElementById('au-input');
   var workspace = document.getElementById('au-workspace');
-  var canvas = document.getElementById('au-canvas');
-  var ctx = canvas.getContext('2d');
-  var playhead = document.getElementById('au-playhead');
-  
   var filenameEl = document.getElementById('au-filename');
   var timeDisplay = document.getElementById('au-time');
   var volSlider = document.getElementById('au-volume');
@@ -43,32 +84,83 @@
   var startInput = document.getElementById('au-start');
   var endInput = document.getElementById('au-end');
   var btnResetTrim = document.getElementById('btn-reset-trim');
+  var btnSetStart = document.getElementById('btn-set-start');
+  var btnSetEnd = document.getElementById('btn-set-end');
   var btnExport = document.getElementById('au-export');
   var loadingOverlay = document.getElementById('loading-overlay');
+  
+  var speedSelect = document.getElementById('au-speed');
+  var zoomSlider = document.getElementById('au-zoom');
 
   // ================= 音频上下文与状态 =================
   var audioCtx = null;
-  var audioBuffer = null;     // 当前用于播放的 Buffer (可能是倒放的)
-  var originalBuffer = null;  // 最初解码的原始 Buffer
-  var sourceNode = null;
-  var gainNode = null;
-  
-  var isPlaying = false;
-  var startTime = 0;
-  var pausedAt = 0;
-  var reqId = null;
+  var originalBuffer = null;  // 原始解码 Buffer
+  var currentBuffer = null;   // 当前使用的 Buffer (倒放后可能是反转的)
+  var wavesurfer = null;
 
-  // 初始化 AudioContext (延迟到用户交互时，防止浏览器报错)
   function initAudioCtx() {
     if (!audioCtx) {
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      gainNode = audioCtx.createGain();
-      gainNode.connect(audioCtx.destination);
-      updateVolume();
     }
     if (audioCtx.state === 'suspended') {
       audioCtx.resume();
     }
+  }
+
+  // ================= 初始化 Wavesurfer =================
+  function initWaveSurfer() {
+    if (wavesurfer) wavesurfer.destroy();
+    wavesurfer = WaveSurfer.create({
+      container: '#waveform-timeline',
+      waveColor: '#c4b48f',
+      progressColor: '#8a5a2b',
+      cursorColor: '#e74c3c',
+      cursorWidth: 2,
+      barWidth: 2,
+      barGap: 1,
+      barRadius: 2,
+      height: 120,
+      normalize: true
+    });
+
+    wavesurfer.on('ready', function () {
+      wavesurfer.setPlaybackRate(parseFloat(speedSelect.value));
+      wavesurfer.setVolume(parseFloat(volSlider.value));
+      updateTimeDisplay(0);
+    });
+
+    wavesurfer.on('audioprocess', function () {
+      var time = wavesurfer.getCurrentTime();
+      updateTimeDisplay(time);
+    });
+
+    wavesurfer.on('play', function () {
+      btnPlay.style.display = 'none';
+      btnPause.style.display = 'inline-flex';
+      btnPause.disabled = false;
+    });
+
+    wavesurfer.on('pause', function () {
+      btnPlay.style.display = 'inline-flex';
+      btnPlay.disabled = false;
+      btnPause.style.display = 'none';
+      btnPause.disabled = true;
+    });
+
+    wavesurfer.on('finish', function () {
+      btnPlay.style.display = 'inline-flex';
+      btnPlay.disabled = false;
+      btnPause.style.display = 'none';
+    });
+
+    wavesurfer.on('error', function (e) {
+      showToast('波形加载出错: ' + e, true);
+    });
+  }
+
+  function updateTimeDisplay(current) {
+    var dur = currentBuffer ? currentBuffer.duration : 0;
+    timeDisplay.textContent = formatTime(current) + ' / ' + formatTime(dur);
   }
 
   // ================= 文件加载与拖拽 =================
@@ -87,7 +179,6 @@
     }
   });
   
-  // 全页拖拽
   document.body.addEventListener('dragover', function() { dropZone.classList.add('dragover'); });
   document.body.addEventListener('dragleave', function(e) {
     if (e.clientX === 0 && e.clientY === 0) dropZone.classList.remove('dragover');
@@ -99,7 +190,6 @@
     }
   });
 
-  // 粘贴上传
   window.addEventListener('paste', function(e) {
     if (e.clipboardData && e.clipboardData.files.length > 0) {
       var file = e.clipboardData.files[0];
@@ -116,7 +206,7 @@
   });
 
   function handleAudioFile(file) {
-    if (file.type.indexOf('audio') === -1 && !file.name.endsWith('.mp3') && !file.name.endsWith('.wav') && !file.name.endsWith('.m4a') && !file.name.endsWith('.ogg') && !file.name.endsWith('.flac')) {
+    if (file.type.indexOf('audio') === -1 && !/\.(mp3|wav|ogg|m4a|flac)$/i.test(file.name)) {
       return showToast('请选择有效的音频文件', true);
     }
 
@@ -127,19 +217,27 @@
     loadingOverlay.style.display = 'flex';
 
     initAudioCtx();
-    var reader = new FileReader();
     
+    var reader = new FileReader();
     reader.onload = function(e) {
-      audioCtx.decodeAudioData(e.target.result, function(buffer) {
-        audioBuffer = buffer;
+      var arrayBuffer = e.target.result;
+      
+      audioCtx.decodeAudioData(arrayBuffer, function(buffer) {
         originalBuffer = buffer;
+        currentBuffer = buffer;
         
-        // 重置状态
-        isPlaying = false;
-        pausedAt = 0;
-        btnPlay.disabled = false;
-        btnPause.disabled = true;
+        initWaveSurfer();
+        
+        // 【关键修复】：统一转为 WAV Blob 再交给 Wavesurfer 渲染，避免浏览器音频解码不兼容
+        var wavBlob = bufferToWavBlob(buffer);
+        wavesurfer.loadBlob(wavBlob);
+        
+        // 重置 UI
         btnRestore.style.display = 'none';
+        btnReverse.disabled = false;
+        btnPlay.style.display = 'inline-flex';
+        btnPlay.disabled = false;
+        btnPause.style.display = 'none';
         
         // 设置选区
         startInput.max = buffer.duration.toFixed(2);
@@ -147,13 +245,11 @@
         startInput.value = 0;
         endInput.value = buffer.duration.toFixed(2);
         
-        timeDisplay.textContent = '00:00.0 / ' + formatTime(buffer.duration);
-        playhead.style.left = '0%';
-        
-        drawWaveform(buffer);
+        updateTimeDisplay(0);
         loadingOverlay.style.display = 'none';
         showToast('音频解析成功');
       }, function(err) {
+        console.error(err);
         loadingOverlay.style.display = 'none';
         showToast('音频解析失败，请检查文件格式', true);
         dropZone.style.display = 'flex';
@@ -163,227 +259,114 @@
     reader.readAsArrayBuffer(file);
   }
 
-  // ================= 波形绘制与选区 =================
-  function drawWaveform(buffer) {
-    var dpr = window.devicePixelRatio || 1;
-    canvas.width = canvas.offsetWidth * dpr;
-    canvas.height = canvas.offsetHeight * dpr;
-    ctx.scale(dpr, dpr);
-
-    var cw = canvas.width / dpr;
-    var ch = canvas.height / dpr;
-
-    var data = buffer.getChannelData(0);
-    var step = Math.ceil(data.length / cw);
-    var amp = ch / 2;
-    
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(0, 0, cw, ch);
-
-    // 获取选区高亮
-    var startSec = parseFloat(startInput.value) || 0;
-    var endSec = parseFloat(endInput.value) || buffer.duration;
-    
-    if (startSec < endSec) {
-      var startX = (startSec / buffer.duration) * cw;
-      var endX = (endSec / buffer.duration) * cw;
-      ctx.fillStyle = 'rgba(123, 160, 91, 0.15)';
-      ctx.fillRect(startX, 0, endX - startX, ch);
+  // ================= 选区交互与快捷键 =================
+  btnSetStart.addEventListener('click', function() {
+    if (!wavesurfer || !currentBuffer) return;
+    var cur = wavesurfer.getCurrentTime();
+    if (cur >= parseFloat(endInput.value)) {
+      endInput.value = Math.min(currentBuffer.duration, cur + 0.1).toFixed(2);
     }
-
-    // 绘制波形 (如果倒放，绘制实际的 audioBuffer)
-    ctx.fillStyle = '#8a5a2b'; // 棕褐色波形
-    var plotData = buffer.getChannelData(0);
-    var plotStep = Math.ceil(plotData.length / cw);
-
-    for (var i = 0; i < cw; i++) {
-      var min = 1.0, max = -1.0;
-      for (var j = 0; j < plotStep; j++) {
-        var idx = (i * plotStep) + j;
-        if (idx >= plotData.length) break;
-        var datum = plotData[idx];
-        if (datum < min) min = datum;
-        if (datum > max) max = datum;
-      }
-      var y1 = (1 + min) * amp;
-      var y2 = (1 + max) * amp;
-      ctx.fillRect(i, y1, 1, Math.max(1, y2 - y1));
-    }
-  }
-
-  function updateHighlight() {
-    if (!audioBuffer) return;
-    var s = parseFloat(startInput.value) || 0;
-    var e = parseFloat(endInput.value) || audioBuffer.duration;
-    if (s < 0) s = 0;
-    if (e > audioBuffer.duration) e = audioBuffer.duration;
-    if (s >= e) {
-      s = Math.max(0, e - 0.1);
-      startInput.value = s.toFixed(2);
-    }
-    drawWaveform(audioBuffer);
-  }
-
-  startInput.addEventListener('input', function() {
-    var s = parseFloat(this.value);
-    if (s >= parseFloat(endInput.value)) {
-      endInput.value = (s + 0.1).toFixed(2);
-    }
-    updateHighlight();
+    startInput.value = cur.toFixed(2);
+    showToast('已设置起点');
   });
 
-  endInput.addEventListener('input', function() {
-    var e = parseFloat(this.value);
-    if (e <= parseFloat(startInput.value)) {
-      startInput.value = Math.max(0, e - 0.1).toFixed(2);
+  btnSetEnd.addEventListener('click', function() {
+    if (!wavesurfer || !currentBuffer) return;
+    var cur = wavesurfer.getCurrentTime();
+    if (cur <= parseFloat(startInput.value)) {
+      startInput.value = Math.max(0, cur - 0.1).toFixed(2);
     }
-    updateHighlight();
+    endInput.value = cur.toFixed(2);
+    showToast('已设置终点');
   });
 
   btnResetTrim.addEventListener('click', function() {
-    if (!audioBuffer) return;
+    if (!currentBuffer) return;
     startInput.value = 0;
-    endInput.value = audioBuffer.duration.toFixed(2);
-    updateHighlight();
+    endInput.value = currentBuffer.duration.toFixed(2);
     showToast('已重置选区');
   });
 
-  // 点击波形跳转
-  document.getElementById('wave-wrap').addEventListener('click', function(e) {
-    if (!audioBuffer) return;
-    var rect = this.getBoundingClientRect();
-    var x = e.clientX - rect.left;
-    var percent = Math.max(0, Math.min(1, x / rect.width));
-    pausedAt = percent * audioBuffer.duration;
-    
-    if (isPlaying) {
-      stopPlayback();
-      startPlayback();
-    } else {
-      timeDisplay.textContent = formatTime(pausedAt) + ' / ' + formatTime(audioBuffer.duration);
-      playhead.style.left = (percent * 100) + '%';
+  startInput.addEventListener('input', function() {
+    if (parseFloat(this.value) >= parseFloat(endInput.value)) {
+      endInput.value = (parseFloat(this.value) + 0.1).toFixed(2);
     }
   });
 
-  // ================= 音量控制 =================
-  function updateVolume() {
-    if (gainNode) {
-      gainNode.gain.value = parseFloat(volSlider.value);
+  endInput.addEventListener('input', function() {
+    if (parseFloat(this.value) <= parseFloat(startInput.value)) {
+      startInput.value = Math.max(0, parseFloat(this.value) - 0.1).toFixed(2);
     }
-    volVal.textContent = Math.round(parseFloat(volSlider.value) * 100) + '%';
+  });
+
+  // ================= 音量与播放控制 =================
+  function updateVolume() {
+    var vol = parseFloat(volSlider.value);
+    if (wavesurfer) wavesurfer.setVolume(vol);
+    volVal.textContent = Math.round(vol * 100) + '%';
   }
   volSlider.addEventListener('input', updateVolume);
 
-  // ================= 播放控制 =================
-  function startPlayback() {
-    if (!audioBuffer) return;
-    initAudioCtx();
-    
-    sourceNode = audioCtx.createBufferSource();
-    sourceNode.buffer = audioBuffer;
-    sourceNode.connect(gainNode);
-    
-    sourceNode.onended = function() {
-      if (isPlaying) { // 自然播放结束
-        stopPlayback();
-        pausedAt = 0;
-        playhead.style.left = '0%';
-        timeDisplay.textContent = '00:00.0 / ' + formatTime(audioBuffer.duration);
-      }
-    };
-    
-    sourceNode.start(0, pausedAt);
-    startTime = audioCtx.currentTime - pausedAt;
-    isPlaying = true;
-    
-    btnPlay.disabled = true;
-    btnPause.disabled = false;
-    
-    updatePlayback();
-  }
-
-  function stopPlayback() {
-    if (sourceNode && isPlaying) {
-      sourceNode.stop();
-      sourceNode.disconnect();
-      isPlaying = false;
-      btnPlay.disabled = false;
-      btnPause.disabled = true;
-      if (reqId) cancelAnimationFrame(reqId);
-    }
-  }
-
   btnPlay.addEventListener('click', function() {
-    if (pausedAt >= audioBuffer.duration) pausedAt = 0;
-    startPlayback();
+    if (wavesurfer) wavesurfer.play();
   });
 
   btnPause.addEventListener('click', function() {
-    if (isPlaying) {
-      pausedAt = audioCtx.currentTime - startTime;
-      stopPlayback();
-    }
+    if (wavesurfer) wavesurfer.pause();
   });
 
-  function updatePlayback() {
-    if (!isPlaying) return;
-    
-    var curr = audioCtx.currentTime - startTime;
-    if (curr >= audioBuffer.duration) curr = audioBuffer.duration;
-    
-    // 更新时间文本
-    timeDisplay.textContent = formatTime(curr) + ' / ' + formatTime(audioBuffer.duration);
-    
-    // 更新播放头位置
-    var percent = curr / audioBuffer.duration;
-    playhead.style.left = (percent * 100) + '%';
-    
-    reqId = requestAnimationFrame(updatePlayback);
-  }
+  speedSelect.addEventListener('change', function() {
+    if (wavesurfer) wavesurfer.setPlaybackRate(parseFloat(this.value));
+  });
 
-  // 快捷键播放/暂停
+  zoomSlider.addEventListener('input', function() {
+    if (wavesurfer) wavesurfer.zoom(parseInt(this.value, 10));
+  });
+
   document.addEventListener('keydown', function(e) {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
-    if (e.code === 'Space' && audioBuffer) {
+    if (e.code === 'Space' && currentBuffer) {
       e.preventDefault();
-      if (isPlaying) btnPause.click();
-      else btnPlay.click();
+      wavesurfer.playPause();
     }
   });
 
   // ================= 倒放与恢复 =================
   btnReverse.addEventListener('click', function() {
-    if (!audioBuffer) return;
-    stopPlayback();
+    if (!currentBuffer) return;
+    wavesurfer.pause();
     
-    // 执行倒放 (生成新 Buffer)
-    var reversed = audioCtx.createBuffer(audioBuffer.numberOfChannels, audioBuffer.length, audioBuffer.sampleRate);
-    for (var i = 0; i < audioBuffer.numberOfChannels; i++) {
-      var channelData = audioBuffer.getChannelData(i);
+    // 执行倒放
+    var reversed = audioCtx.createBuffer(currentBuffer.numberOfChannels, currentBuffer.length, currentBuffer.sampleRate);
+    for (var i = 0; i < currentBuffer.numberOfChannels; i++) {
+      var channelData = currentBuffer.getChannelData(i);
       reversed.copyToChannel(channelData.slice().reverse(), i);
     }
     
-    audioBuffer = reversed;
-    pausedAt = 0;
-    playhead.style.left = '0%';
-    timeDisplay.textContent = '00:00.0 / ' + formatTime(audioBuffer.duration);
+    currentBuffer = reversed;
+    // 将倒放的 buffer 转为 blob 交给 wavesurfer
+    var wavBlob = bufferToWavBlob(currentBuffer);
+    wavesurfer.loadBlob(wavBlob);
     
-    drawWaveform(audioBuffer);
-    btnRestore.style.display = 'inline-flex'; // 显示恢复按钮
+    startInput.value = 0;
+    endInput.value = currentBuffer.duration.toFixed(2);
+    
+    btnRestore.style.display = 'inline-flex';
     btnReverse.disabled = true;
     showToast('已切换为倒放音频');
   });
 
   btnRestore.addEventListener('click', function() {
     if (!originalBuffer) return;
-    stopPlayback();
+    wavesurfer.pause();
     
-    audioBuffer = originalBuffer;
-    pausedAt = 0;
-    playhead.style.left = '0%';
-    timeDisplay.textContent = '00:00.0 / ' + formatTime(audioBuffer.duration);
+    currentBuffer = originalBuffer;
+    var wavBlob = bufferToWavBlob(currentBuffer);
+    wavesurfer.loadBlob(wavBlob);
     
-    drawWaveform(audioBuffer);
+    startInput.value = 0;
+    endInput.value = currentBuffer.duration.toFixed(2);
+    
     btnRestore.style.display = 'none';
     btnReverse.disabled = false;
     showToast('已恢复原始音频');
@@ -391,7 +374,7 @@
 
   // ================= 导出 WAV =================
   btnExport.addEventListener('click', function() {
-    if (!audioBuffer) return;
+    if (!currentBuffer) return;
     
     var startSec = parseFloat(startInput.value);
     var endSec = parseFloat(endInput.value);
@@ -405,15 +388,14 @@
     loadingOverlay.style.display = 'flex';
     btnExport.disabled = true;
 
-    // 让出主线程渲染 Loading
     setTimeout(function() {
       try {
-        var sampleRate = audioBuffer.sampleRate;
+        var sampleRate = currentBuffer.sampleRate;
         var startSample = Math.floor(startSec * sampleRate);
         var endSample = Math.floor(endSec * sampleRate);
         var length = endSample - startSample;
         
-        var numChannels = isMono ? 1 : audioBuffer.numberOfChannels;
+        var numChannels = isMono ? 1 : currentBuffer.numberOfChannels;
         var bufferArr = new ArrayBuffer(44 + length * numChannels * 2);
         var view = new DataView(bufferArr);
 
@@ -438,8 +420,8 @@
         var offset = 44;
         
         if (isMono) {
-          var ch0 = audioBuffer.getChannelData(0);
-          var ch1 = audioBuffer.numberOfChannels > 1 ? audioBuffer.getChannelData(1) : ch0;
+          var ch0 = currentBuffer.getChannelData(0);
+          var ch1 = currentBuffer.numberOfChannels > 1 ? currentBuffer.getChannelData(1) : ch0;
           for (var i = startSample; i < endSample; i++) {
             var s = ((ch0[i] + ch1[i]) / 2) * vol;
             s = Math.max(-1, Math.min(1, s)); // 限幅
@@ -448,7 +430,7 @@
           }
         } else {
           var chData = [];
-          for (var c = 0; c < audioBuffer.numberOfChannels; c++) chData.push(audioBuffer.getChannelData(c));
+          for (var c = 0; c < currentBuffer.numberOfChannels; c++) chData.push(currentBuffer.getChannelData(c));
           for (var i = startSample; i < endSample; i++) {
             for (var c = 0; c < numChannels; c++) {
               var s = chData[c][i] * vol;
@@ -478,11 +460,6 @@
         btnExport.disabled = false;
       }
     }, 100);
-  });
-
-  // 窗口改变重绘波形
-  window.addEventListener('resize', function() {
-    if (audioBuffer) drawWaveform(audioBuffer);
   });
 
 })();
