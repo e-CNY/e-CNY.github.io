@@ -20,7 +20,6 @@
     document.getElementById('confirmMsg').textContent = msg;
     var modal = document.getElementById('confirmModal');
     modal.hidden = false;
-
     var btnOk = document.getElementById('confirmOk');
     var btnCancel = document.getElementById('confirmCancel');
 
@@ -29,22 +28,18 @@
       btnOk.removeEventListener('click', okHandler);
       btnCancel.removeEventListener('click', cleanup);
     }
-
-    function okHandler() {
-      cleanup();
-      if (onOk) onOk();
-    }
-
+    function okHandler() { cleanup(); if (onOk) onOk(); }
     btnOk.addEventListener('click', okHandler);
     btnCancel.addEventListener('click', cleanup);
   }
 
   // ================= 状态定义 =================
-  var STORAGE_KEY = 'tool.countdown.v2';
+  var STORAGE_KEY = 'tool.countdown.v3';
   var state = {
     events: [],
     sort: 'upcoming',
-    editingId: null
+    editingId: null,
+    selectedColor: '#e74c3c'
   };
 
   var shareDataUrl = null;
@@ -59,6 +54,9 @@
   var eventDateEl   = document.getElementById('eventDate');
   var eventTypeEl   = document.getElementById('eventType');
   var eventNoteEl   = document.getElementById('eventNote');
+  
+  var colorPicker   = document.getElementById('colorPicker');
+  var colorDots     = document.querySelectorAll('.color-dot');
   
   var addBtn        = document.getElementById('addBtn');
   var cardsEl       = document.getElementById('cards');
@@ -76,62 +74,63 @@
   var downloadBtn   = document.getElementById('downloadBtn');
   var copyShareBtn  = document.getElementById('copyShareBtn');
 
-  // ================= 日期与计算工具 =================
-  function genId() {
-    return 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  // ================= Day.js 日期计算逻辑 =================
+  function getTargetDate(event) {
+    if (!event.date) return null;
+    var target = dayjs(event.date);
+    var now = dayjs().startOf('day');
+
+    if (event.type === 'countdown' || event.type === 'countup') {
+      return target;
+    }
+
+    if (event.type === 'yearly') {
+      var d = target.year(now.year());
+      if (d.isBefore(now)) d = d.add(1, 'year');
+      return d;
+    }
+
+    if (event.type === 'monthly') {
+      var m = now.month();
+      var y = now.year();
+      // 获取当月最后一天
+      var maxDays = dayjs(new Date(y, m + 1, 0)).date();
+      var day = Math.min(target.date(), maxDays);
+      var d = dayjs(new Date(y, m, day));
+      
+      if (d.isBefore(now)) {
+        m++;
+        if (m > 11) { m = 0; y++; }
+        maxDays = dayjs(new Date(y, m + 1, 0)).date();
+        day = Math.min(target.date(), maxDays);
+        d = dayjs(new Date(y, m, day));
+      }
+      return d;
+    }
+
+    if (event.type === 'weekly') {
+      var targetDay = target.day(); // 0-6, 0是周日
+      var currentDay = now.day();
+      var diff = targetDay - currentDay;
+      if (diff < 0) diff += 7;
+      return now.add(diff, 'day');
+    }
+    return target;
   }
 
-  function today() {
-    var d = new Date();
-    d.setHours(0, 0, 0, 0);
-    return d;
-  }
-
-  function parseDate(str) {
-    if (!str) return null;
-    var parts = String(str).split('-');
-    if (parts.length !== 3) return null;
-    return new Date(+parts[0], +parts[1] - 1, +parts[2]);
+  function calcDays(event) {
+    var target = getTargetDate(event);
+    if (!target) return 0;
+    return target.diff(dayjs().startOf('day'), 'day');
   }
 
   function formatDate(d) {
     if (!d) return '';
-    return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日';
+    return d.format('YYYY年M月D日');
   }
 
-  function formatDateInput(d) {
-    return d.getFullYear() + '-' +
-      String(d.getMonth() + 1).padStart(2, '0') + '-' +
-      String(d.getDate()).padStart(2, '0');
-  }
-
-  function dateDiff(a, b) {
-    return Math.round((a.getTime() - b.getTime()) / 86400000);
-  }
-
-  function getTargetDate(event) {
-    var d = parseDate(event.date);
-    if (!d) return null;
-    if (event.type === 'yearly') {
-      var t = today();
-      var thisYear = new Date(t.getFullYear(), d.getMonth(), d.getDate());
-      if (thisYear < t) {
-        return new Date(t.getFullYear() + 1, d.getMonth(), d.getDate());
-      }
-      return thisYear;
-    }
-    return d;
-  }
-
-  function calcDays(event) {
-    var t = today();
-    var target = getTargetDate(event);
-    if (!target) return 0;
-    return dateDiff(target, t);
-  }
-
-  function escapeHtml(s) {
-    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  function genId() {
+    return 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   }
 
   // ================= 数据存取 =================
@@ -155,6 +154,13 @@
   }
 
   // ================= 添加 / 编辑逻辑 =================
+  function setColor(color) {
+    state.selectedColor = color;
+    colorDots.forEach(function(dot) {
+      dot.classList.toggle('active', dot.dataset.color === color);
+    });
+  }
+
   function resetForm() {
     state.editingId = null;
     formTitle.textContent = '添加重要日子';
@@ -164,10 +170,10 @@
     eventNameEl.value = '';
     eventNoteEl.value = '';
     
-    var tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    eventDateEl.value = formatDateInput(tomorrow);
+    var tomorrow = dayjs().add(1, 'day');
+    eventDateEl.value = tomorrow.format('YYYY-MM-DD');
     eventTypeEl.value = 'countdown';
+    setColor('#e74c3c');
   }
 
   function editEvent(id) {
@@ -184,8 +190,8 @@
     eventDateEl.value = e.date;
     eventTypeEl.value = e.type;
     eventNoteEl.value = e.note || '';
+    setColor(e.color || '#e74c3c');
     
-    // 滚动到顶部并聚焦
     window.scrollTo({ top: 0, behavior: 'smooth' });
     eventNameEl.focus();
   }
@@ -195,21 +201,20 @@
     var date = eventDateEl.value;
     var type = eventTypeEl.value;
     var note = eventNoteEl.value.trim();
+    var color = state.selectedColor;
 
     if (!name) return showToast('请填写事件名称', true) || eventNameEl.focus();
     if (!date) return showToast('请选择日期', true) || eventDateEl.focus();
-    var d = parseDate(date);
-    if (!d) return showToast('日期格式不正确', true);
 
     if (state.editingId) {
       var e = state.events.find(function (x) { return x.id === state.editingId; });
       if (e) {
-        e.name = name; e.date = date; e.type = type; e.note = note;
+        e.name = name; e.date = date; e.type = type; e.note = note; e.color = color;
       }
       showToast('修改成功');
     } else {
       state.events.push({
-        id: genId(), name: name, date: date, type: type, note: note, createdAt: Date.now()
+        id: genId(), name: name, date: date, type: type, note: note, color: color, createdAt: Date.now()
       });
       showToast('添加成功');
     }
@@ -224,14 +229,14 @@
     if (!e) return;
     confirmAction('删除确认', '确定要删除「' + e.name + '」吗？', function() {
       state.events = state.events.filter(function (x) { return x.id !== id; });
-      if (state.editingId === id) resetForm(); // 如果正在编辑这个，取消编辑状态
+      if (state.editingId === id) resetForm();
       save(); 
       render();
       showToast('已删除');
     });
   }
 
-  // ================= 渲染逻辑 =================
+  // ================= 排序与渲染 =================
   function sortEvents() {
     var arr = state.events.slice();
     if (state.sort === 'upcoming') {
@@ -254,32 +259,35 @@
     var target = getTargetDate(event);
     var isToday = days === 0 && event.type !== 'countup';
     var isPast = days < 0 && event.type === 'countdown';
+    var cardColor = event.color || '#8a5a2b';
 
     var card = document.createElement('div');
     card.className = 'cd-card';
+    card.style.setProperty('--event-color', cardColor);
     if (isToday) card.classList.add('status-today');
     if (isPast) card.classList.add('status-past');
     card.dataset.id = event.id;
 
     var tagHtml = '';
-    if (event.type === 'yearly') {
-      tagHtml = '<span class="cd-tag yearly">每年</span>';
-    } else if (event.type === 'countup') {
-      tagHtml = '<span class="cd-tag countup">正数</span>';
-    } else if (isToday) {
-      tagHtml = '<span class="cd-tag today">今天</span>';
-    }
+    if (event.type === 'yearly') tagHtml = '<span class="cd-tag yearly">每年</span>';
+    else if (event.type === 'monthly') tagHtml = '<span class="cd-tag monthly">每月</span>';
+    else if (event.type === 'weekly') tagHtml = '<span class="cd-tag weekly">每周</span>';
+    else if (event.type === 'countup') tagHtml = '<span class="cd-tag countup">正数</span>';
+    else if (isToday) tagHtml = '<span class="cd-tag today">今天</span>';
 
     var numHtml = '';
     if (isToday) {
       numHtml = '<div class="cd-num">今天<span class="cd-unit">🎉</span></div>';
+      // 加入动态时分秒
+      var endOfDay = target.endOf('day').format('YYYY-MM-DD HH:mm:ss');
+      numHtml += '<div class="live-countdown" data-target="' + endOfDay + '">计算中...</div>';
     } else if (event.type === 'countup' || isPast) {
       numHtml = '<div class="cd-num">' + Math.abs(days) + '<span class="cd-unit">天前</span></div>';
     } else {
       numHtml = '<div class="cd-num">' + days + '<span class="cd-unit">天</span></div>';
     }
 
-    var dateLabel = event.type === 'yearly' ? '下一次' : '目标日期';
+    var dateLabel = (event.type === 'yearly' || event.type === 'monthly' || event.type === 'weekly') ? '下一次' : '目标日期';
     var dateText = formatDate(target);
 
     var html = '';
@@ -288,14 +296,9 @@
     html += '<div class="cd-name">' + escapeHtml(event.name) + '</div>';
     html += '<div class="cd-meta">';
     html += '<div class="cd-meta-line"><span class="cd-meta-label">' + dateLabel + '</span><span class="cd-meta-value">' + dateText + '</span></div>';
-    if (event.type === 'yearly') {
-      html += '<div class="cd-meta-line"><span class="cd-meta-label">首次日期</span><span class="cd-meta-value">' + formatDate(parseDate(event.date)) + '</span></div>';
-    }
     html += '</div>';
 
-    if (event.note) {
-      html += '<div class="cd-note">' + escapeHtml(event.note) + '</div>';
-    }
+    if (event.note) html += '<div class="cd-note">' + escapeHtml(event.note) + '</div>';
 
     html += '<div class="cd-actions">';
     html += '<button class="cd-btn" data-act="share" data-id="' + event.id + '" type="button">📤 分享</button>';
@@ -312,15 +315,45 @@
     eventCountEl.textContent = list.length;
     cardsEl.innerHTML = '';
 
-    if (list.length === 0) {
-      emptyTip.hidden = false;
-    } else {
+    if (list.length === 0) emptyTip.hidden = false;
+    else {
       emptyTip.hidden = true;
       list.forEach(function (e) { cardsEl.appendChild(renderCard(e)); });
     }
 
     Array.prototype.forEach.call(sortSeg.children, function (b) {
       b.classList.toggle('active', b.dataset.value === state.sort);
+    });
+
+    startTicker();
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  // ================= 动态倒计时秒表 =================
+  var tickerInterval = null;
+  function startTicker() {
+    if (tickerInterval) clearInterval(tickerInterval);
+    
+    updateLiveCountdowns();
+    tickerInterval = setInterval(updateLiveCountdowns, 1000);
+  }
+
+  function updateLiveCountdowns() {
+    var now = dayjs();
+    document.querySelectorAll('.live-countdown').forEach(function(el) {
+      var target = dayjs(el.dataset.target);
+      var diffSec = target.diff(now, 'second');
+      if (diffSec > 0) {
+        var h = Math.floor(diffSec / 3600);
+        var m = Math.floor((diffSec % 3600) / 60);
+        var s = diffSec % 60;
+        el.textContent = '还剩 ' + h + ' 小时 ' + m + ' 分 ' + s + ' 秒';
+      } else {
+        el.textContent = '今天已经结束啦';
+      }
     });
   }
 
@@ -342,7 +375,6 @@
   }
 
   function generateShareCanvas(event) {
-    // 使用 2 倍分辨率保证导出图片极致清晰
     var W = 750, H = 1000;
     var dpr = 2;
     var canvas = document.createElement('canvas');
@@ -358,6 +390,7 @@
     var target = getTargetDate(event);
     var isToday = days === 0 && event.type !== 'countup';
     var isPast = days < 0 && event.type === 'countdown';
+    var eventColor = event.color || '#8a5a2b';
 
     /* 背景渐变 */
     var bgGrad = ctx.createLinearGradient(0, 0, 0, H);
@@ -365,8 +398,6 @@
       bgGrad.addColorStop(0, '#fdd77a'); bgGrad.addColorStop(1, '#e6b84a');
     } else if (event.type === 'countup' || isPast) {
       bgGrad.addColorStop(0, '#f3f4f6'); bgGrad.addColorStop(1, '#d1d5db');
-    } else if (event.type === 'yearly') {
-      bgGrad.addColorStop(0, '#e0f2fe'); bgGrad.addColorStop(1, '#bae6fd');
     } else {
       bgGrad.addColorStop(0, '#fdf8ec'); bgGrad.addColorStop(1, '#efe6d0');
     }
@@ -374,9 +405,8 @@
     ctx.fillRect(0, 0, W, H);
 
     /* 装饰条 */
-    ctx.fillStyle = isToday ? '#a32222' : '#8a5a2b';
-    if (event.type === 'countup') ctx.fillStyle = '#6b5d47';
-    if (event.type === 'yearly') ctx.fillStyle = '#0369a1';
+    ctx.fillStyle = isToday ? '#a32222' : eventColor;
+    if (event.type === 'countup' || isPast) ctx.fillStyle = '#6b5d47';
     ctx.fillRect(0, 0, W, 12);
     ctx.fillRect(0, H - 12, W, 12);
 
@@ -389,7 +419,8 @@
     ctx.font = '78px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(isToday ? '🎉' : (event.type === 'yearly' ? '🎂' : (event.type === 'countup' ? '⏳' : '📅')), W / 2, 164);
+    var emoji = isToday ? '🎉' : (event.type === 'yearly' ? '🎂' : (event.type === 'countup' ? '⏳' : (event.type === 'monthly' ? '📅' : '⏱️')));
+    ctx.fillText(emoji, W / 2, 164);
 
     /* 事件名 */
     ctx.fillStyle = isToday ? '#3d1a1a' : '#3d3226';
@@ -409,7 +440,7 @@
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = isToday ? '#a32222' : (event.type === 'yearly' ? '#0369a1' : '#8a5a2b');
+    ctx.fillStyle = isToday ? '#a32222' : eventColor;
     if (event.type === 'countup' || isPast) ctx.fillStyle = '#4b5563';
 
     if (isToday) {
@@ -427,7 +458,7 @@
     /* 日期行 */
     ctx.fillStyle = isToday ? '#3d1a1a' : '#6b5d47';
     ctx.font = '40px "LXGW WenKai", "PingFang SC", "Microsoft YaHei", sans-serif';
-    var dateLabel = event.type === 'yearly' ? '下一次：' : '';
+    var dateLabel = (event.type === 'yearly' || event.type === 'monthly' || event.type === 'weekly') ? '下一次：' : '';
     ctx.fillText(dateLabel + formatDate(target), W / 2, 825);
 
     /* 备注 */
@@ -461,7 +492,7 @@
     shareDataUrl = null;
   }
 
-  // ================= 导入导出逻辑 =================
+  // ================= 导入导出 =================
   function downloadBlob(content, filename, mimeType) {
     var blob = new Blob([content], { type: mimeType });
     var url = URL.createObjectURL(blob);
@@ -473,8 +504,8 @@
 
   exportBtn.addEventListener('click', function() {
     if (state.events.length === 0) return showToast('没有数据可导出', true);
-    var data = { version: 2, exportedAt: new Date().toISOString(), events: state.events };
-    downloadBlob(JSON.stringify(data, null, 2), 'countdown_backup_' + formatDateInput(new Date()) + '.json', 'application/json');
+    var data = { version: 3, exportedAt: new Date().toISOString(), events: state.events };
+    downloadBlob(JSON.stringify(data, null, 2), 'countdown_backup_' + dayjs().format('YYYYMMDD') + '.json', 'application/json');
     showToast('备份文件已下载');
   });
 
@@ -494,8 +525,9 @@
             id: genId(),
             name: String(e.name),
             date: String(e.date),
-            type: ['countdown', 'countup', 'yearly'].indexOf(e.type) !== -1 ? e.type : 'countdown',
+            type: ['countdown', 'countup', 'yearly', 'monthly', 'weekly'].indexOf(e.type) !== -1 ? e.type : 'countdown',
             note: String(e.note || ''),
+            color: String(e.color || '#e74c3c'),
             createdAt: Number(e.createdAt) || Date.now()
           };
         });
@@ -521,6 +553,12 @@
   });
 
   // ================= 事件绑定 =================
+  colorDots.forEach(function(dot) {
+    dot.addEventListener('click', function() {
+      setColor(this.dataset.color);
+    });
+  });
+
   addBtn.addEventListener('click', saveEvent);
   cancelEditBtn.addEventListener('click', function() {
     resetForm();
@@ -539,11 +577,9 @@
     var id = btn.dataset.id;
     var act = btn.dataset.act;
     
-    if (act === 'del') {
-      deleteEvent(id);
-    } else if (act === 'edit') {
-      editEvent(id);
-    } else if (act === 'share') {
+    if (act === 'del') deleteEvent(id);
+    else if (act === 'edit') editEvent(id);
+    else if (act === 'share') {
       var ev = state.events.find(function (x) { return x.id === id; });
       if (ev) openShareModal(ev);
     }
@@ -556,31 +592,30 @@
     render();
   });
 
-  // 快捷标签一键添加
+  // 快捷标签
   document.querySelectorAll('.quick-tag').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var name = btn.dataset.name;
       var md = btn.dataset.date.split('-');
       var m = parseInt(md[0], 10);
       var d = parseInt(md[1], 10);
-      var t = today();
-      var target = new Date(t.getFullYear(), m - 1, d);
-      if (target < t) target = new Date(t.getFullYear() + 1, m - 1, d);
+      var t = dayjs();
+      var target = dayjs().month(m - 1).date(d);
+      if (target.isBefore(t, 'day')) target = target.add(1, 'year');
       
-      // 检查是否已存在
       var exists = state.events.some(function(e) { return e.name === name && e.type === 'yearly'; });
       if (exists) return showToast('该节日已在列表中', true);
 
       state.events.push({
-        id: genId(), name: name, date: formatDateInput(target),
-        type: 'yearly', note: '', createdAt: Date.now()
+        id: genId(), name: name, date: target.format('YYYY-MM-DD'),
+        type: 'yearly', note: '', color: '#f39c12', createdAt: Date.now()
       });
       save(); render();
       showToast('已添加：' + name);
     });
   });
 
-  // Modal 事件
+  // Modal
   modalClose.addEventListener('click', closeModal);
   modalMask.addEventListener('click', function (e) { if (e.target === modalMask) closeModal(); });
   downloadBtn.addEventListener('click', function () {
@@ -612,8 +647,6 @@
 
   // ================= 初始化 =================
   load();
-  var tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  eventDateEl.value = formatDateInput(tomorrow);
+  resetForm();
   render();
 })();

@@ -29,17 +29,14 @@
       btnOk.removeEventListener('click', okHandler);
       btnCancel.removeEventListener('click', cleanup);
     }
-
-    function okHandler() {
-      cleanup();
-      if (onOk) onOk();
-    }
-
+    function okHandler() { cleanup(); if (onOk) onOk(); }
     btnOk.addEventListener('click', okHandler);
     btnCancel.addEventListener('click', cleanup);
   }
 
-  var STORAGE_KEY = 'tool.gpa.v2';
+  var STORAGE_KEY = 'tool.gpa.v3';
+  // 使用 Decimal 构造函数
+  var D = window.Decimal || function(n){ return { plus: function(x){ return this; } }; }; // 降级兜底
 
   /* ============ 等级映射 ============ */
   var GRADE_4 = { 'A+': 4.0, 'A': 4.0, 'A-': 3.7, 'B+': 3.3, 'B': 3.0, 'B-': 2.7, 'C+': 2.3, 'C': 2.0, 'C-': 1.7, 'D+': 1.3, 'D': 1.0, 'D-': 0.7, 'F': 0 };
@@ -64,6 +61,12 @@
   var listCount     = document.getElementById('listCount');
   var addRowBtn     = document.getElementById('addRowBtn');
   var clearBtn      = document.getElementById('clearBtn');
+  
+  var histCreditsEl = document.getElementById('histCredits');
+  var histGPAEl     = document.getElementById('histGPA');
+  var mergeResult   = document.getElementById('mergeResult');
+  var gradeChart    = document.getElementById('gradeChart');
+
   var targetGPAEl   = document.getElementById('targetGPA');
   var addCreditsEl  = document.getElementById('addCredits');
   var calcTargetBtn = document.getElementById('calcTargetBtn');
@@ -85,7 +88,10 @@
 
   /* ============ 工具 ============ */
   function genId() { return 'c' + Date.now().toString(36) + '_' + (idCounter++).toString(36); }
-  function formatNumber(n, digits) { return isFinite(n) ? Number(n).toFixed(digits == null ? 2 : digits) : '0'; }
+  function formatNumber(n, digits) {
+    if (!isFinite(n)) return '0';
+    return Number(n).toFixed(digits == null ? 2 : digits);
+  }
 
   /* ============ 换算逻辑 ============ */
   function gradeToPoint(grade) {
@@ -110,52 +116,46 @@
 
   function isLetterSystem() { return state.system === '4.0' || state.system === '4.3'; }
 
-  /* ============ 核心计算 ============ */
+  /* ============ 核心计算 (Decimal.js) ============ */
   function computeStats() {
-    var calcCredits = 0;
-    var calcPoints = 0;
-    var calcScore = 0;
+    var calcCredits = new D(0);
+    var calcPoints = new D(0);
+    var calcScore = new D(0);
     var maxScore = 0;
     var minScore = 1000;
     var validCount = 0;
-
-    // 所有课程的学分总计（包含不计入 GPA 的）
-    var totalCreditsAll = 0;
-    // 计入 GPA 的课程
     var calcCount = 0;
 
     state.courses.forEach(function (c) {
       var credit = parseFloat(c.credits);
       if (isNaN(credit) || credit <= 0) return;
-      
-      totalCreditsAll += credit;
+      if (c.isCalc === false) return;
 
-      if (c.isCalc === false) return; // 跳过不计入的
+      var point = new D(gradeToPoint(c.grade));
+      var score = new D(gradeToPercentScore(c.grade));
+      var creditDec = new D(credit);
 
-      var point = gradeToPoint(c.grade);
-      var score = gradeToPercentScore(c.grade);
-
-      calcCredits += credit;
-      calcPoints += point * credit;
-      calcScore += score * credit;
+      calcCredits = calcCredits.plus(creditDec);
+      calcPoints = calcPoints.plus(point.times(creditDec));
+      calcScore = calcScore.plus(score.times(creditDec));
       validCount++;
       calcCount++;
 
-      if (score > maxScore) maxScore = score;
-      if (score < minScore) minScore = score;
+      var sNum = score.toNumber();
+      if (sNum > maxScore) maxScore = sNum;
+      if (sNum < minScore) minScore = sNum;
     });
 
-    var gpa = calcCredits > 0 ? calcPoints / calcCredits : 0;
-    var avg = calcCredits > 0 ? calcScore / calcCredits : 0;
+    var gpa = calcCredits.gt(0) ? calcPoints.dividedBy(calcCredits).toNumber() : 0;
+    var avg = calcCredits.gt(0) ? calcScore.dividedBy(calcCredits).toNumber() : 0;
 
     return {
       gpa: gpa,
-      credits: calcCredits,
+      credits: calcCredits.toNumber(),
       count: calcCount,
       avg: avg,
       max: validCount > 0 ? maxScore : 0,
-      min: validCount > 0 ? minScore : 0,
-      totalCreditsAll: totalCreditsAll
+      min: validCount > 0 ? minScore : 0
     };
   }
 
@@ -245,7 +245,93 @@
     statAvg.textContent = formatNumber(s.avg, 2);
     statMax.textContent = s.count > 0 ? formatNumber(s.max, 1) : '—';
     statMin.textContent = s.count > 0 ? formatNumber(s.min, 1) : '—';
+    
+    updateMergeGPA();
+    renderChart();
+    
     if (!targetResult.hidden) calcTarget();
+  }
+
+  /* ============ 累计 GPA 合并 ============ */
+  function updateMergeGPA() {
+    var hc = parseFloat(histCreditsEl.value);
+    var hg = parseFloat(histGPAEl.value);
+    var s = computeStats();
+
+    if (isNaN(hc) || isNaN(hg) || hc <= 0) {
+      mergeResult.innerHTML = '<span>累计总 GPA</span><strong>' + formatNumber(s.gpa, 2) + '</strong><small>共 ' + formatNumber(s.credits, 1) + ' 学分 (仅当前)</small>';
+      return;
+    }
+
+    var totalCredits = new D(hc).plus(new D(s.credits));
+    var totalPoints = new D(hc).times(new D(hg)).plus(new D(s.credits).times(new D(s.gpa)));
+    
+    var finalGPA = totalCredits.gt(0) ? totalPoints.dividedBy(totalCredits).toNumber() : 0;
+
+    mergeResult.innerHTML = '<span>累计总 GPA</span><strong style="color:#2a6ba8;">' + formatNumber(finalGPA, 2) + '</strong><small>共 ' + formatNumber(totalCredits.toNumber(), 1) + ' 学分</small>';
+  }
+
+  histCreditsEl.addEventListener('input', updateMergeGPA);
+  histGPAEl.addEventListener('input', updateMergeGPA);
+
+  /* ============ 渲染分布图 ============ */
+  function renderChart() {
+    if (state.courses.length === 0) {
+      gradeChart.innerHTML = '<div class="empty-chart">暂无数据</div>';
+      return;
+    }
+
+    var counts = {};
+    var total = 0;
+    
+    if (isLetterSystem()) {
+      LETTER_OPTIONS.forEach(function(l) { counts[l] = 0; });
+      state.courses.forEach(function(c) {
+        if (c.isCalc !== false && counts[c.grade] !== undefined) {
+          counts[c.grade]++;
+          total++;
+        }
+      });
+      // 过滤掉数量为 0 的项
+      var activeCounts = {};
+      LETTER_OPTIONS.forEach(function(l) { if(counts[l] > 0) activeCounts[l] = counts[l]; });
+      counts = activeCounts;
+    } else {
+      // 分数段分布：90-100, 80-89, 70-79, 60-69, <60
+      var buckets = { '90-100': 0, '80-89': 0, '70-79': 0, '60-69': 0, '<60': 0 };
+      state.courses.forEach(function(c) {
+        if (c.isCalc !== false) {
+          var s = parseFloat(c.grade);
+          if (s >= 90) buckets['90-100']++;
+          else if (s >= 80) buckets['80-89']++;
+          else if (s >= 70) buckets['70-79']++;
+          else if (s >= 60) buckets['60-69']++;
+          else buckets['<60']++;
+          total++;
+        }
+      });
+      counts = buckets;
+    }
+
+    if (total === 0) {
+      gradeChart.innerHTML = '<div class="empty-chart">暂无计入GPA的数据</div>';
+      return;
+    }
+
+    var html = '';
+    for (var key in counts) {
+      if (counts[key] === 0) continue;
+      var pct = (counts[key] / total) * 100;
+      var bg = (key === 'F' || key === '<60') ? '#a32222' : (key === 'D' || key === '60-69' ? '#e67e22' : '#8a5a2b');
+      
+      html += '<div class="bar-row">' +
+        '<div class="bar-label">' + key + '</div>' +
+        '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%;background:' + bg + ';"></div></div>' +
+        '<div class="bar-count">' + counts[key] + '</div>' +
+      '</div>';
+    }
+
+    gradeChart.innerHTML = html;
   }
 
   /* ============ 持久化 ============ */
@@ -324,6 +410,30 @@
       course.isCalc = e.target.checked;
       updateStatsOnly();
       save();
+    }
+  });
+
+  // 按回车跳到下一个单元格
+  courseBody.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      var tr = e.target.closest('tr[data-id]');
+      if (!tr) return;
+      var field = e.target.dataset.field;
+      
+      // 如果是学分或成绩，跳转到下一行的同列
+      if (field === 'credits' || field === 'grade') {
+        var nextTr = tr.nextElementSibling;
+        if (nextTr) {
+          var nextInput = nextTr.querySelector('[data-field="' + field + '"]');
+          if (nextInput) nextInput.focus();
+        } else {
+          addCourse('', '', null); // 没有下一行就自动新增一行
+        }
+      } else if (field === 'name') {
+         var creditInp = tr.querySelector('[data-field="credits"]');
+         if (creditInp) creditInp.focus();
+      }
     }
   });
 
@@ -413,10 +523,14 @@
     if (isNaN(addCredits) || addCredits <= 0) return showTargetResult('err', '请输入大于 0 的未来新增学分');
 
     var s = computeStats();
-    var currentCredits = s.credits;
-    var currentPoints = s.gpa * currentCredits;
+    var currentCredits = new D(s.credits);
+    var currentPoints = new D(s.gpa).times(currentCredits);
 
-    var needed = (target * (currentCredits + addCredits) - currentPoints) / addCredits;
+    var targetD = new D(target);
+    var addCreditsD = new D(addCredits);
+
+    // 需要的绩点：(目标 * 总学分 - 当前绩点) / 新增学分
+    var needed = targetD.times(currentCredits.plus(addCreditsD)).minus(currentPoints).dividedBy(addCreditsD).toNumber();
     var maxGPA = parseFloat(state.system) || 4.0;
 
     if (needed > maxGPA) {
@@ -541,7 +655,7 @@
           var name = (r[0] || '').trim();
           var credit = parseFloat(r[1]);
           var grade = (r[2] || '').trim();
-          var isCalc = (r[4] !== '否'); // 默认计入，如果明确写了否，则为 false
+          var isCalc = (r[4] !== '否');
           if (!name && isNaN(credit)) continue;
 
           var parsedGrade = (!isNaN(parseFloat(grade)) && /^-?\d+(\.\d+)?$/.test(grade)) ? parseFloat(grade) : grade;

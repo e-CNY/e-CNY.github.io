@@ -38,6 +38,10 @@
   var progressFillEl  = document.getElementById('progressFill');
   var progressMarkerEl= document.getElementById('progressMarker');
   var progressEndEl   = document.getElementById('progressEnd');
+  
+  var lifeWeeksGrid   = document.getElementById('lifeWeeksGrid');
+  var totalWeeksText  = document.getElementById('totalWeeksText');
+  
   var milestoneList   = document.getElementById('milestoneList');
   var copyBtn         = document.getElementById('copyBtn');
 
@@ -85,58 +89,32 @@
     { age: 80, tag: '杖朝',    emoji: '🌅' }
   ];
 
-  /* ============ 日期工具 ============ */
-  function pad2(n) { return n < 10 ? '0' + n : String(n); }
-  function formatDate(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
-  function formatDateCN(d) { return d.getFullYear() + ' 年 ' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日'; }
-  function formatDateInput(d) { return formatDate(d); }
-  
-  function parseDate(str) {
+  /* ============ 日期工具 (基于 Day.js) ============ */
+  function parseDayjs(str) {
     if (!str) return null;
-    var p = str.split('-');
-    if (p.length !== 3) return null;
-    return new Date(+p[0], +p[1] - 1, +p[2]);
-  }
-
-  function isLeapYear(y) { return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0; }
-  
-  function daysInMonth(y, m) {
-    var d = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-    if (m === 2 && isLeapYear(y)) return 29;
-    return d[m - 1];
+    return dayjs(str);
   }
 
   function daysBetween(a, b) {
-    var ms = b.getTime() - a.getTime();
-    return Math.floor(ms / 86400000);
+    return b.startOf('day').diff(a.startOf('day'), 'day');
   }
 
   function weekdayCN(d) {
     var days = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
-    return days[d.getDay()];
+    return days[d.day()];
   }
 
   /* ============ 核心算法 ============ */
   function calcPreciseAge(birth, ref) {
-    var years = ref.getFullYear() - birth.getFullYear();
-    var months = ref.getMonth() - birth.getMonth();
-    var days = ref.getDate() - birth.getDate();
-
-    if (days < 0) {
-      months--;
-      var prevMonthLastDay = ref.getMonth() === 0 ? daysInMonth(ref.getFullYear() - 1, 12) : daysInMonth(ref.getFullYear(), ref.getMonth());
-      days += prevMonthLastDay;
-    }
-    if (months < 0) {
-      years--;
-      months += 12;
-    }
+    var years = ref.diff(birth, 'year');
+    var months = ref.diff(birth.add(years, 'year'), 'month');
+    var days = ref.diff(birth.add(years, 'year').add(months, 'month'), 'day');
     return { years: years, months: months, days: days };
   }
 
   function getLunarYear(date) {
     try {
-      var parts = new Intl.DateTimeFormat('en-US-u-ca-chinese', { year: 'numeric' }).formatToParts(date);
+      var parts = new Intl.DateTimeFormat('en-US-u-ca-chinese', { year: 'numeric' }).formatToParts(date.toDate());
       for (var i = 0; i < parts.length; i++) {
         if (parts[i].type === 'relatedYear' || parts[i].type === 'year') {
           var v = parseInt(parts[i].value, 10);
@@ -144,7 +122,7 @@
         }
       }
     } catch (e) {}
-    return date.getFullYear();
+    return date.year();
   }
 
   function getZodiac(birth) {
@@ -161,8 +139,8 @@
   }
 
   function getSign(birth) {
-    var m = birth.getMonth() + 1;
-    var d = birth.getDate();
+    var m = birth.month() + 1;
+    var d = birth.date();
     for (var i = SIGNS.length - 1; i >= 0; i--) {
       var s = SIGNS[i].start;
       if (m > s[0] || (m === s[0] && d >= s[1])) return SIGNS[i];
@@ -172,7 +150,7 @@
 
   function getLunarDateStr(date) {
     try {
-      return new Intl.DateTimeFormat('zh-CN-u-ca-chinese', { year: 'numeric', month: 'long', day: 'numeric' }).format(date);
+      return new Intl.DateTimeFormat('zh-CN-u-ca-chinese', { year: 'numeric', month: 'long', day: 'numeric' }).format(date.toDate());
     } catch (e) { return ''; }
   }
 
@@ -181,36 +159,42 @@
   }
 
   function calcNextBirthday(birth, ref) {
-    var m = birth.getMonth(), d = birth.getDate();
-    var thisYear = new Date(ref.getFullYear(), m, d);
-    var nextYear = new Date(ref.getFullYear() + 1, m, d);
+    var m = birth.month(), d = birth.date();
+    var thisYear = dayjs(new Date(ref.year(), m, d));
+    var nextYear = dayjs(new Date(ref.year() + 1, m, d));
 
-    if (m === 1 && d === 29 && !isLeapYear(ref.getFullYear())) thisYear = new Date(ref.getFullYear(), 2, 1);
-    if (m === 1 && d === 29 && !isLeapYear(ref.getFullYear() + 1)) nextYear = new Date(ref.getFullYear() + 1, 2, 1);
-
-    var refZero = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
-    var thisZero = new Date(thisYear.getFullYear(), thisYear.getMonth(), thisYear.getDate());
-
-    if (thisZero.getTime() === refZero.getTime()) return { isToday: true, date: thisYear, daysLeft: 0 };
+    var refZero = ref.startOf('day');
     
-    var target = thisZero > refZero ? thisYear : nextYear;
+    if (thisYear.isSame(refZero, 'day')) {
+      return { isToday: true, date: thisYear, daysLeft: 0 };
+    }
+    
+    var target = thisYear.isAfter(refZero) ? thisYear : nextYear;
     return {
       isToday: false,
       date: target,
-      daysLeft: daysBetween(refZero, new Date(target.getFullYear(), target.getMonth(), target.getDate()))
+      daysLeft: target.diff(refZero, 'day')
     };
   }
 
-  function fmtNum(n) { return Math.round(n).toLocaleString('en-US'); }
+  function fmtNum(n) {
+    // 使用 Numeral.js
+    return numeral(n).format('0,0');
+  }
+  function fmtCompactNum(n) {
+    return numeral(n).format('0.0a');
+  }
 
   /* ============ 核心渲染逻辑 ============ */
+  var tickInterval = null;
+  
   function calculate() {
-    var birth = parseDate(birthDateEl.value);
-    var ref = parseDate(refDateEl.value) || new Date();
-    ref.setHours(0, 0, 0, 0);
+    var birth = parseDayjs(birthDateEl.value);
+    var ref = parseDayjs(refDateEl.value) || dayjs().startOf('day');
+    ref = ref.startOf('day');
 
     if (!birth) return showToast('请输入出生日期', true);
-    if (birth > ref) return showToast('出生日期不能晚于计算日期', true);
+    if (birth.isAfter(ref)) return showToast('出生日期不能晚于计算日期', true);
 
     var lifeExp = Math.max(30, Math.min(150, parseFloat(lifeExpEl.value) || 80));
 
@@ -245,7 +229,7 @@
     if (precise.days > 0) extra.push(precise.days + ' 天');
     ageExtraEl.textContent = extra.length ? extra.join(' ') : '';
 
-    birthInfoEl.textContent = '出生于 ' + formatDateCN(birth) + ' · ' + birthWeekday + (lunarDate ? ' · 农历 ' + lunarDate : '');
+    birthInfoEl.textContent = '出生于 ' + birth.format('YYYY 年 M 月 D 日') + ' · ' + birthWeekday + (lunarDate ? ' · 农历 ' + lunarDate : '');
     zodiacEmojiEl.textContent = zodiac.emoji;
     zodiacNameEl.textContent = ganzhi + ' · ' + zodiac.name;
     signEmojiEl.textContent = sign.emoji;
@@ -259,8 +243,8 @@
       { label: '总周数', value: fmtNum(totalWeeks) + ' 周', sm: false, sub: '余 ' + (totalDays % 7) + ' 天' },
       { label: '总月数', value: fmtNum(totalMonths) + ' 个月', sm: false },
       { label: '总小时数', value: fmtNum(totalHours) + ' 小时', sm: true },
-      { label: '总分钟数', value: fmtNum(totalMinutes) + ' 分钟', sm: true },
-      { label: '总秒数', value: fmtNum(totalSeconds) + ' 秒', sm: true, sub: '时间在滴答作响' }
+      { label: '总分钟数', value: fmtCompactNum(totalMinutes) + ' 分钟', sm: true },
+      { label: '总秒数', value: fmtCompactNum(totalSeconds) + ' 秒', sm: true, sub: '时间在滴答作响' }
     ];
     statsGrid.innerHTML = stats.map(function (s) {
       return '<div class="stat-cell">' +
@@ -276,7 +260,10 @@
     // 4. 人生进度
     renderProgress(precise.years, precise.months, precise.days, lifeExp);
 
-    // 5. 里程碑
+    // 5. 人生周历
+    renderLifeWeeks(precise.years, totalWeeks, lifeExp);
+
+    // 6. 里程碑
     renderMilestones(birth, ref, precise.years);
 
     resultSection.hidden = false;
@@ -284,27 +271,57 @@
   }
 
   function renderNextBirthday(birth, ref, nb) {
+    if (tickInterval) clearInterval(tickInterval);
+
     if (nb.isToday) {
       nextBirthdayCard.innerHTML =
         '<div><span class="bd-today">🎂 今天就是生日！</span></div>' +
-        '<div class="bd-date">' + formatDateCN(nb.date) + ' · ' + weekdayCN(nb.date) + '</div>' +
+        '<div class="bd-date">' + nb.date.format('YYYY 年 M 月 D 日') + ' · ' + weekdayCN(nb.date) + '</div>' +
         '<div class="bd-detail"><span>祝你生日快乐，岁岁平安！</span></div>';
       return;
     }
 
     var weekday = weekdayCN(nb.date);
-    var nextAge = nb.date.getFullYear() - birth.getFullYear();
+    var nextAge = nb.date.year() - birth.year();
     var lunarStr = getLunarDateStr(nb.date);
     var daysLeft = nb.daysLeft;
-    var leftStr = daysLeft >= 60 ? '约 ' + Math.floor(daysLeft/30) + ' 个月' : daysLeft + ' 天';
 
     nextBirthdayCard.innerHTML =
       '<div class="bd-main"><span class="bd-num">' + daysLeft + '</span><span class="bd-unit">天后</span></div>' +
-      '<div class="bd-date">' + formatDateCN(nb.date) + ' · ' + weekday + (lunarStr ? ' · 农历 ' + lunarStr : '') + '</div>' +
+      '<div class="bd-date">' + nb.date.format('YYYY 年 M 月 D 日') + ' · ' + weekday + (lunarStr ? ' · 农历 ' + lunarStr : '') + '</div>' +
+      '<div id="live-timer-text" class="live-timer">正在计算...</div>' +
       '<div class="bd-detail">' +
         '<span>将满 <strong>' + nextAge + ' 岁</strong></span>' +
-        '<span>倒计时 <strong>' + leftStr + '</strong></span>' +
       '</div>';
+
+    // 启动秒表
+    var targetDate = nb.date.startOf('day');
+    function updateTimer() {
+      var el = document.getElementById('live-timer-text');
+      if (!el) return;
+      
+      var now = dayjs();
+      var diffSec = targetDate.diff(now, 'second');
+      
+      if (diffSec <= 0) {
+        el.textContent = '🎉 生日快乐！';
+        clearInterval(tickInterval);
+        return;
+      }
+      
+      var h = Math.floor(diffSec / 3600);
+      var m = Math.floor((diffSec % 3600) / 60);
+      var s = diffSec % 60;
+      
+      // 如果超过一天，就不需要显示秒了，直接提示
+      if (h >= 24) {
+        el.textContent = '精准倒计时：' + Math.floor(h/24) + ' 天 ' + (h%24) + ' 小时 ' + m + ' 分';
+      } else {
+        el.textContent = '精准倒计时：' + String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+      }
+    }
+    updateTimer();
+    tickInterval = setInterval(updateTimer, 1000);
   }
 
   function renderProgress(years, months, days, lifeExp) {
@@ -313,7 +330,6 @@
     var pct = Math.min(100, Math.max(0, (livedDays / totalDaysInLife) * 100));
     var remainingDays = Math.max(0, lifeExp * 365.25 - livedDays);
 
-    // 距离百岁还有多少天
     var daysTo100 = Math.max(0, (100 * 365.25) - livedDays);
     var to100Str = daysTo100 > 0 ? ('距离 100 岁还有 ' + fmtNum(daysTo100) + ' 天') : '已超百岁，寿比南山！';
 
@@ -321,9 +337,27 @@
       '<span>已走过人生的 <strong>' + pct.toFixed(1) + '%</strong> (' + to100Str + ')</span>' +
       '<span>预计还剩 <strong>' + fmtNum(remainingDays) + '</strong> 天</span>';
 
-    progressFillEl.style.width = pct + '%';
-    progressMarkerEl.style.left = pct + '%';
+    // 加上 setTimeout 让过渡动画生效
+    setTimeout(function() {
+      progressFillEl.style.width = pct + '%';
+      progressMarkerEl.style.left = pct + '%';
+    }, 50);
+    
     progressEndEl.textContent = lifeExp + ' 岁';
+  }
+
+  function renderLifeWeeks(years, livedWeeks, lifeExp) {
+    var totalWeeks = lifeExp * 52;
+    totalWeeksText.textContent = totalWeeks;
+    
+    var html = '';
+    // 为了性能，如果总周数太大，可以考虑减少，但 80*52 = 4160，DOM 节点数量尚可接受。
+    for (var i = 0; i < totalWeeks; i++) {
+      var isLived = i < livedWeeks;
+      var title = '第 ' + (i + 1) + ' 周 (' + Math.floor(i/52) + ' 岁) - ' + (isLived ? '已度过' : '未到来');
+      html += '<div class="dot ' + (isLived ? 'lived' : 'future') + '" title="' + title + '"></div>';
+    }
+    lifeWeeksGrid.innerHTML = html;
   }
 
   function renderMilestones(birth, ref, currentAge) {
@@ -332,11 +366,7 @@
       var item = document.createElement('div');
       item.className = 'milestone-item' + (currentAge >= m.age ? ' passed' : '');
 
-      var targetDate = new Date(birth.getFullYear() + m.age, birth.getMonth(), birth.getDate());
-      if (birth.getMonth() === 1 && birth.getDate() === 29 && !isLeapYear(birth.getFullYear() + m.age)) {
-        targetDate = new Date(birth.getFullYear() + m.age, 2, 1);
-      }
-
+      var targetDate = birth.add(m.age, 'year');
       var daysDiff = daysBetween(ref, targetDate);
       var statusHTML = '';
       var tagHTML = '';
@@ -363,8 +393,8 @@
 
   /* ============ 复制文本 ============ */
   function copySummary() {
-    var birth = parseDate(birthDateEl.value);
-    var ref = parseDate(refDateEl.value) || new Date();
+    var birth = parseDayjs(birthDateEl.value);
+    var ref = parseDayjs(refDateEl.value) || dayjs();
     if (!birth) return;
 
     var precise = calcPreciseAge(birth, ref);
@@ -375,14 +405,17 @@
     var ganzhi = getGanzhiYear(birth);
     var nb = calcNextBirthday(birth, ref);
     var nbStr = nb.isToday ? '今天就是生日！' : '距离下次生日还有 ' + nb.daysLeft + ' 天';
+    var lifeExp = parseFloat(lifeExpEl.value) || 80;
+    var pct = ((precise.years * 365.25 + precise.months * 30.44 + precise.days) / (lifeExp * 365.25) * 100).toFixed(1);
 
     var text =
       '🎂 年龄计算报告\n\n' +
-      '出生日期：' + formatDateCN(birth) + ' (' + weekdayCN(birth) + ')\n' +
+      '出生日期：' + birth.format('YYYY 年 M 月 D 日') + ' (' + weekdayCN(birth) + ')\n' +
       '精确年龄：' + precise.years + ' 岁 ' + precise.months + ' 个月 ' + precise.days + ' 天\n' +
-      '总天数：' + totalDays + ' 天\n' +
+      '总天数：' + fmtNum(totalDays) + ' 天\n' +
       '生肖：' + ganzhi + ' ' + zodiac.name + ' (虚岁 ' + xuAge + ' 岁)\n' +
       '星座：' + sign.name + '\n' +
+      '人生进度：' + pct + '% (按 ' + lifeExp + ' 岁预期)\n' +
       nbStr + '\n\n' +
       '—— 由工具站生成';
 
@@ -420,12 +453,11 @@
 
   /* ============ 初始化 ============ */
   function init() {
-    var today = new Date();
-    today.setHours(0, 0, 0, 0);
-    refDateEl.value = formatDateInput(today);
+    var today = dayjs();
+    refDateEl.value = today.format('YYYY-MM-DD');
 
-    var defaultBirth = new Date(today.getFullYear() - 20, today.getMonth(), today.getDate());
-    birthDateEl.value = formatDateInput(defaultBirth);
+    var defaultBirth = today.subtract(20, 'year');
+    birthDateEl.value = defaultBirth.format('YYYY-MM-DD');
 
     calculate();
   }

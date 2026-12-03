@@ -68,6 +68,7 @@ input[type="number"] { -moz-appearance: textfield; }
 .bd-today { display: inline-block; padding: 4px 12px; border-radius: 999px; background: #fce0e0; color: #a32222; font-size: .85rem; font-weight: 700; }
 .bd-detail { display: flex; gap: 20px; font-size: .85rem; color: #6b5d47; flex-wrap: wrap; padding-top: 8px; border-top: 1px dashed #eee; }
 .bd-detail strong { color: #8a5a2b; }
+.live-timer { font-family: monospace; font-size: 0.9rem; color: #a32222; font-weight: bold; margin-top: 4px; background: #fdf8ec; padding: 4px 8px; border-radius: 6px; display: inline-block; }
 
 /* 进度条 */
 .progress-wrap { padding: 16px; background: #fff; border: 1px solid #ddcfb3; border-radius: 14px; }
@@ -77,6 +78,17 @@ input[type="number"] { -moz-appearance: textfield; }
 .progress-fill { height: 100%; background: linear-gradient(90deg, #8a5a2b, #c48b48); border-radius: 10px; width: 0%; transition: width 1s cubic-bezier(.4, 1.3, .6, 1); }
 .progress-marker { position: absolute; top: 0; bottom: 0; width: 4px; background: rgba(255,255,255,0.8); box-shadow: 0 0 4px rgba(0,0,0,0.5); border-radius: 2px; transform: translateX(-50%); transition: left 1s cubic-bezier(.4, 1.3, .6, 1); left: 0; z-index: 2; }
 .progress-labels { display: flex; justify-content: space-between; font-size: .72rem; color: #a0947c; margin-top: 8px; font-weight: 600; }
+
+/* 人生周历 */
+.life-weeks-wrap { background: #fff; border: 1px solid #ddcfb3; border-radius: 14px; padding: 16px; }
+.life-weeks-grid { display: grid; grid-template-columns: repeat(52, 1fr); gap: 2px; margin-bottom: 12px; }
+.life-weeks-grid .dot { width: 100%; aspect-ratio: 1; border-radius: 2px; background: #ecdfc4; transition: transform 0.1s; cursor: crosshair; }
+.life-weeks-grid .dot:hover { transform: scale(1.5); z-index: 2; box-shadow: 0 0 4px rgba(0,0,0,0.3); }
+.life-weeks-grid .dot.lived { background: #8a5a2b; }
+.life-weeks-legend { display: flex; align-items: center; gap: 16px; font-size: 0.8rem; color: #6b5d47; }
+.life-weeks-legend .dot { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: middle; margin-right: 4px; }
+.life-weeks-legend .dot.lived { background: #8a5a2b; }
+.life-weeks-legend .dot.future { background: #ecdfc4; }
 
 /* 里程碑 */
 .milestone-list { display: flex; flex-direction: column; gap: 8px; }
@@ -103,6 +115,7 @@ input[type="number"] { -moz-appearance: textfield; }
 /* 响应式 */
 @media (max-width: 700px) {
   .stats-grid { grid-template-columns: repeat(2, 1fr); }
+  .life-weeks-grid { gap: 1.5px; }
 }
 
 @media (max-width: 480px) {
@@ -123,4 +136,5 @@ input[type="number"] { -moz-appearance: textfield; }
   .milestone-item { gap: 8px; }
   .milestone-age { min-width: 56px; font-size: .9rem; }
   .milestone-status { font-size: .8rem; }
+  .life-weeks-grid { gap: 1px; }
 }

@@ -98,6 +98,19 @@
         </div>
       </div>
 
+      <!-- 人生周历 -->
+      <div class="section-block">
+        <h2 class="section-title">🗓️ 人生周历 (按预期寿命)</h2>
+        <div class="life-weeks-wrap">
+          <div class="life-weeks-grid" id="lifeWeeksGrid"></div>
+          <div class="life-weeks-legend">
+            <span><i class="dot lived"></i> 已度过</span>
+            <span><i class="dot future"></i> 未到来</span>
+            <span style="margin-left:auto; color:#8a5a2b; font-weight:bold;">共 <span id="totalWeeksText">0</span> 周</span>
+          </div>
+        </div>
+      </div>
+
       <!-- 里程碑 -->
       <div class="section-block">
         <h2 class="section-title">🏆 重要年龄里程碑</h2>
@@ -115,6 +128,10 @@
 </main>
 
 <div id="toast" class="toast"></div>
+
+<!-- 引入 Day.js 与 Numeral.js -->
+<script src="../../js/libs/dayjs.min.js"></script>
+<script src="../../js/libs/numeral.min.js"></script>
 
 <script src="../../js/age.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>

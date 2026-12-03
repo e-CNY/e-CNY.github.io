@@ -21,7 +21,7 @@
   }
 
   // ================= 状态定义 =================
-  var STORAGE_KEY = 'tool.todo.v2';
+  var STORAGE_KEY = 'tool.todo.v3';
   var DEFAULT_CATEGORIES = ['默认', '工作', '生活', '学习', '购物'];
 
   var newTaskInput   = document.getElementById('newTask');
@@ -36,6 +36,7 @@
   var importBtn      = document.getElementById('importBtn');
   var exportJsonBtn  = document.getElementById('exportJsonBtn');
   var exportMdBtn    = document.getElementById('exportMdBtn');
+  var copyTasksBtn   = document.getElementById('copyTasksBtn');
   var clearDoneBtn   = document.getElementById('clearDoneBtn');
   var clearAllBtn    = document.getElementById('clearAllBtn');
   var importFile     = document.getElementById('importFile');
@@ -50,6 +51,7 @@
     sortBy: 'order'
   };
 
+  var sortableInstance = null;
   var uidCounter = 0;
   function genId() {
     return 't' + Date.now().toString(36) + '_' + (uidCounter++).toString(36) + Math.random().toString(36).slice(2, 6);
@@ -95,15 +97,7 @@
   }
 
   // ================= 渲染主逻辑 =================
-  function render() {
-    // 状态按钮高亮
-    Array.prototype.forEach.call(statusFiltersEl.children, function (btn) {
-      btn.classList.toggle('active', btn.dataset.status === state.status);
-    });
-
-    renderCategoryFilters();
-    
-    // 过滤数据
+  function getVisibleTasks() {
     var list = state.tasks.filter(function (t) {
       if (state.status === 'active' && t.done) return false;
       if (state.status === 'done' && !t.done) return false;
@@ -112,7 +106,6 @@
       return true;
     });
 
-    // 排序
     var mode = state.sortBy;
     if (mode === 'order') list.sort(function (a, b) { return a.order - b.order; });
     else if (mode === 'created') list.sort(function (a, b) { return b.createdAt - a.createdAt; });
@@ -131,8 +124,17 @@
         return r !== 0 ? r : a.order - b.order;
       });
     }
+    return list;
+  }
 
-    // 渲染 DOM
+  function render() {
+    Array.prototype.forEach.call(statusFiltersEl.children, function (btn) {
+      btn.classList.toggle('active', btn.dataset.status === state.status);
+    });
+
+    renderCategoryFilters();
+    var list = getVisibleTasks();
+
     taskListEl.innerHTML = '';
     if (!list.length) {
       emptyTip.hidden = false;
@@ -142,13 +144,12 @@
     }
 
     var todayStr = todayString();
-    var canDrag = (mode === 'order');
+    var canDrag = (state.sortBy === 'order');
     
     list.forEach(function (t) {
       taskListEl.appendChild(renderTask(t, todayStr, canDrag));
     });
 
-    // 更新统计与全选框
     var total = state.tasks.length;
     var done = state.tasks.filter(function (t) { return t.done; }).length;
     var active = total - done;
@@ -159,6 +160,22 @@
       selectAllCb.checked = true;
     } else {
       selectAllCb.checked = false;
+    }
+
+    // 初始化/更新 Sortable
+    if (sortableInstance) {
+      sortableInstance.destroy();
+    }
+    if (canDrag) {
+      sortableInstance = new Sortable(taskListEl, {
+        handle: '.drag-handle',
+        animation: 150,
+        ghostClass: 'sortable-ghost',
+        dragClass: 'sortable-drag',
+        onEnd: function (evt) {
+          saveOrderFromDOM();
+        }
+      });
     }
   }
 
@@ -183,7 +200,6 @@
     addCat.textContent = '＋';
     addCat.title = '新建分类';
     addCat.addEventListener('click', function () {
-      // 替换为输入框
       var input = document.createElement('input');
       input.type = 'text';
       input.className = 'cat-input';
@@ -215,15 +231,12 @@
     var li = document.createElement('li');
     li.className = 'task' + (t.done ? ' done' : '') + (draggable ? '' : ' no-drag');
     li.dataset.id = t.id;
-    if (draggable) li.draggable = true;
 
-    // 拖拽手柄
     var handle = document.createElement('div');
     handle.className = 'drag-handle';
     handle.textContent = '≡';
     li.appendChild(handle);
 
-    // 复选框
     var cb = document.createElement('input');
     cb.type = 'checkbox';
     cb.className = 'task-check';
@@ -235,7 +248,6 @@
     });
     li.appendChild(cb);
 
-    // 主体区
     var main = document.createElement('div');
     main.className = 'task-main';
 
@@ -249,7 +261,6 @@
     var meta = document.createElement('div');
     meta.className = 'task-meta';
 
-    // 优先级
     var prio = document.createElement('button');
     prio.className = 'tag priority-' + t.priority;
     prio.textContent = t.priority === 'high' ? '高' : t.priority === 'medium' ? '中' : '低';
@@ -260,7 +271,6 @@
     });
     meta.appendChild(prio);
 
-    // 分类
     var sel = document.createElement('select');
     sel.className = 'task-category';
     var cats = state.categories.slice();
@@ -277,7 +287,6 @@
     });
     meta.appendChild(sel);
 
-    // 到期日
     var due = document.createElement('input');
     due.type = 'date';
     due.className = 'task-due';
@@ -291,13 +300,11 @@
     main.appendChild(meta);
     li.appendChild(main);
 
-    // 删除
     var del = document.createElement('button');
     del.className = 'task-del';
     del.innerHTML = '×';
     del.title = '删除';
     del.addEventListener('click', function () {
-      // 为了提高效率，去掉了 confirm，直接删除并提示
       state.tasks = state.tasks.filter(function (x) { return x.id !== t.id; });
       save(); render();
       showToast('已删除任务');
@@ -336,14 +343,7 @@
   // ================= 全选与操作 =================
   selectAllCb.addEventListener('change', function() {
     var isChecked = this.checked;
-    // 只修改当前视图下可见的任务
-    var visibleTasks = state.tasks.filter(function (t) {
-      if (state.status === 'active' && t.done) return false;
-      if (state.status === 'done' && !t.done) return false;
-      if (state.category !== 'all' && t.category !== state.category) return false;
-      if (state.keyword && t.text.toLowerCase().indexOf(state.keyword) === -1) return false;
-      return true;
-    });
+    var visibleTasks = getVisibleTasks();
     
     visibleTasks.forEach(function(t) { t.done = isChecked; });
     save();
@@ -351,57 +351,7 @@
     showToast(isChecked ? '已全部标记为完成' : '已全部标记为未完成');
   });
 
-  // ================= 拖拽排序 =================
-  var dragId = null;
-
-  taskListEl.addEventListener('dragstart', function (e) {
-    var li = e.target.closest('.task');
-    if (!li || !li.draggable) { e.preventDefault(); return; }
-    dragId = li.dataset.id;
-    li.classList.add('dragging');
-    if (e.dataTransfer) {
-      e.dataTransfer.effectAllowed = 'move';
-      try { e.dataTransfer.setData('text/plain', dragId); } catch (ignore) {}
-    }
-  });
-
-  taskListEl.addEventListener('dragover', function (e) {
-    if (!dragId) return;
-    e.preventDefault();
-    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-    var dragging = taskListEl.querySelector('.dragging');
-    if (!dragging) return;
-    var after = getDragAfterElement(taskListEl, e.clientY);
-    if (after == null) {
-      taskListEl.appendChild(dragging);
-    } else if (after !== dragging) {
-      taskListEl.insertBefore(dragging, after);
-    }
-  });
-
-  taskListEl.addEventListener('drop', function (e) {
-    if (!dragId) return;
-    e.preventDefault();
-    saveOrderFromDOM();
-    dragId = null;
-  });
-
-  taskListEl.addEventListener('dragend', function () {
-    var dragging = taskListEl.querySelector('.dragging');
-    if (dragging) dragging.classList.remove('dragging');
-    dragId = null;
-  });
-
-  function getDragAfterElement(container, y) {
-    var els = Array.prototype.slice.call(container.querySelectorAll('.task:not(.dragging)'));
-    return els.reduce(function (closest, child) {
-      var box = child.getBoundingClientRect();
-      var offset = y - box.top - box.height / 2;
-      if (offset < 0 && offset > closest.offset) return { offset: offset, element: child };
-      return closest;
-    }, { offset: -Infinity, element: null }).element;
-  }
-
+  // ================= Sortable 拖拽保存 =================
   function saveOrderFromDOM() {
     var domIds = Array.prototype.slice.call(taskListEl.querySelectorAll('.task')).map(function (li) { return li.dataset.id; });
     var domSet = {};
@@ -485,11 +435,15 @@
 
   function downloadBlob(content, filename, mimeType) {
     var blob = new Blob([content], { type: mimeType });
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement('a');
-    a.href = url; a.download = filename;
-    document.body.appendChild(a); a.click(); document.body.removeChild(a);
-    setTimeout(function() { URL.revokeObjectURL(url); }, 1500);
+    if (window.saveAs) {
+      window.saveAs(blob, filename);
+    } else {
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function() { URL.revokeObjectURL(url); }, 1500);
+    }
   }
 
   exportJsonBtn.addEventListener('click', function () {
@@ -500,8 +454,6 @@
 
   exportMdBtn.addEventListener('click', function () {
     var md = '# 待办清单 (' + todayString() + ')\n\n';
-    
-    // 进行中
     var actives = state.tasks.filter(function(t) { return !t.done; }).sort(function(a,b){return a.order - b.order;});
     if (actives.length > 0) {
       md += '## 进行中\n';
@@ -513,8 +465,6 @@
       });
       md += '\n';
     }
-    
-    // 已完成
     var dones = state.tasks.filter(function(t) { return t.done; }).sort(function(a,b){return b.createdAt - a.createdAt;});
     if (dones.length > 0) {
       md += '## 已完成\n';
@@ -522,10 +472,37 @@
         md += '- [x] ' + t.text + '\n';
       });
     }
-    
     downloadBlob(md, 'todo_' + todayString() + '.md', 'text/markdown;charset=utf-8');
     showToast('Markdown 文件已下载');
   });
+
+  // 初始化 ClipboardJS
+  if (typeof ClipboardJS !== 'undefined') {
+    var clipboard = new ClipboardJS('#copyTasksBtn', {
+      text: function() {
+        var list = getVisibleTasks();
+        if (!list.length) return '暂无任务';
+        var md = '### 待办清单\n';
+        list.forEach(function(t) {
+          md += '- [' + (t.done ? 'x' : ' ') + '] ' + t.text;
+          if (t.due) md += ' (到期: ' + t.due + ')';
+          md += '\n';
+        });
+        return md;
+      }
+    });
+    clipboard.on('success', function(e) {
+      showToast('✅ 清单已复制 (Markdown)');
+      e.clearSelection();
+    });
+    clipboard.on('error', function() {
+      showToast('❌ 复制失败', true);
+    });
+  } else {
+    copyTasksBtn.addEventListener('click', function() {
+      showToast('Clipboard 库未加载', true);
+    });
+  }
 
   importBtn.addEventListener('click', function () { importFile.click(); });
 
@@ -569,7 +546,6 @@
 
   // ================= 全局快捷键 =================
   document.addEventListener('keydown', function(e) {
-    // Ctrl+K 或 / 聚焦搜索
     if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
       e.preventDefault();
       searchEl.focus();
@@ -578,7 +554,6 @@
       e.preventDefault();
       searchEl.focus();
     }
-    // Esc 清空搜索
     if (e.key === 'Escape' && document.activeElement === searchEl) {
       searchEl.value = '';
       state.keyword = '';
@@ -593,4 +568,5 @@
   state.tasks.forEach(function (t, i) { t.order = i; });
   render();
   newTaskInput.focus();
+
 })();

@@ -64,6 +64,7 @@
     <div class="footer-bar">
       <div class="stats" id="stats"></div>
       <div class="footer-actions">
+        <button id="copyTasksBtn" type="button" title="复制当前列表为 Markdown">📋 复制</button>
         <button id="importBtn" type="button">📥 导入</button>
         <div class="dropdown" id="exportDropdown">
           <button type="button" class="dropdown-toggle">📤 导出 ▼</button>
@@ -81,6 +82,11 @@
 </main>
 
 <div id="toast" class="toast"></div>
+
+<!-- 引入新依赖 -->
+<script src="../../js/libs/Sortable.min.js"></script>
+<script src="../../js/libs/clipboard.min.js"></script>
+<script src="../../js/libs/FileSaver.min.js"></script>
 
 <script src="../../js/todo.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>

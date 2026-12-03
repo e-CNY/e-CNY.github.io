@@ -73,69 +73,104 @@
       </div>
     </section>
 
-    <!-- 课程表格 -->
-    <section class="list-panel">
-      <div class="list-head">
-        <h2>📚 课程列表 <span class="count" id="listCount">0</span></h2>
-        <div class="head-actions">
-          <button id="addRowBtn" class="primary-btn sm" type="button">＋ 添加课程</button>
-          <button id="clearBtn" class="ghost-btn sm" type="button">清空全部</button>
-        </div>
-      </div>
+    <!-- 左侧为累计GPA，右侧为主体 -->
+    <div class="gpa-main-layout">
+      
+      <!-- 左侧：历史合并 & 成绩分布 -->
+      <aside class="gpa-sidebar">
+        <!-- 历史成绩合并 -->
+        <section class="mini-panel">
+          <h3>🧮 跨学期累计 GPA</h3>
+          <p class="panel-desc">将历史成绩与当前表格合并计算</p>
+          <div class="mini-field">
+            <label>历史总学分</label>
+            <input type="number" id="histCredits" placeholder="0" min="0" step="0.5">
+          </div>
+          <div class="mini-field">
+            <label>历史总绩点</label>
+            <input type="number" id="histGPA" placeholder="0.00" min="0" step="0.01">
+          </div>
+          <div class="merge-result" id="mergeResult">
+            <span>累计总 GPA</span>
+            <strong>0.00</strong>
+            <small>共 0 学分</small>
+          </div>
+        </section>
 
-      <div class="table-wrap">
-        <table class="course-table">
-          <thead>
-            <tr>
-              <th class="col-num">#</th>
-              <th class="col-name">课程名称</th>
-              <th class="col-credit">学分</th>
-              <th class="col-grade">成绩</th>
-              <th class="col-point">绩点</th>
-              <th class="col-calc" style="text-align:center;width:60px;">计入</th>
-              <th class="col-act"></th>
-            </tr>
-          </thead>
-          <tbody id="courseBody"></tbody>
-        </table>
-        <p class="empty-tip" id="emptyTip">
-          🎯 暂无课程，点击「添加课程」或「载入示例」开始体验
-        </p>
-      </div>
+        <!-- 成绩分布图 -->
+        <section class="mini-panel" style="flex: 1;">
+          <h3>📊 成绩分布</h3>
+          <div class="chart-container" id="gradeChart">
+            <div class="empty-chart">暂无数据</div>
+          </div>
+        </section>
+      </aside>
 
-      <div class="quick-add">
-        <span class="quick-label">快捷添加：</span>
-        <button class="quick-tag" data-name="高等数学" data-credit="5" type="button">高等数学</button>
-        <button class="quick-tag" data-name="大学英语" data-credit="3" type="button">大学英语</button>
-        <button class="quick-tag" data-name="线性代数" data-credit="3" type="button">线性代数</button>
-        <button class="quick-tag" data-name="C 语言程序设计" data-credit="4" type="button">C 语言</button>
-        <button class="quick-tag" data-name="数据结构" data-credit="4" type="button">数据结构</button>
-        <button class="quick-tag" data-name="大学物理" data-credit="4" type="button">大学物理</button>
-        <button class="quick-tag" data-name="马克思基本原理" data-credit="3" type="button">马原</button>
-        <button class="quick-tag" data-name="体育" data-credit="1" type="button">体育</button>
-      </div>
-    </section>
+      <!-- 右侧：主体表格 -->
+      <div class="gpa-content">
+        <section class="list-panel">
+          <div class="list-head">
+            <h2>📚 当前学期课程 <span class="count" id="listCount">0</span></h2>
+            <div class="head-actions">
+              <button id="addRowBtn" class="primary-btn sm" type="button">＋ 添加课程</button>
+              <button id="clearBtn" class="ghost-btn sm" type="button">清空</button>
+            </div>
+          </div>
 
-    <!-- 目标反推 -->
-    <section class="target-panel">
-      <h2>🎯 目标 GPA 反推</h2>
-      <p class="target-desc">假设你已经修完上述计入 GPA 的课程，想通过未来 <strong>N 个学分</strong> 的新课程把总体 GPA 拉到目标值，反推还需要达到什么成绩。</p>
-      <div class="target-grid">
-        <div class="field">
-          <label for="targetGPA">目标 GPA</label>
-          <input type="number" id="targetGPA" placeholder="例如 3.5" min="0" max="5" step="0.01" inputmode="decimal">
-        </div>
-        <div class="field">
-          <label for="addCredits">未来计划修读学分</label>
-          <input type="number" id="addCredits" placeholder="例如 20" min="0" max="500" step="1" inputmode="numeric">
-        </div>
-        <div class="field">
-          <label>&nbsp;</label>
-          <button id="calcTargetBtn" class="primary-btn" type="button">开始推算</button>
-        </div>
+          <div class="table-wrap">
+            <table class="course-table">
+              <thead>
+                <tr>
+                  <th class="col-num">#</th>
+                  <th class="col-name">课程名称</th>
+                  <th class="col-credit">学分</th>
+                  <th class="col-grade">成绩</th>
+                  <th class="col-point">绩点</th>
+                  <th class="col-calc" style="text-align:center;width:60px;">计入</th>
+                  <th class="col-act"></th>
+                </tr>
+              </thead>
+              <tbody id="courseBody"></tbody>
+            </table>
+            <p class="empty-tip" id="emptyTip">
+              🎯 暂无课程，点击「添加课程」或「载入示例」开始体验
+            </p>
+          </div>
+
+          <div class="quick-add">
+            <span class="quick-label">快捷：</span>
+            <button class="quick-tag" data-name="高等数学" data-credit="5" type="button">高等数学</button>
+            <button class="quick-tag" data-name="大学英语" data-credit="3" type="button">大学英语</button>
+            <button class="quick-tag" data-name="线性代数" data-credit="3" type="button">线性代数</button>
+            <button class="quick-tag" data-name="C 语言程序设计" data-credit="4" type="button">C 语言</button>
+            <button class="quick-tag" data-name="数据结构" data-credit="4" type="button">数据结构</button>
+            <button class="quick-tag" data-name="大学物理" data-credit="4" type="button">大学物理</button>
+            <button class="quick-tag" data-name="体育" data-credit="1" type="button">体育</button>
+          </div>
+        </section>
+
+        <!-- 目标反推 -->
+        <section class="target-panel">
+          <h2>🎯 目标 GPA 反推</h2>
+          <p class="target-desc">假设你已经修完当前表格的课程，想通过未来 <strong>N 个学分</strong> 的新课程把总体 GPA 拉到目标值，反推还需要达到什么成绩。</p>
+          <div class="target-grid">
+            <div class="field">
+              <label for="targetGPA">目标 GPA</label>
+              <input type="number" id="targetGPA" placeholder="例如 3.5" min="0" max="5" step="0.01" inputmode="decimal">
+            </div>
+            <div class="field">
+              <label for="addCredits">未来计划修读学分</label>
+              <input type="number" id="addCredits" placeholder="例如 20" min="0" max="500" step="1" inputmode="numeric">
+            </div>
+            <div class="field">
+              <label>&nbsp;</label>
+              <button id="calcTargetBtn" class="primary-btn" type="button">推算</button>
+            </div>
+          </div>
+          <div class="target-result" id="targetResult" hidden></div>
+        </section>
       </div>
-      <div class="target-result" id="targetResult" hidden></div>
-    </section>
+    </div>
 
     <!-- 导入导出 -->
     <section class="io-panel">
@@ -172,6 +207,8 @@
 
 <div id="toast" class="toast"></div>
 
+<!-- 引入 Decimal.js -->
+<script src="../../js/libs/decimal.min.js"></script>
 <script src="../../js/gpa.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>
