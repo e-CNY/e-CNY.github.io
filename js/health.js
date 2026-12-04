@@ -1,6 +1,39 @@
-/* js/health.js */
+/* js/health.js - 增强版（Decimal.js 高精度） */
 (function () {
   'use strict';
+
+  /* ===== Decimal.js 高精度封装 ===== */
+  var D = window.Decimal || null;
+
+  function _num(v) { return typeof v === 'number' ? v : Number(v) || 0; }
+  function _add(a, b) {
+    if (D) { try { return new D(a).plus(b).toNumber(); } catch (e) {} }
+    return _num(a) + _num(b);
+  }
+  function _sub(a, b) {
+    if (D) { try { return new D(a).minus(b).toNumber(); } catch (e) {} }
+    return _num(a) - _num(b);
+  }
+  function _mul(a, b) {
+    if (D) { try { return new D(a).times(b).toNumber(); } catch (e) {} }
+    return _num(a) * _num(b);
+  }
+  function _div(a, b) {
+    if (D) { try { return new D(a).div(b).toNumber(); } catch (e) {} }
+    return b === 0 ? 0 : _num(a) / _num(b);
+  }
+  function _pow(a, b) {
+    if (D) { try { return new D(a).pow(b).toNumber(); } catch (e) {} }
+    return Math.pow(_num(a), _num(b));
+  }
+  function _sqrt(a) {
+    if (D) { try { return new D(a).sqrt().toNumber(); } catch (e) {} }
+    return _num(a) < 0 ? 0 : Math.sqrt(_num(a));
+  }
+  function _log10(a) {
+    if (D) { try { return new D(a).log(10).toNumber(); } catch (e) {} }
+    return _num(a) <= 0 ? 0 : Math.log10(_num(a));
+  }
 
   var STORAGE_KEY = 'tool.health.v2';
   var HISTORY_KEY = 'tool.health.history.v1';
@@ -24,7 +57,6 @@
   var resultSection  = document.getElementById('resultSection');
   var resultContainer = document.getElementById('resultContainer');
 
-  /* 工具栏 */
   var presetExample  = document.getElementById('presetExample');
   var clearBtn       = document.getElementById('clearBtn');
   var copyAllBtn     = document.getElementById('copyAllBtn');
@@ -40,54 +72,31 @@
   var historyClearEl = document.getElementById('historyClear');
   var toastEl        = document.getElementById('toast');
 
-  /* ============ 状态 ============ */
-  var state = {
-    gender: 'male',
-    goal: 'maintain',
-    lastResult: null
-  };
-
+  var state = { gender: 'male', goal: 'maintain', lastResult: null };
   var history = [];
   var toastTimer = null;
 
-  /* ============ 工具 ============ */
-  function clamp(v, min, max) {
-    if (isNaN(v)) return min;
-    return Math.max(min, Math.min(max, v));
-  }
-  function num(el, fallback) {
-    var v = parseFloat(el.value);
-    return isNaN(v) ? fallback : v;
-  }
+  /* ============ 基础工具 ============ */
+  function clamp(v, min, max) { if (isNaN(v)) return min; return Math.max(min, Math.min(max, v)); }
+  function num(el, fallback) { var v = parseFloat(el.value); return isNaN(v) ? fallback : v; }
   function fmt1(v) { return (Math.round(v * 10) / 10).toFixed(1); }
   function fmt0(v) { return Math.round(v).toString(); }
-
   function escHtml(s) {
-    return String(s)
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
-
   function showToast(msg) {
     toastEl.textContent = msg;
     toastEl.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 1600);
   }
-
-  function truncate(s, n) {
-    s = String(s);
-    return s.length > n ? s.slice(0, n) + '…' : s;
-  }
-
+  function truncate(s, n) { s = String(s); return s.length > n ? s.slice(0, n) + '…' : s; }
   function fallbackCopy(text) {
     try {
       var ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.left = '-9999px';
-      document.body.appendChild(ta);
-      ta.select();
+      ta.value = text; ta.style.position = 'fixed'; ta.style.left = '-9999px';
+      document.body.appendChild(ta); ta.select();
       document.execCommand('copy');
       document.body.removeChild(ta);
       showToast('✅ 已复制：' + truncate(text, 24));
@@ -99,13 +108,14 @@
       navigator.clipboard.writeText(text).then(function () {
         showToast('✅ 已复制：' + truncate(text, 24));
       }).catch(function () { fallbackCopy(text); });
-    } else {
-      fallbackCopy(text);
-    }
+    } else { fallbackCopy(text); }
   }
 
-  /* ============ 计算核心 ============ */
-  function calcBMI(w, h) { var m = h / 100; return w / (m * m); }
+  /* ============ 计算核心（Decimal） ============ */
+  function calcBMI(w, h) {
+    var hm = _div(h, 100);
+    return _div(w, _mul(hm, hm));
+  }
   function bmiCategory(bmi) {
     if (bmi < 18.5) return { tag: '偏瘦', color: 'c-blue' };
     if (bmi < 24)   return { tag: '正常', color: 'c-green' };
@@ -114,30 +124,64 @@
   }
 
   function calcBMR(gender, w, h, age) {
-    var base = 10 * w + 6.25 * h - 5 * age;
-    return gender === 'male' ? base + 5 : base - 161;
+    var base = _add(_add(_mul(10, w), _mul(6.25, h)), _mul(-5, age));
+    return gender === 'male' ? _add(base, 5) : _sub(base, 161);
   }
   function calcBMRHarrisBenedict(gender, w, h, age) {
-    if (gender === 'male') return 88.362 + 13.397 * w + 4.799 * h - 5.677 * age;
-    return 447.593 + 9.247 * w + 3.098 * h - 4.330 * age;
+    if (gender === 'male') {
+      return _add(_add(_add(88.362, _mul(13.397, w)), _mul(4.799, h)), _mul(-5.677, age));
+    }
+    return _add(_add(_add(447.593, _mul(9.247, w)), _mul(3.098, h)), _mul(-4.330, age));
   }
-  function calcBMRKatch(lbm) { return 370 + 21.6 * lbm; }
+  function calcBMRKatch(lbm) { return _add(370, _mul(21.6, lbm)); }
 
   function calcBodyFatNavy(gender, h, waist, neck, hip) {
     try {
       if (gender === 'male') {
         if (!waist || !neck || waist <= neck) return null;
-        var bf = 86.010 * Math.log10(waist - neck) - 70.041 * Math.log10(h) + 36.76;
+        var bf = _sub(_sub(_mul(86.010, _log10(waist - neck)), _mul(70.041, _log10(h))), -36.76);
         return (bf > 0 && bf < 70) ? bf : null;
       } else {
         if (!waist || !neck || !hip) return null;
-        var sum = waist + hip - neck;
+        var sum = _sub(_add(waist, hip), neck);
         if (sum <= 0) return null;
-        var bfw = 163.205 * Math.log10(sum) - 97.684 * Math.log10(h) - 78.387;
+        var bfw = _sub(_sub(_mul(163.205, _log10(sum)), _mul(97.684, _log10(h))), 78.387);
         return (bfw > 0 && bfw < 75) ? bfw : null;
       }
     } catch (e) { return null; }
   }
+  /* Deurenberg（基于 BMI + 年龄） */
+  function calcBodyFatDeurenberg(gender, bmi, age) {
+    var sex = gender === 'male' ? 1 : 0;
+    var bf = _add(_add(_mul(1.20, bmi), _mul(0.23, age)), _mul(-10.8, sex) - 5.4);
+    return (bf > 0 && bf < 75) ? bf : null;
+  }
+  /* YMCA（基于腰围体重） */
+  function calcBodyFatYMCA(gender, w, waist) {
+    if (!waist) return null;
+    var bf;
+    if (gender === 'male') {
+      bf = _add(_add(_mul(-76.76, 0), _mul(4.15, waist)), _mul(-0.082, w)) - 98.42;
+    } else {
+      bf = _add(_add(_mul(0, 1), _mul(4.15, waist)), _mul(-0.082, w)) - 76.76;
+    }
+    return (bf > 0 && bf < 75) ? bf : null;
+  }
+  /* CUN-BAE（西班牙队队列，基于 BMI + 年龄 + 性别） */
+  function calcBodyFatCUNBAE(gender, bmi, age) {
+    var sex = gender === 'male' ? 0 : 1;
+    var bf = -44.988
+      + 0.503 * age
+      + 10.689 * sex
+      + 3.172 * bmi
+      - 0.026 * bmi * bmi
+      + 0.181 * bmi * sex
+      - 0.02 * bmi * age
+      - 0.005 * bmi * bmi * sex
+      + 0.00021 * bmi * bmi * age;
+    return (bf > 0 && bf < 75) ? bf : null;
+  }
+
   function bodyFatCategory(gender, bf) {
     if (gender === 'male') {
       if (bf < 6)  return { tag: '必需偏低', color: 'c-blue' };
@@ -160,19 +204,35 @@
     else if (activity >= 1.725) mlPerKg = 38;
     else if (activity >= 1.55) mlPerKg = 35;
     else if (activity >= 1.375) mlPerKg = 33;
-    return w * mlPerKg;
+    return _mul(w, mlPerKg);
   }
 
   function calcHeartRate(age) {
-    var maxHR = 208 - 0.7 * age;
+    var maxHR = _sub(208, _mul(0.7, age));
     return {
       max: maxHR,
       zones: [
-        { name: '热身 / 恢复', cls: 'hr-z1', low: maxHR * 0.50, high: maxHR * 0.60 },
-        { name: '燃脂',         cls: 'hr-z2', low: maxHR * 0.60, high: maxHR * 0.70 },
-        { name: '有氧耐力',     cls: 'hr-z3', low: maxHR * 0.70, high: maxHR * 0.80 },
-        { name: '无氧 / 力量',  cls: 'hr-z4', low: maxHR * 0.80, high: maxHR * 0.90 },
-        { name: '极限',         cls: 'hr-z5', low: maxHR * 0.90, high: maxHR }
+        { name: '热身 / 恢复', cls: 'hr-z1', low: _mul(maxHR, 0.50), high: _mul(maxHR, 0.60) },
+        { name: '燃脂',         cls: 'hr-z2', low: _mul(maxHR, 0.60), high: _mul(maxHR, 0.70) },
+        { name: '有氧耐力',     cls: 'hr-z3', low: _mul(maxHR, 0.70), high: _mul(maxHR, 0.80) },
+        { name: '无氧 / 力量',  cls: 'hr-z4', low: _mul(maxHR, 0.80), high: _mul(maxHR, 0.90) },
+        { name: '极限',         cls: 'hr-z5', low: _mul(maxHR, 0.90), high: maxHR }
+      ]
+    };
+  }
+  /* Karvonen 心率储备 */
+  function calcKarvonen(age, restHR) {
+    var maxHR = _sub(208, _mul(0.7, age));
+    var reserve = _sub(maxHR, restHR);
+    return {
+      max: maxHR,
+      reserve: reserve,
+      zones: [
+        { name: 'Z1 恢复 (50-60%)',  cls: 'hr-z1', low: _add(restHR, _mul(reserve, 0.50)), high: _add(restHR, _mul(reserve, 0.60)) },
+        { name: 'Z2 燃脂 (60-70%)',  cls: 'hr-z2', low: _add(restHR, _mul(reserve, 0.60)), high: _add(restHR, _mul(reserve, 0.70)) },
+        { name: 'Z3 有氧 (70-80%)',  cls: 'hr-z3', low: _add(restHR, _mul(reserve, 0.70)), high: _add(restHR, _mul(reserve, 0.80)) },
+        { name: 'Z4 无氧 (80-90%)',  cls: 'hr-z4', low: _add(restHR, _mul(reserve, 0.80)), high: _add(restHR, _mul(reserve, 0.90)) },
+        { name: 'Z5 极限 (90-100%)', cls: 'hr-z5', low: _add(restHR, _mul(reserve, 0.90)), high: maxHR }
       ]
     };
   }
@@ -182,18 +242,18 @@
     if (goal === 'cut')       { factor = 0.8; ppk = 2.2; fatPct = 0.25; }
     else if (goal === 'bulk') { factor = 1.1; ppk = 2.0; fatPct = 0.25; }
     else                      { factor = 1.0; ppk = 1.6; fatPct = 0.30; }
-    var targetCal  = tdee * factor;
-    var proteinG   = weight * ppk;
-    var proteinCal = proteinG * 4;
-    var fatCal     = targetCal * fatPct;
-    var fatG       = fatCal / 9;
-    var carbCal    = Math.max(0, targetCal - proteinCal - fatCal);
-    var carbG      = carbCal / 4;
+    var targetCal  = _mul(tdee, factor);
+    var proteinG   = _mul(weight, ppk);
+    var proteinCal = _mul(proteinG, 4);
+    var fatCal     = _mul(targetCal, fatPct);
+    var fatG       = _div(fatCal, 9);
+    var carbCal    = Math.max(0, _sub(_sub(targetCal, proteinCal), fatCal));
+    var carbG      = _div(carbCal, 4);
     return { cal: targetCal, proteinG: proteinG, fatG: fatG, carbG: carbG, factor: factor };
   }
 
-  function calcLBM(weight, bfPct) { return weight * (1 - bfPct / 100); }
-  function calcFFMI(lbm, hCm) { var m = hCm / 100; return lbm / (m * m); }
+  function calcLBM(weight, bfPct) { return _mul(weight, _sub(1, _div(bfPct, 100))); }
+  function calcFFMI(lbm, hCm) { var m = _div(hCm, 100); return _div(lbm, _mul(m, m)); }
   function ffmiCategory(gender, ffmi) {
     if (gender === 'male') {
       if (ffmi < 18) return { tag: '偏低', color: 'c-blue' };
@@ -210,7 +270,7 @@
     }
   }
 
-  function calcWHtR(waist, hCm) { return waist / hCm; }
+  function calcWHtR(waist, hCm) { return _div(waist, hCm); }
   function whtrCategory(r) {
     if (r < 0.4) return { tag: '偏瘦', color: 'c-blue' };
     if (r < 0.5) return { tag: '健康', color: 'c-green' };
@@ -218,7 +278,7 @@
     return { tag: '重度腹部肥胖', color: 'c-red' };
   }
 
-  function calcWHR(waist, hip) { return waist / hip; }
+  function calcWHR(waist, hip) { return _div(waist, hip); }
   function whrCategory(gender, r) {
     if (gender === 'male') {
       if (r < 0.85) return { tag: '偏低', color: 'c-blue' };
@@ -231,6 +291,74 @@
       if (r < 0.9)  return { tag: '风险升高', color: 'c-orange' };
       return { tag: '高风险', color: 'c-red' };
     }
+  }
+
+  /* BRI 身体圆度指数（Thomas et al. 2013） */
+  function calcBRI(waistCm, heightCm) {
+    if (!waistCm || !heightCm) return null;
+    var w = _div(waistCm, 100);
+    var h = _div(heightCm, 100);
+    var twoPi = _mul(2, Math.PI);
+    var wc = _div(w, twoPi);
+    var a = _pow(wc, 2);
+    var b = _pow(_div(h, 2), 2);
+    var ratio = _div(a, b);
+    if (ratio >= 1) return null;
+    var inner = _sqrt(_sub(1, ratio));
+    return _sub(364.2, _mul(365.5, inner));
+  }
+  function briCategory(bri) {
+    if (bri == null) return null;
+    if (bri < 3.41) return { tag: '偏瘦', color: 'c-blue' };
+    if (bri < 4.45) return { tag: '健康', color: 'c-green' };
+    if (bri < 5.46) return { tag: '偏高', color: 'c-orange' };
+    return { tag: '高（代谢风险）', color: 'c-red' };
+  }
+
+  /* ABSI 体型指数（Krakauer & Krakauer 2012） */
+  function calcABSI(waistCm, heightCm, bmi) {
+    if (!waistCm || !heightCm || !bmi) return null;
+    var w = _div(waistCm, 100);
+    var h = _div(heightCm, 100);
+    var denom = _mul(_pow(bmi, _div(2, 3)), _sqrt(h));
+    if (denom <= 0) return null;
+    return _div(w, denom);
+  }
+  function absiCategory(gender, absi) {
+    if (absi == null) return null;
+    if (gender === 'male') {
+      if (absi < 0.070) return { tag: '偏低', color: 'c-blue' };
+      if (absi < 0.080) return { tag: '正常', color: 'c-green' };
+      if (absi < 0.090) return { tag: '偏高', color: 'c-orange' };
+      return { tag: '高风险', color: 'c-red' };
+    } else {
+      if (absi < 0.065) return { tag: '偏低', color: 'c-blue' };
+      if (absi < 0.075) return { tag: '正常', color: 'c-green' };
+      if (absi < 0.085) return { tag: '偏高', color: 'c-orange' };
+      return { tag: '高风险', color: 'c-red' };
+    }
+  }
+
+  /* 脉压差 & MAP */
+  function calcPulsePressure(sys, dia) { return { pp: _sub(sys, dia), map: _add(dia, _div(_sub(sys, dia), 3)) }; }
+  function ppCategory(pp) {
+    if (pp < 30) return { tag: '偏低', color: 'c-blue', note: '脉压差 &lt; 30 mmHg，可能与低心排量相关' };
+    if (pp < 50) return { tag: '正常', color: 'c-green', note: '脉压差 30-50 mmHg 属健康范围' };
+    if (pp < 60) return { tag: '偏高', color: 'c-orange', note: '脉压差 50-60 mmHg，提示动脉硬化风险' };
+    return { tag: '高危', color: 'c-red', note: '脉压差 ≥ 60 mmHg，强烈提示动脉硬化，建议就医' };
+  }
+
+  /* HbA1c / eAG 换算（Nathan 2008 公式） */
+  function calcHbA1c(glucoseMmol) {
+    if (!glucoseMmol || glucoseMmol <= 0) return null;
+    // eAG(mmol/L) = 1.59 × A1c − 2.59 → A1c = (eAG + 2.59) / 1.59
+    return _div(_add(glucoseMmol, 2.59), 1.59);
+  }
+  function a1cCategory(a1c) {
+    if (a1c == null) return null;
+    if (a1c < 5.7) return { tag: '正常', color: 'c-green', note: 'HbA1c &lt; 5.7%，非糖尿病范围' };
+    if (a1c < 6.5) return { tag: '糖尿病前期', color: 'c-orange', note: '5.7%-6.4% 为糖尿病前期' };
+    return { tag: '疑似糖尿病', color: 'c-red', note: '≥ 6.5% 提示糖尿病，需内分泌科确诊' };
   }
 
   function restHRCategory(hr) {
@@ -252,16 +380,13 @@
     else if (sys < 160) sLv = 3;
     else if (sys < 180) sLv = 4;
     else sLv = 5;
-
     if (dia < 60) dLv = 0;
     else if (dia < 80) dLv = 1;
     else if (dia < 90) dLv = 2;
     else if (dia < 100) dLv = 3;
     else if (dia < 110) dLv = 4;
     else dLv = 5;
-
     if (sLv === 0 && dLv === 0) return { tag: '低血压', color: 'c-blue', note: '低于 90/60 mmHg 属于低血压范围' };
-
     var level = Math.max(sLv, dLv);
     if (level === 0) level = 1;
     var labels = ['低血压', '正常', '正常高值', '1 级高血压', '2 级高血压', '3 级高血压'];
@@ -285,8 +410,8 @@
   }
 
   function calcVO2max(age, restHR) {
-    var maxHR = 208 - 0.7 * age;
-    return 15.3 * (maxHR / restHR);
+    var maxHR = _sub(208, _mul(0.7, age));
+    return _mul(15.3, _div(maxHR, restHR));
   }
   function vo2Category(gender, age, vo2) {
     var base;
@@ -310,20 +435,35 @@
     return { tag: '运动员级', color: 'c-purple' };
   }
 
-  function calcBSA(hCm, wKg) { return Math.sqrt(hCm * wKg / 3600); }
+  function calcBSA(hCm, wKg) { return _sqrt(_div(_mul(hCm, wKg), 3600)); }
 
   function calcIdealWeights(gender, hCm) {
-    var inches = hCm / 2.54;
-    var over60 = Math.max(0, inches - 60);
-    var devine   = gender === 'male' ? 50 + 2.3 * over60 : 45.5 + 2.3 * over60;
-    var robinson = gender === 'male' ? 52 + 1.9 * over60 : 49 + 1.7 * over60;
-    var miller   = gender === 'male' ? 56.2 + 1.41 * over60 : 53.1 + 1.36 * over60;
-    var hamwi    = gender === 'male' ? 48 + 2.7 * over60 : 45.5 + 2.2 * over60;
-    return { devine: devine, robinson: robinson, miller: miller, hamwi: hamwi,
-             avg: (devine + robinson + miller + hamwi) / 4 };
+    var inches = _div(hCm, 2.54);
+    var over60 = Math.max(0, _sub(inches, 60));
+    var devine   = gender === 'male' ? _add(50, _mul(2.3, over60)) : _add(45.5, _mul(2.3, over60));
+    var robinson = gender === 'male' ? _add(52, _mul(1.9, over60)) : _add(49, _mul(1.7, over60));
+    var miller   = gender === 'male' ? _add(56.2, _mul(1.41, over60)) : _add(53.1, _mul(1.36, over60));
+    var hamwi    = gender === 'male' ? _add(48, _mul(2.7, over60)) : _add(45.5, _mul(2.2, over60));
+    return {
+      devine: devine, robinson: robinson, miller: miller, hamwi: hamwi,
+      avg: _div(_add(_add(devine, robinson), _add(miller, hamwi)), 4)
+    };
   }
 
-  /* 新增：健康综合评分 */
+  /* 增肌潜力：FFMI 自然上限 男25 女22 */
+  function calcMusclePotential(gender, ffmi, heightCm, weight) {
+    var limit = gender === 'male' ? 25 : 22;
+    if (ffmi == null) return null;
+    var h = _div(heightCm, 100);
+    var targetLBM = _mul(limit, _mul(h, h));
+    var gap = _sub(targetLBM, _div(weight, 1));
+    // 更准：目标瘦体重 = 上限 × h²
+    var lbmNow = _mul(ffmi, _mul(h, h));
+    var gapKg = _sub(targetLBM, lbmNow);
+    return { limit: limit, targetLBM: targetLBM, currentLBM: lbmNow, gap: gapKg };
+  }
+
+  /* 健康综合评分（保留原逻辑） */
   function calcHealthScore(gender, bmi, bf, restHR, bpSys, bpDia, glucose) {
     var scores = [];
     if (bmi != null) {
@@ -365,7 +505,6 @@
     for (var i = 0; i < scores.length; i++) sum += scores[i];
     return Math.round(sum / scores.length);
   }
-
   function scoreCategory(s) {
     if (s == null) return { tag: '—', color: 'c-blue' };
     if (s >= 85) return { tag: '优秀', color: 'c-green' };
@@ -374,21 +513,19 @@
     return { tag: '偏低', color: 'c-red' };
   }
 
-  /* 新增：生理年龄 */
   function calcBioAge(age, restHR, bmi) {
     if (restHR == null) return null;
-    var delta = (restHR - 65) * 0.35;
+    var delta = _mul(_sub(restHR, 65), 0.35);
     if (bmi != null) {
-      if (bmi >= 30) delta += 3;
-      else if (bmi >= 28) delta += 2;
-      else if (bmi >= 24) delta += 1;
-      else if (bmi < 18.5) delta += 1;
+      if (bmi >= 30) delta = _add(delta, 3);
+      else if (bmi >= 28) delta = _add(delta, 2);
+      else if (bmi >= 24) delta = _add(delta, 1);
+      else if (bmi < 18.5) delta = _add(delta, 1);
     }
-    var bio = age + delta;
+    var bio = _add(age, delta);
     return Math.max(10, Math.round(bio * 10) / 10);
   }
 
-  /* 新增：睡眠需求 */
   function sleepNeed(age) {
     if (age < 6) return { h: '10-13', note: '学龄前儿童' };
     if (age < 14) return { h: '9-11', note: '学龄儿童' };
@@ -396,8 +533,6 @@
     if (age < 65) return { h: '7-9', note: '成年' };
     return { h: '7-8', note: '老年' };
   }
-
-  /* 新增：每日步数建议 */
   function stepNeed(activity) {
     if (activity >= 1.9) return '12,500–15,000+';
     if (activity >= 1.725) return '10,000–12,500';
@@ -406,7 +541,6 @@
     return '5,000–7,000';
   }
 
-  /* 扩展 MET 表 */
   var MET_TABLE = [
     { name: '走路 · 4 km/h 慢走',   met: 3.0 },
     { name: '走路 · 6 km/h 快走',   met: 4.3 },
@@ -574,6 +708,51 @@
     ].join('');
   }
 
+  function cardBRI(bri) {
+    if (bri == null) return '';
+    var cat = briCategory(bri);
+    var pct = clamp(((bri - 1) / 6) * 100, 0, 100);
+    return [
+      '<div class="result-card">',
+        '<div class="card-head">',
+          '<div class="card-title">⭕ 身体圆度指数 BRI</div>',
+          '<span class="card-tag ' + cat.color + '">' + cat.tag + '</span>',
+        '</div>',
+        '<div class="card-value">' + bri.toFixed(2) + '</div>',
+        '<div class="card-bar">',
+          '<div class="card-bar-seg bmi-thin"   style="flex:2"></div>',
+          '<div class="card-bar-seg bmi-normal" style="flex:1"></div>',
+          '<div class="card-bar-seg bmi-over"   style="flex:1"></div>',
+          '<div class="card-bar-seg bmi-obese"  style="flex:1"></div>',
+          '<div class="card-bar-marker" style="left:' + pct + '%"></div>',
+        '</div>',
+        '<div class="card-bar-labels">',
+          '<span style="flex:2">&lt;3.41</span>',
+          '<span style="flex:1">3.41-4.45</span>',
+          '<span style="flex:1">4.45-5.46</span>',
+          '<span style="flex:1">≥5.46</span>',
+        '</div>',
+        '<p class="card-note">BRI（2013）基于腰围和身高计算，比 BMI 更准确地反映内脏脂肪与代谢风险。<span class="num">公式：364.2 − 365.5×√(1−(腰围/2π)²/(身高/2)²)</span></p>',
+      '</div>'
+    ].join('');
+  }
+
+  function cardABSI(absi, gender) {
+    if (absi == null) return '';
+    var cat = absiCategory(gender, absi);
+    return [
+      '<div class="result-card">',
+        '<div class="card-head">',
+          '<div class="card-title">🎯 体型指数 ABSI</div>',
+          '<span class="card-tag ' + cat.color + '">' + cat.tag + '</span>',
+        '</div>',
+        '<div class="card-value">' + absi.toFixed(4) + '</div>',
+        '<p class="card-note">ABSI = 腰围 / (BMI^(2/3) × 身高^(1/2))，不受身高体重影响，专门反映腹部脂肪风险。' +
+          (gender === 'male' ? '男性正常 &lt;0.080' : '女性正常 &lt;0.075') + '。</p>',
+      '</div>'
+    ].join('');
+  }
+
   function cardBodyFat(gender, bf) {
     if (bf == null) return '';
     var cat = bodyFatCategory(gender, bf);
@@ -603,7 +782,7 @@
     return [
       '<div class="result-card">',
         '<div class="card-head">',
-          '<div class="card-title">💧 体脂率估算</div>',
+          '<div class="card-title">💧 体脂率估算（US Navy）</div>',
           '<span class="card-tag ' + cat.color + '">' + cat.tag + '</span>',
         '</div>',
         '<div class="card-value">' + fmt1(bf) + '<span class="unit">%</span></div>',
@@ -616,7 +795,26 @@
     ].join('');
   }
 
-  function cardLBM(gender, lbm, weight, bf) {
+  function cardBodyFatCompare(gender, bfNavy, bfDeur, bfYMCA, bfCUN) {
+    if (bfNavy == null && bfDeur == null && bfCUN == null) return '';
+    var rows = [];
+    if (bfNavy != null) rows.push('<tr><td>US Navy（腰围颈围）</td><td>' + fmt1(bfNavy) + '%</td></tr>');
+    if (bfDeur != null) rows.push('<tr><td>Deurenberg（BMI+年龄）</td><td>' + fmt1(bfDeur) + '%</td></tr>');
+    if (bfYMCA != null) rows.push('<tr><td>YMCA（腰围+体重）</td><td>' + fmt1(bfYMCA) + '%</td></tr>');
+    if (bfCUN != null)  rows.push('<tr><td>CUN-BAE（BMI+年龄+性别）</td><td>' + fmt1(bfCUN) + '%</td></tr>');
+    return [
+      '<div class="result-card">',
+        '<div class="card-head">',
+          '<div class="card-title">🔬 多公式体脂率对比</div>',
+          '<span class="card-tag c-teal">交叉验证</span>',
+        '</div>',
+        '<table class="compare-table"><tbody>' + rows.join('') + '</tbody></table>',
+        '<p class="card-note">不同公式误差约 ±3-5%。若几种方法结果接近，可信度更高。US Navy 通常最准。</p>',
+      '</div>'
+    ].join('');
+  }
+
+  function cardLBM(lbm, weight, bf) {
     if (lbm == null) return '';
     return [
       '<div class="result-card">',
@@ -628,7 +826,7 @@
         '<div class="dual">',
           '<div class="dual-item">',
             '<div class="dual-label">脂肪量</div>',
-            '<div class="dual-value">' + fmt1(weight - lbm) + '<span class="u">kg</span></div>',
+            '<div class="dual-value">' + fmt1(_sub(weight, lbm)) + '<span class="u">kg</span></div>',
           '</div>',
           '<div class="dual-item">',
             '<div class="dual-label">脂肪占比</div>',
@@ -655,7 +853,37 @@
     ].join('');
   }
 
-  function cardWHtR(gender, ratio) {
+  function cardMusclePotential(mp) {
+    if (!mp) return '';
+    var gap = mp.gap;
+    var tag, cls, note;
+    if (gap <= 0) { tag = '已达上限'; cls = 'c-green'; note = '瘦体重已接近甚至超过自然训练上限，继续保持。'; }
+    else if (gap < 3) { tag = '潜力接近上限'; cls = 'c-teal'; note = '距离自然上限仅 ' + fmt1(gap) + ' kg 瘦体重。'; }
+    else if (gap < 8) { tag = '有增长空间'; cls = 'c-orange'; note = '还可增 ' + fmt1(gap) + ' kg 瘦体重，需要长期系统训练。'; }
+    else { tag = '潜力较大'; cls = 'c-purple'; note = '距离上限还有 ' + fmt1(gap) + ' kg 瘦体重空间。'; }
+    return [
+      '<div class="result-card">',
+        '<div class="card-head">',
+          '<div class="card-title">📈 增肌潜力评估</div>',
+          '<span class="card-tag ' + cls + '">' + tag + '</span>',
+        '</div>',
+        '<div class="card-value">' + fmt1(gap > 0 ? gap : 0) + '<span class="unit">kg 瘦体重空间</span></div>',
+        '<div class="dual">',
+          '<div class="dual-item">',
+            '<div class="dual-label">当前瘦体重</div>',
+            '<div class="dual-value">' + fmt1(mp.currentLBM) + '<span class="u">kg</span></div>',
+          '</div>',
+          '<div class="dual-item">',
+            '<div class="dual-label">自然上限瘦体重</div>',
+            '<div class="dual-value">' + fmt1(mp.targetLBM) + '<span class="u">kg</span></div>',
+          '</div>',
+        '</div>',
+        '<p class="card-note">' + note + ' 自然上限按 FFMI 男 25 / 女 22 估算，需要多年系统训练 + 营养 + 睡眠才能接近。</p>',
+      '</div>'
+    ].join('');
+  }
+
+  function cardWHtR(ratio) {
     if (ratio == null) return '';
     var cat = whtrCategory(ratio);
     var pct = clamp(((ratio - 0.35) / 0.35) * 100, 0, 100);
@@ -700,9 +928,9 @@
   }
 
   function cardIdealWeight(heightCm, weight) {
-    var h = heightCm / 100;
-    var minW = 18.5 * h * h;
-    var maxW = 24 * h * h;
+    var h = _div(heightCm, 100);
+    var minW = _mul(18.5, _mul(h, h));
+    var maxW = _mul(24, _mul(h, h));
     var inRange = weight >= minW && weight <= maxW;
     return [
       '<div class="result-card">',
@@ -747,16 +975,16 @@
           '<div class="card-title">🎯 目标达成时间</div>'
     ];
     if (weight > maxW) {
-      var lose = weight - maxW;
-      var weeks = Math.ceil(lose / 0.5);
-      var months = (weeks / 4.3).toFixed(1);
+      var lose = _sub(weight, maxW);
+      var weeks = Math.ceil(_div(lose, 0.5));
+      var months = _div(weeks, 4.3).toFixed(1);
       html.push('<span class="card-tag c-orange">需减重</span></div>');
       html.push('<div class="card-value">约 ' + weeks + ' 周<span class="unit">≈ ' + months + ' 月</span></div>');
       html.push('<p class="card-note">减掉 <strong>' + fmt1(lose) + ' kg</strong> 到达健康上限 ' + fmt1(maxW) + ' kg。按每周 0.5 kg 安全速度，通常需要 ' + weeks + ' 周，切勿急功近利。</p>');
     } else if (weight < minW) {
-      var gain = minW - weight;
-      var weeks2 = Math.ceil(gain / 0.3);
-      var months2 = (weeks2 / 4.3).toFixed(1);
+      var gain = _sub(minW, weight);
+      var weeks2 = Math.ceil(_div(gain, 0.3));
+      var months2 = _div(weeks2, 4.3).toFixed(1);
       html.push('<span class="card-tag c-blue">需增重</span></div>');
       html.push('<div class="card-value">约 ' + weeks2 + ' 周<span class="unit">≈ ' + months2 + ' 月</span></div>');
       html.push('<p class="card-note">增加 <strong>' + fmt1(gain) + ' kg</strong> 到达健康下限 ' + fmt1(minW) + ' kg。按每周 0.3 kg 速度，优先增肌。</p>');
@@ -769,9 +997,40 @@
     return html.join('');
   }
 
+  /* 体重变化预测（3500 kcal ≈ 0.45 kg 脂肪） */
+  function cardWeightProjection(weight, tdee, goal, macros) {
+    if (!tdee || !macros) return '';
+    var delta = _sub(macros.cal, tdee); // 目标摄入 - TDEE
+    var kgPerWeek = _div(_mul(delta, 7), 7700); // 用 7700 kcal/kg 更准
+    var cat, cls, note;
+    if (Math.abs(kgPerWeek) < 0.1) { cat = '维持'; cls = 'c-green'; note = '热量基本平衡，体重将维持不变。'; }
+    else if (kgPerWeek < 0) { cat = '下降趋势'; cls = 'c-orange'; note = '每周预计减 ' + fmt1(Math.abs(kgPerWeek)) + ' kg。'; }
+    else { cat = '上升趋势'; cls = 'c-blue'; note = '每周预计增 ' + fmt1(kgPerWeek) + ' kg。'; }
+    return [
+      '<div class="result-card">',
+        '<div class="card-head">',
+          '<div class="card-title">📉 体重变化预测</div>',
+          '<span class="card-tag ' + cls + '">' + cat + '</span>',
+        '</div>',
+        '<div class="card-value">' + (kgPerWeek >= 0 ? '+' : '') + kgPerWeek.toFixed(2) + '<span class="unit">kg / 周</span></div>',
+        '<div class="dual">',
+          '<div class="dual-item">',
+            '<div class="dual-label">目标热量</div>',
+            '<div class="dual-value">' + fmt0(macros.cal) + '<span class="u">kcal</span></div>',
+          '</div>',
+          '<div class="dual-item">',
+            '<div class="dual-label">每日热量差</div>',
+            '<div class="dual-value">' + (delta >= 0 ? '+' : '') + fmt0(delta) + '<span class="u">kcal</span></div>',
+          '</div>',
+        '</div>',
+        '<p class="card-note">' + note + ' 按 7700 kcal ≈ 1 kg 脂肪估算，实际受水分与肌肉量影响波动。</p>',
+      '</div>'
+    ].join('');
+  }
+
   function cardMacros(macros, goal) {
     var goalLabel = goal === 'cut' ? '减脂期' : goal === 'bulk' ? '增肌期' : '维持期';
-    var perMeal = fmt0(macros.proteinG / 3);
+    var perMeal = fmt0(_div(macros.proteinG, 3));
     return [
       '<div class="result-card">',
         '<div class="card-head">',
@@ -797,9 +1056,195 @@
     ].join('');
   }
 
+  /* 三餐热量分配 */
+  function cardCalorieBreakdown(macros, goal) {
+    if (!macros) return '';
+    var goalLabel = goal === 'cut' ? '减脂期' : goal === 'bulk' ? '增肌期' : '维持期';
+    var meals = [
+      { name: '🌅 早餐', pct: 0.30, note: '启动代谢，蛋白质占全天 25-30%' },
+      { name: '☀️ 午餐', pct: 0.40, note: '主力餐，碳水与蛋白质兼顾' },
+      { name: '🌙 晚餐', pct: 0.30, note: '训练后 2 小时内优先安排' }
+    ];
+    var rows = meals.map(function (m) {
+      var cal = _mul(macros.cal, m.pct);
+      var pro = _mul(macros.proteinG, m.pct);
+      var carb = _mul(macros.carbG, m.pct);
+      var fat = _mul(macros.fatG, m.pct);
+      return [
+        '<tr>',
+          '<td>' + m.name + '<br><span class="cell-sub">' + m.note + '</span></td>',
+          '<td class="num">' + fmt0(cal) + '</td>',
+          '<td class="num">' + fmt0(pro) + '</td>',
+          '<td class="num">' + fmt0(carb) + '</td>',
+          '<td class="num">' + fmt0(fat) + '</td>',
+        '</tr>'
+      ].join('');
+    }).join('');
+    return [
+      '<div class="result-card">',
+        '<div class="card-head">',
+          '<div class="card-title">🍱 三餐热量分配</div>',
+          '<span class="card-tag c-teal">' + goalLabel + '</span>',
+        '</div>',
+        '<div style="overflow-x:auto;">',
+        '<table class="met-table">',
+          '<thead><tr>',
+            '<th>餐次</th>',
+            '<th style="text-align:right">千卡</th>',
+            '<th style="text-align:right">蛋白(g)</th>',
+            '<th style="text-align:right">碳水(g)</th>',
+            '<th style="text-align:right">脂肪(g)</th>',
+          '</tr></thead>',
+          '<tbody>' + rows + '</tbody>',
+        '</table>',
+        '</div>',
+        '<p class="card-note">经典 3:4:3 分配。减脂期可调整为 3:4:3 或 3:5:2；增肌期推荐 3:4:3 并加大训练后餐。训练日可将碳水 50% 集中在训练前后。</p>',
+      '</div>'
+    ].join('');
+  }
+
+  /* 纤维 / 钠 / 咖啡因 / 酒精 */
+  function cardNutritionLimits(weight) {
+    var fiber = _mul(14, _div(2000, 1000)); // 14g/1000kcal, 按 2000kcal 基准
+    var fiberG = Math.round(fiber);
+    return [
+      '<div class="result-card">',
+        '<div class="card-head">',
+          '<div class="card-title">🧂 每日摄入建议与上限</div>',
+          '<span class="card-tag c-teal">营养守则</span>',
+        '</div>',
+        '<table class="compare-table">',
+          '<thead><tr><th>项目</th><th>推荐</th></tr></thead>',
+          '<tbody>',
+            '<tr><td>膳食纤维</td><td>' + fiberG + ' g（14g / 1000kcal）</td></tr>',
+            '<tr><td>钠</td><td>≤ 2000 mg（WHO）</td></tr>',
+            '<tr><td>添加糖</td><td>≤ 25 g（<10% 总能量）</td></tr>',
+            '<tr><td>饱和脂肪</td><td>≤ 总能量 10%</td></tr>',
+            '<tr><td>咖啡因</td><td>≤ 400 mg（≈ 4 杯美式）</td></tr>',
+            '<tr><td>酒精（男）</td><td>≤ 2 标准杯 / 天</td></tr>',
+            '<tr><td>酒精（女）</td><td>≤ 1 标准杯 / 天</td></tr>',
+            '<tr><td>饮水</td><td>见上文推荐</td></tr>',
+          '</tbody>',
+        '</table>',
+        '<p class="card-note">纤维可降胆固醇、稳定血糖。钠过量升血压。酒精无安全剂量，越少越好。1 标准杯 ≈ 14 g 纯酒精（啤酒 350ml / 红酒 150ml / 白酒 45ml）。</p>',
+      '</div>'
+    ].join('');
+  }
+
+  /* 睡眠周期 */
+  function cardSleepCycle() {
+    return [
+      '<div class="result-card">',
+        '<div class="card-head">',
+          '<div class="card-title">🌙 睡眠周期计算</div>',
+          '<span class="card-tag c-purple">90 分钟周期</span>',
+        '</div>',
+        '<p class="card-note" style="margin-top:0;">成人一个睡眠周期约 90 分钟。建议完成 5 个周期（7.5h）+ 15 分钟入睡准备。倒推最佳入睡时间：</p>',
+        '<table class="compare-table">',
+          '<thead><tr><th>起床时间</th><th>推荐入睡</th></tr></thead>',
+          '<tbody>',
+            '<tr><td>06:00</td><td>22:15</td></tr>',
+            '<tr><td>06:30</td><td>22:45</td></tr>',
+            '<tr><td>07:00</td><td>23:15</td></tr>',
+            '<tr><td>07:30</td><td>23:45</td></tr>',
+            '<tr><td>08:00</td><td>00:15</td></tr>',
+          '</tbody>',
+        '</table>',
+        '<p class="card-note">按 5 周期（7.5h）+ 15 min 入睡准备倒推。若周期内被叫醒，易出现"睡眠惯性"困倦。4 周期（6h）也可接受。</p>',
+      '</div>'
+    ].join('');
+  }
+
+  /* 跑步配速参考（从 VO2max 推导） */
+  function cardRunningPace(vo2max) {
+    if (vo2max == null) return '';
+    // 用 %VO2max 估算可持续配速。speed(m/min) = (VO2% × VO2max - 3.5) / 0.2
+    function pace(vPct) {
+      var vo2 = _mul(vo2max, vPct);
+      var speed = _div(_sub(vo2, 3.5), 0.2); // m/min
+      if (speed <= 0) return null;
+      var minPerKm = _div(1000, speed);
+      var m = Math.floor(minPerKm);
+      var s = Math.round(_mul(_sub(minPerKm, m), 60));
+      if (s === 60) { m++; s = 0; }
+      return { min: m, sec: s, kmh: _mul(_div(60, minPerKm), 1) };
+    }
+    var zones = [
+      { name: '轻松跑 (E)',   pct: 0.65, cls: 'pace-e' },
+      { name: '马拉松 (M)',   pct: 0.78, cls: 'pace-m' },
+      { name: '节奏跑 (T)',   pct: 0.86, cls: 'pace-t' },
+      { name: '间歇 (I)',     pct: 0.95, cls: 'pace-i' },
+      { name: '重复 (R)',     pct: 1.02, cls: 'pace-r' }
+    ];
+    var rows = zones.map(function (z) {
+      var p = pace(z.pct);
+      if (!p) return '';
+      var paceStr = p.min + "'" + String(p.sec).padStart(2, '0') + '"';
+      return [
+        '<tr>',
+          '<td><span class="pace-dot ' + z.cls + '"></span>' + z.name + '</td>',
+          '<td class="num">' + paceStr + ' / km</td>',
+          '<td class="num">' + p.kmh.toFixed(1) + ' km/h</td>',
+        '</tr>'
+      ].join('');
+    }).join('');
+    return [
+      '<div class="result-card">',
+        '<div class="card-head">',
+          '<div class="card-title">🏃 跑步配速参考</div>',
+          '<span class="card-tag c-teal">基于 VO2max ' + fmt1(vo2max) + '</span>',
+        '</div>',
+        '<div style="overflow-x:auto;">',
+        '<table class="met-table">',
+          '<thead><tr>',
+            '<th>训练强度</th>',
+            '<th style="text-align:right">配速</th>',
+            '<th style="text-align:right">时速</th>',
+          '</tr></thead>',
+          '<tbody>' + rows + '</tbody>',
+        '</table>',
+        '</div>',
+        '<p class="card-note">基于 Daniels 跑步公式近似推导（speed = (VO2%×VO2max−3.5)/0.2）。E 为日常跑量，M 为马拉松配速，T 为乳酸阈值跑，I 为间歇，R 为短距离重复跑。实际配速因天气、坡度、个人状态而异。</p>',
+      '</div>'
+    ].join('');
+  }
+
+  /* 饮水时间表 */
+  function cardWaterSchedule(waterMl) {
+    if (!waterMl) return '';
+    var slots = [
+      { t: '07:00', pct: 0.10, note: '起床后第一杯' },
+      { t: '09:30', pct: 0.15, note: '上午工作间隙' },
+      { t: '12:00', pct: 0.20, note: '午餐前' },
+      { t: '14:30', pct: 0.15, note: '午后提神' },
+      { t: '17:00', pct: 0.15, note: '运动前' },
+      { t: '19:30', pct: 0.15, note: '晚餐后' },
+      { t: '21:30', pct: 0.10, note: '睡前 1 小时（少量）' }
+    ];
+    var rows = slots.map(function (s) {
+      var ml = Math.round(_mul(waterMl, s.pct));
+      return '<tr><td>' + s.t + '</td><td class="num">' + ml + ' ml</td><td><span class="cell-sub">' + s.note + '</span></td></tr>';
+    }).join('');
+    return [
+      '<div class="result-card">',
+        '<div class="card-head">',
+          '<div class="card-title">⏰ 饮水时间表</div>',
+          '<span class="card-tag c-teal">共 ' + fmt1(_div(waterMl, 1000)) + ' L</span>',
+        '</div>',
+        '<div style="overflow-x:auto;">',
+        '<table class="met-table">',
+          '<thead><tr><th>时间</th><th style="text-align:right">量</th><th>建议</th></tr></thead>',
+          '<tbody>' + rows + '</tbody>',
+        '</table>',
+        '</div>',
+        '<p class="card-note">少量多次优于一次性牛饮。运动日 / 高温天额外增加 500-1000 ml。睡前 1 小时减少饮水可避免夜起。</p>',
+      '</div>'
+    ].join('');
+  }
+
   function cardWater(ml) {
-    var liters = ml / 1000;
-    var cups = Math.round(ml / 250);
+    var liters = _div(ml, 1000);
+    var cups = Math.round(_div(ml, 250));
     return [
       '<div class="result-card">',
         '<div class="card-head">',
@@ -891,6 +1336,31 @@
     ].join('');
   }
 
+  function cardPulsePressure(sys, dia) {
+    if (sys == null || dia == null) return '';
+    var pp = calcPulsePressure(sys, dia);
+    var cat = ppCategory(pp.pp);
+    return [
+      '<div class="result-card">',
+        '<div class="card-head">',
+          '<div class="card-title">💗 脉压差 &amp; 平均动脉压</div>',
+          '<span class="card-tag ' + cat.color + '">' + cat.tag + '</span>',
+        '</div>',
+        '<div class="dual">',
+          '<div class="dual-item">',
+            '<div class="dual-label">脉压差 PP</div>',
+            '<div class="dual-value">' + fmt0(pp.pp) + '<span class="u">mmHg</span></div>',
+          '</div>',
+          '<div class="dual-item">',
+            '<div class="dual-label">平均动脉压 MAP</div>',
+            '<div class="dual-value">' + fmt0(pp.map) + '<span class="u">mmHg</span></div>',
+          '</div>',
+        '</div>',
+        '<p class="card-note">' + cat.note + '。MAP = 舒张压 + 脉压差/3，正常 70-105 mmHg，反映器官灌注压。</p>',
+      '</div>'
+    ].join('');
+  }
+
   function cardHeartZones(zones, maxHR) {
     var rows = zones.map(function (z, i) {
       return [
@@ -904,11 +1374,34 @@
     return [
       '<div class="result-card">',
         '<div class="card-head">',
-          '<div class="card-title">❤️ 心率训练区间</div>',
+          '<div class="card-title">❤️ 心率训练区间（最大心率法）</div>',
           '<span class="card-tag c-red">最大 ' + Math.round(maxHR) + '</span>',
         '</div>',
         '<div class="hr-zones">' + rows + '</div>',
         '<p class="card-note">最大心率按 Tanaka 公式 208 − 0.7×年龄 估算（比 220-年龄 更准确）。</p>',
+      '</div>'
+    ].join('');
+  }
+
+  function cardKarvonen(karv) {
+    if (!karv) return '';
+    var rows = karv.zones.map(function (z, i) {
+      return [
+        '<div class="hr-zone ' + z.cls + '">',
+          '<span class="hr-zone-idx">' + (i + 1) + '</span>',
+          '<span class="hr-zone-name">' + z.name + '</span>',
+          '<span class="hr-zone-bpm">' + Math.round(z.low) + '–' + Math.round(z.high) + '</span>',
+        '</div>'
+      ].join('');
+    }).join('');
+    return [
+      '<div class="result-card">',
+        '<div class="card-head">',
+          '<div class="card-title">⚡ Karvonen 心率储备法</div>',
+          '<span class="card-tag c-purple">储备 ' + Math.round(karv.reserve) + '</span>',
+        '</div>',
+        '<div class="hr-zones">' + rows + '</div>',
+        '<p class="card-note">Karvonen 公式：目标心率 = 静息心率 + (最大心率 − 静息心率) × 强度%。比单纯用最大心率百分比更精准，能反映个人心肺水平。适合长期训练者参考。</p>',
       '</div>'
     ].join('');
   }
@@ -930,8 +1423,8 @@
 
   function cardMET(weight) {
     var rows = MET_TABLE.map(function (m) {
-      var perHour = Math.round(m.met * weight);
-      var per30 = Math.round(perHour / 2);
+      var perHour = Math.round(_mul(m.met, weight));
+      var per30 = Math.round(_div(perHour, 2));
       return [
         '<tr>',
           '<td>' + m.name + '</td>',
@@ -990,6 +1483,21 @@
     ].join('');
   }
 
+  function cardHbA1c(a1c) {
+    if (a1c == null) return '';
+    var cat = a1cCategory(a1c);
+    return [
+      '<div class="result-card">',
+        '<div class="card-head">',
+          '<div class="card-title">🧪 糖化血红蛋白估算（HbA1c）</div>',
+          '<span class="card-tag ' + cat.color + '">' + cat.tag + '</span>',
+        '</div>',
+        '<div class="card-value">' + a1c.toFixed(1) + '<span class="unit">%</span></div>',
+        '<p class="card-note">从空腹血糖反推（Nathan 2008 公式）。' + cat.note + '。实际 HbA1c 反映近 2-3 个月平均血糖，空腹血糖只是瞬时值，可能有偏差。建议以医院检测为准。</p>',
+      '</div>'
+    ].join('');
+  }
+
   /* ============ 主计算 ============ */
   function calculate() {
     if (!ageEl.value || !heightEl.value || !weightEl.value) {
@@ -1012,30 +1520,39 @@
     var bmi     = calcBMI(weight, height);
     var bmr     = calcBMR(state.gender, weight, height, age);
     var bmrHB   = calcBMRHarrisBenedict(state.gender, weight, height, age);
-    var tdee    = bmr * activity;
+    var tdee    = _mul(bmr, activity);
     var bodyFat = calcBodyFatNavy(state.gender, height, waist, neck, hip);
+    var bfDeur  = calcBodyFatDeurenberg(state.gender, bmi, age);
+    var bfYMCA  = calcBodyFatYMCA(state.gender, weight, waist);
+    var bfCUN   = calcBodyFatCUNBAE(state.gender, bmi, age);
     var lbm     = bodyFat != null ? calcLBM(weight, bodyFat) : null;
     var bmrKatch = lbm != null ? calcBMRKatch(lbm) : null;
     var ffmi    = lbm != null ? calcFFMI(lbm, height) : null;
     var whtr    = waist > 0 ? calcWHtR(waist, height) : null;
     var whr     = (waist > 0 && hip > 0) ? calcWHR(waist, hip) : null;
+    var bri     = calcBRI(waist, height);
+    var absi    = (waist > 0) ? calcABSI(waist, height, bmi) : null;
     var waterMl = calcWater(weight, activity);
     var hr      = calcHeartRate(age);
+    var karv    = (restHR > 30 && restHR < 150) ? calcKarvonen(age, restHR) : null;
     var macros  = calcMacros(weight, tdee, state.goal);
     var vo2     = (restHR > 30 && restHR < 150) ? calcVO2max(age, restHR) : null;
     var bsa     = calcBSA(height, weight);
-    var h       = height / 100;
-    var minW    = 18.5 * h * h;
-    var maxW    = 24 * h * h;
+    var h       = _div(height, 100);
+    var minW    = _mul(18.5, _mul(h, h));
+    var maxW    = _mul(24, _mul(h, h));
     var score   = calcHealthScore(state.gender, bmi, bodyFat, restHR || null, bpSys || null, bpDia || null, glucose || null);
     var bioAge  = calcBioAge(age, restHR || null, bmi);
+    var a1c     = glucose > 0 ? calcHbA1c(glucose) : null;
+    var muscleP = calcMusclePotential(state.gender, ffmi, height, weight);
 
     state.lastResult = {
       gender: state.gender, age: age, height: height, weight: weight,
       bmi: bmi, bmr: bmr, tdee: tdee, bodyFat: bodyFat, lbm: lbm,
-      restHR: restHR, bpSys: bpSys, bpDia: bpDia, glucose: glucose,
+      restHR: restHR, bpSys: bpSys, bpDia: bpDia, glucose: glucose, a1c: a1c,
       waterMl: waterMl, macros: macros, score: score, bioAge: bioAge,
-      activity: activity, goal: state.goal
+      activity: activity, goal: state.goal, bri: bri, absi: absi,
+      ffmi: ffmi, vo2: vo2
     };
 
     /* 顶部摘要条 */
@@ -1060,7 +1577,6 @@
     }
     summaryHtml += '</div>';
 
-    /* 分组 */
     var groups = [
       {
         title: '📊 身体基础',
@@ -1068,16 +1584,20 @@
           cardBMI(bmi),
           cardBMRCompare(bmr, bmrHB, bmrKatch),
           cardTDEE(tdee),
-          cardBSA(bsa)
+          cardBSA(bsa),
+          cardBRI(bri),
+          cardABSI(absi, state.gender)
         ]
       },
       {
         title: '🏃 身体成分',
         cards: [
           cardBodyFat(state.gender, bodyFat),
-          cardLBM(state.gender, lbm, weight, bodyFat),
+          cardBodyFatCompare(state.gender, bodyFat, bfDeur, bfYMCA, bfCUN),
+          cardLBM(lbm, weight, bodyFat),
           cardFFMI(state.gender, ffmi),
-          cardWHtR(state.gender, whtr),
+          cardMusclePotential(muscleP),
+          cardWHtR(whtr),
           cardWHR(state.gender, whr)
         ]
       },
@@ -1087,14 +1607,19 @@
           cardIdealWeight(height, weight),
           cardIdealWeightFormulas(state.gender, height),
           cardTargetTime(weight, minW, maxW),
+          cardWeightProjection(weight, tdee, state.goal, macros),
           cardMacros(macros, state.goal),
-          cardWater(waterMl)
+          cardCalorieBreakdown(macros, state.goal),
+          cardNutritionLimits(weight),
+          cardWater(waterMl),
+          cardWaterSchedule(waterMl)
         ]
       },
       {
         title: '💤 生活方式',
         cards: [
           cardSleep(age),
+          cardSleepCycle(),
           cardSteps(activity)
         ]
       },
@@ -1103,18 +1628,26 @@
         cards: [
           cardRestHR(restHR),
           cardBP(bpSys, bpDia),
+          cardPulsePressure(bpSys, bpDia),
           cardVO2(state.gender, age, restHR, vo2),
-          cardHeartZones(hr.zones, hr.max)
+          cardHeartZones(hr.zones, hr.max),
+          cardKarvonen(karv)
         ]
       },
       {
         title: '🏋️ 运动消耗（按体重估算）',
-        cards: [cardMET(weight)],
+        cards: [
+          cardMET(weight),
+          cardRunningPace(vo2)
+        ],
         wide: true
       },
       {
         title: '🩺 代谢健康',
-        cards: [cardGlucose(glucose)]
+        cards: [
+          cardGlucose(glucose),
+          cardHbA1c(a1c)
+        ]
       }
     ];
 
@@ -1171,10 +1704,7 @@
 
   [ageEl, heightEl, weightEl, waistEl, neckEl, hipEl, restHREl, bpSysEl, bpDiaEl, glucoseEl].forEach(function (el) {
     el.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        calculate();
-      }
+      if (e.key === 'Enter') { e.preventDefault(); calculate(); }
     });
   });
 
@@ -1287,13 +1817,18 @@
     lines.push('📏 BMI：' + fmt1(r.bmi) + ' kg/m²');
     lines.push('🔥 BMR：' + fmt0(r.bmr) + ' kcal/天');
     lines.push('⚡ TDEE：' + fmt0(r.tdee) + ' kcal/天');
+    if (r.bri != null) lines.push('⭕ BRI：' + r.bri.toFixed(2));
+    if (r.absi != null) lines.push('🎯 ABSI：' + r.absi.toFixed(4));
     if (r.bodyFat != null) lines.push('💧 体脂率：' + fmt1(r.bodyFat) + '%');
     if (r.lbm != null) lines.push('🏋️ 瘦体重：' + fmt1(r.lbm) + ' kg');
-    lines.push('🚰 每日饮水：' + fmt1(r.waterMl / 1000) + ' L');
+    if (r.ffmi != null) lines.push('💪 FFMI：' + fmt1(r.ffmi));
+    lines.push('🚰 每日饮水：' + fmt1(_div(r.waterMl, 1000)) + ' L');
     lines.push('🍽️ 三大营养素：蛋白 ' + fmt0(r.macros.proteinG) + 'g / 碳水 ' + fmt0(r.macros.carbG) + 'g / 脂肪 ' + fmt0(r.macros.fatG) + 'g（' + fmt0(r.macros.cal) + ' kcal）');
     if (r.restHR) lines.push('💓 静息心率：' + r.restHR + ' 次/分');
     if (r.bpSys && r.bpDia) lines.push('🩺 血压：' + r.bpSys + '/' + r.bpDia + ' mmHg');
     if (r.glucose) lines.push('🩸 空腹血糖：' + fmt1(r.glucose) + ' mmol/L');
+    if (r.a1c) lines.push('🧪 HbA1c 估算：' + r.a1c.toFixed(1) + '%');
+    if (r.vo2) lines.push('🫁 VO2max 估算：' + fmt1(r.vo2) + ' ml/kg/min');
     lines.push('');
     lines.push('⚠️ 仅供参考，不构成医疗建议。');
     copyText(lines.join('\n'));
@@ -1316,9 +1851,12 @@
     lines.push('BMI,' + fmt1(r.bmi) + ',kg/m²');
     lines.push('BMR,' + fmt0(r.bmr) + ',kcal/天');
     lines.push('TDEE,' + fmt0(r.tdee) + ',kcal/天');
+    if (r.bri != null) lines.push('BRI,' + r.bri.toFixed(2) + ',');
+    if (r.absi != null) lines.push('ABSI,' + r.absi.toFixed(4) + ',');
     if (r.bodyFat != null) lines.push('体脂率,' + fmt1(r.bodyFat) + ',%');
     if (r.lbm != null) lines.push('瘦体重,' + fmt1(r.lbm) + ',kg');
-    lines.push('每日饮水,' + fmt1(r.waterMl / 1000) + ',L');
+    if (r.ffmi != null) lines.push('FFMI,' + fmt1(r.ffmi) + ',');
+    lines.push('每日饮水,' + fmt1(_div(r.waterMl, 1000)) + ',L');
     lines.push('目标热量,' + fmt0(r.macros.cal) + ',kcal');
     lines.push('蛋白质,' + fmt0(r.macros.proteinG) + ',g');
     lines.push('碳水化合物,' + fmt0(r.macros.carbG) + ',g');
@@ -1326,6 +1864,8 @@
     if (r.restHR) lines.push('静息心率,' + r.restHR + ',次/分');
     if (r.bpSys && r.bpDia) lines.push('血压,' + r.bpSys + '/' + r.bpDia + ',mmHg');
     if (r.glucose) lines.push('空腹血糖,' + fmt1(r.glucose) + ',mmol/L');
+    if (r.a1c) lines.push('HbA1c估算,' + r.a1c.toFixed(1) + ',%');
+    if (r.vo2) lines.push('VO2max,' + fmt1(r.vo2) + ',ml/kg/min');
 
     var csv = lines.join('\r\n');
     var blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
@@ -1423,19 +1963,11 @@
   function saveInputs() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        gender: state.gender,
-        goal: state.goal,
-        age: ageEl.value,
-        height: heightEl.value,
-        weight: weightEl.value,
-        waist: waistEl.value,
-        neck: neckEl.value,
-        hip: hipEl.value,
-        activity: activityEl.value,
-        restHR: restHREl.value,
-        bpSys: bpSysEl.value,
-        bpDia: bpDiaEl.value,
-        glucose: glucoseEl.value
+        gender: state.gender, goal: state.goal,
+        age: ageEl.value, height: heightEl.value, weight: weightEl.value,
+        waist: waistEl.value, neck: neckEl.value, hip: hipEl.value,
+        activity: activityEl.value, restHR: restHREl.value,
+        bpSys: bpSysEl.value, bpDia: bpDiaEl.value, glucose: glucoseEl.value
       }));
     } catch (e) { /* ignore */ }
   }
@@ -1526,9 +2058,7 @@
   });
   historyClearEl.addEventListener('click', function () {
     if (!confirm('清空全部历史记录？')) return;
-    history = [];
-    saveHistory();
-    renderHistory();
+    history = []; saveHistory(); renderHistory();
     showToast('🗑 历史已清空');
   });
 
@@ -1571,7 +2101,6 @@
     showToast('↩️ 已恢复记录');
   });
 
-  /* 每次计算后自动存历史（去重：同输入 60 秒内不重复） */
   var lastHistKey = '';
   var lastHistTs = 0;
   function autoSaveHistory(r) {
@@ -1601,13 +2130,12 @@
     renderHistory();
   }
 
-  /* 在 calculate 末尾调用：把 calculate 包一层 */
+  /* 包装 calculate 自动存历史 */
   var origCalculate = calculate;
   calculate = function () {
     origCalculate();
     if (state.lastResult) autoSaveHistory(state.lastResult);
   };
-  // 重新绑定
   calcBtn.removeEventListener('click', origCalculate);
   calcBtn.addEventListener('click', calculate);
 

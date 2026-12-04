@@ -147,7 +147,10 @@
               <span class="scenario-legend" hidden><i class="dot optimistic"></i> 乐观</span>
               <span class="scenario-legend" hidden><i class="dot pessimistic"></i> 悲观</span>
             </div>
-            <button class="ghost-btn xs" id="scaleBtn" type="button">切换对数坐标</button>
+            <div style="display:flex; gap:8px;">
+              <button class="ghost-btn xs" id="copyReportBtn" type="button">📋 复制摘要</button>
+              <button class="ghost-btn xs" id="scaleBtn" type="button">切换对数坐标</button>
+            </div>
           </div>
         </div>
         <div class="chart-wrap">
@@ -158,23 +161,18 @@
 
       <div class="schedule-card">
         <div class="schedule-head">
-          <h2>📋 逐年明细</h2>
-          <button class="ghost-btn sm" id="exportBtn" type="button">📤 导出 CSV</button>
+          <h2>📋 明细报表</h2>
+          <div style="display:flex; gap:10px; align-items:center;">
+            <div class="seg sm" id="viewSeg">
+              <button data-value="yearly" class="active" type="button">按年</button>
+              <button data-value="monthly" type="button">按月</button>
+            </div>
+            <button class="ghost-btn sm" id="exportBtn" type="button">📤 导出 CSV</button>
+          </div>
         </div>
         <div class="table-wrap">
           <table class="schedule-table" id="scheduleTable">
-            <thead>
-              <tr>
-                <th>年末</th>
-                <th>本年投入</th>
-                <th>累计本金</th>
-                <th>本年收益</th>
-                <th>累计收益</th>
-                <th>本年管理费</th>
-                <th>年末总资产</th>
-                <th>通胀调整后</th>
-              </tr>
-            </thead>
+            <thead id="scheduleHead"></thead>
             <tbody id="scheduleBody"></tbody>
           </table>
         </div>
@@ -184,6 +182,11 @@
     </section>
   </div>
 </main>
+
+<!-- 引入依赖 -->
+<script src="../../js/libs/decimal.min.js"></script>
+<script src="../../js/libs/numeral.min.js"></script>
+
 <script src="../../js/investment.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

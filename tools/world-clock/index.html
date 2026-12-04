@@ -30,6 +30,7 @@
       <button class="tool-btn" id="hour12Toggle" type="button" title="切换 12/24 小时制">🕐 24h</button>
       <button class="tool-btn" id="secondsToggle" type="button" title="显示秒">⏱ 显示秒</button>
       <button class="tool-btn" id="compactToggle" type="button" title="紧凑模式">📐 舒适</button>
+      <button class="tool-btn" id="relativeToggle" type="button" title="显示相对时间">⏳ 相对时间</button>
       <button class="tool-btn" id="copyAllBtn" type="button" title="复制所有城市时间">📋 复制全部</button>
       <button class="tool-btn" id="historyBtn" type="button" title="历史记录">📜 历史 <span id="historyCount">(0)</span></button>
       <button class="tool-btn" id="shareBtn" type="button" title="分享当前状态">🔗 分享</button>
@@ -49,8 +50,12 @@
       <div class="clock-grid" id="clockGrid"></div>
       <div class="add-city-bar">
         <button class="add-city-btn" id="addCityBtn" type="button">＋ 添加城市</button>
+        <button class="ghost-btn sm" id="timelineBtn" type="button">📊 24h 时间轴</button>
       </div>
-      <p class="clock-tip">💡 拖拽城市卡片可调整顺序；点击时间即可复制；时间每秒自动刷新，夏令时由浏览器 IANA tzdata 自动处理。</p>
+      <div class="timeline-panel" id="timelinePanel" hidden>
+        <canvas id="timelineCanvas"></canvas>
+      </div>
+      <p class="clock-tip">💡 拖拽卡片调整顺序；点击时间复制；夏令时由 Luxon 引擎精准识别。</p>
     </section>
 
     <!-- ========== 时区转换模式 ========== -->
@@ -145,7 +150,7 @@
           <button class="ghost-btn sm" id="plannerCopyBtn" type="button">📋 复制最佳时段</button>
           <button class="ghost-btn sm" id="plannerSaveBtn" type="button">💾 存历史</button>
         </div>
-        <p class="planner-tip">💡 绿色 = 所有人都在工作时段；黄色 = 部分人非工作时段；灰色 = 深夜时段。点击卡片可复制该时段。</p>
+        <p class="planner-tip">💡 绿色 = 所有人都在工作时段；黄色 = 部分人非工作时段；灰色 = 深夜时段。</p>
       </div>
     </section>
 
@@ -178,6 +183,11 @@
   <!-- Toast -->
   <div class="toast" id="toast"></div>
 </main>
+
+<!-- 引入经过验证的可靠库：Luxon 处理时区，Day.js 处理相对时间 -->
+<script src="../../js/libs/luxon.min.js"></script>
+<script src="../../js/libs/dayjs.min.js"></script>
+
 <script src="../../js/world-clock.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

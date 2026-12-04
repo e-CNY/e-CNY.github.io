@@ -2,9 +2,12 @@
 (function () {
   'use strict';
 
-  var STORAGE_KEY = 'tool.percentage.v2';
-  var HISTORY_KEY = 'tool.percentage.history.v2';
-  var MAX_HISTORY = 30;
+  // 引入 Big.js，处理高精度计算
+  var B = window.Big || function(v) { return { plus:function(){return this;}, minus:function(){return this;}, times:function(){return this;}, div:function(){return this;}, pow:function(){return this;}, toNumber:function(){return 0;}, toString:function(){return '0';}, eq:function(){return false;} }; };
+
+  var STORAGE_KEY = 'tool.percentage.v3';
+  var HISTORY_KEY = 'tool.percentage.history.v3';
+  var MAX_HISTORY = 50;
 
   /* ============ DOM：主框架 ============ */
   var modeTabs        = document.getElementById('modeTabs');
@@ -23,10 +26,11 @@
   var historyListEl   = document.getElementById('historyList');
   var historyCloseEl  = document.getElementById('historyClose');
   var historyClearEl  = document.getElementById('historyClear');
+  var historySearchEl = document.getElementById('historySearch');
 
   var toastEl         = document.getElementById('toast');
 
-  /* ============ DOM：模式 1~6 ============ */
+  /* ============ DOM：模式 1~12 ============ */
   var ofPercentEl    = document.getElementById('ofPercent');
   var ofValueEl      = document.getElementById('ofValue');
   var ofAnswerEl     = document.getElementById('ofAnswer');
@@ -63,7 +67,6 @@
   var tipTotalEl     = document.getElementById('tipTotal');
   var tipPerPersonEl = document.getElementById('tipPerPerson');
 
-  /* ============ DOM：模式 7~12 ============ */
   var orgModeSeg     = document.getElementById('orgModeSeg');
   var orgPriceEl     = document.getElementById('orgPrice');
   var orgDiscountEl  = document.getElementById('orgDiscount');
@@ -114,6 +117,37 @@
   var splitBPartEl   = document.getElementById('splitBPart');
   var splitBPctEl    = document.getElementById('splitBPct');
 
+  /* ============ DOM：模式 13~16 ============ */
+  var marginCostEl   = document.getElementById('marginCost');
+  var marginPriceEl  = document.getElementById('marginPrice');
+  var marginAnswerEl = document.getElementById('marginAnswer');
+  var marginResult   = document.getElementById('marginResult');
+  var marginProfitEl = document.getElementById('marginProfit');
+  var marginMarkupEl = document.getElementById('marginMarkup');
+
+  var taxModeSeg     = document.getElementById('taxModeSeg');
+  var taxAmountEl    = document.getElementById('taxAmount');
+  var taxRateEl      = document.getElementById('taxRate');
+  var taxLabel       = document.getElementById('taxLabel');
+  var taxAnswerEl    = document.getElementById('taxAnswer');
+  var taxResult      = document.getElementById('taxResult');
+  var taxAmtEl       = document.getElementById('taxAmt');
+  var taxExclEl      = document.getElementById('taxExcl');
+  var taxInclEl      = document.getElementById('taxIncl');
+
+  var cvrClickEl     = document.getElementById('cvrClick');
+  var cvrConvertEl   = document.getElementById('cvrConvert');
+  var cvrAnswerEl    = document.getElementById('cvrAnswer');
+  var cvrResult      = document.getElementById('cvrResult');
+  var cvrDropEl      = document.getElementById('cvrDrop');
+
+  var cmpPrincipalEl = document.getElementById('cmpPrincipal');
+  var cmpRateEl      = document.getElementById('cmpRate');
+  var cmpYearsEl     = document.getElementById('cmpYears');
+  var cmpResult      = document.getElementById('cmpResult');
+  var cmpTotalEl     = document.getElementById('cmpTotal');
+  var cmpInterestEl  = document.getElementById('cmpInterest');
+
   /* ============ 状态 ============ */
   var state = {
     mode: 'of',
@@ -121,6 +155,7 @@
     discMode: 'zhe',
     orgMode: 'zhe',
     ptDir: 'add',
+    taxMode: 'excl2incl',
     format: 'thousands'   // thousands | raw
   };
 
@@ -136,7 +171,11 @@
     points: '百分点加减',
     ratio: '比例换算',
     error: '误差百分比',
-    split: '按比例分账'
+    split: '按比例分账',
+    margin: '毛利率',
+    tax: '含税/不含税',
+    cvr: '转化率',
+    compound: '复利终值'
   };
 
   var EXAMPLES = {
@@ -151,130 +190,139 @@
     points:    { ptBase: '20', ptDelta: '5' },
     ratio:     { ratioA: '3', ratioB: '4', ratioC: '6' },
     error:     { errActual: '105', errExpected: '100' },
-    split:     { splitTotal: '1000', splitA: '3', splitB: '2' }
+    split:     { splitTotal: '1000', splitA: '3', splitB: '2' },
+    margin:    { marginCost: '60', marginPrice: '100' },
+    tax:       { taxAmount: '100', taxRate: '13' },
+    cvr:       { cvrClick: '1000', cvrConvert: '50' },
+    compound:  { cmpPrincipal: '10000', cmpRate: '5', cmpYears: '10' }
   };
 
   var history = [];
 
-  /* ============ 数字工具 ============ */
+  /* ============ 工具 ============ */
   function num(el) {
     if (!el) return null;
-    var v = parseFloat(el.value);
-    return isNaN(v) ? null : v;
+    var v = el.value.trim();
+    if (!v) return null;
+    try {
+      return new B(v);
+    } catch(e) {
+      return null;
+    }
   }
 
-  function formatNumber(n, maxDigits) {
-    if (!isFinite(n)) return '—';
-    if (n === 0) return '0';
-
-    var abs = Math.abs(n);
+  function formatNumber(bigN, maxDigits) {
+    if (!bigN) return '—';
     var digits = maxDigits != null ? maxDigits : 4;
-    if (abs < 1 && abs > 0) digits = 6;
+    
+    // 如果是 0
+    if (bigN.eq(0)) return '0';
 
-    var rounded = Number(n.toFixed(digits));
-    var s = String(rounded);
+    var absVal = bigN.abs();
+    var isSmall = absVal.lt(1) && absVal.gt(0);
+    if (isSmall) digits = 6;
 
-    if (state.format === 'raw') return s;
-    var parts = s.split('.');
-    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-    return parts.join('.');
+    var s = bigN.toFixed(digits);
+    // 去掉尾部的 0
+    s = s.replace(/\.?0+$/, '');
+    if (s === '-0') s = '0';
+    
+    // 加上千分位
+    if (state.format === 'thousands') {
+      var parts = s.split('.');
+      parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      s = parts.join('.');
+    }
+    return s;
   }
 
-  function formatMoney(n) {
-    if (!isFinite(n)) return '—';
-    return formatNumber(n, 2);
+  function formatMoney(bigN) {
+    return formatNumber(bigN, 2);
   }
 
-  function setAnswer(el, value, opts) {
+  function setAnswer(el, bigN, opts) {
     opts = opts || {};
-    if (value === null || value === undefined || !isFinite(value)) {
+    if (bigN === null || bigN === undefined) {
       el.textContent = '—';
       el.classList.add('empty');
       el.classList.remove('negative');
       return;
     }
     el.classList.remove('empty');
-    el.textContent = (opts.prefix || '') + formatNumber(value, opts.digits) + (opts.suffix || '');
-    if (value < 0 && !opts.allowNegative) {
-      el.classList.add('negative');
+    var str = formatNumber(bigN, opts.digits);
+    if (bigN.lt(0)) {
+      if (opts.allowNegative) el.classList.add('negative');
+      if (str.indexOf('-') === -1) str = '-' + str; // 补全负号
     } else {
       el.classList.remove('negative');
+      if (opts.prefix && bigN.gt(0)) str = '+' + str;
     }
+    
+    el.textContent = (opts.prefix && bigN.gt(0) ? '' : (opts.prefix || '')) + str + (opts.suffix || '');
+    if (opts.prefix === '+' && bigN.gt(0)) el.textContent = '+' + str + (opts.suffix || '');
   }
 
   /* ============ 各模式计算 ============ */
   function calcOf() {
-    var p = num(ofPercentEl);
-    var v = num(ofValueEl);
-    if (p === null || v === null) { setAnswer(ofAnswerEl, null); return; }
-    setAnswer(ofAnswerEl, v * p / 100);
+    var p = num(ofPercentEl), v = num(ofValueEl);
+    if (!p || !v) { setAnswer(ofAnswerEl, null); return; }
+    setAnswer(ofAnswerEl, v.times(p).div(100));
   }
 
   function calcIs() {
-    var x = num(isValueEl);
-    var y = num(isTotalEl);
-    if (x === null || y === null || y === 0) { setAnswer(isAnswerEl, null); return; }
-    setAnswer(isAnswerEl, x / y * 100);
+    var x = num(isValueEl), y = num(isTotalEl);
+    if (!x || !y || y.eq(0)) { setAnswer(isAnswerEl, null); return; }
+    setAnswer(isAnswerEl, x.div(y).times(100));
   }
 
   function calcChange() {
-    var x = num(chgBaseEl);
-    var y = num(chgPercentEl);
-    if (x === null || y === null) { setAnswer(chgAnswerEl, null); return; }
-    var r = state.changeDir === 'add' ? x * (1 + y / 100) : x * (1 - y / 100);
-    setAnswer(chgAnswerEl, r);
+    var x = num(chgBaseEl), y = num(chgPercentEl);
+    if (!x || !y) { setAnswer(chgAnswerEl, null); return; }
+    var rate = y.div(100);
+    var mult = state.changeDir === 'add' ? new B(1).plus(rate) : new B(1).minus(rate);
+    setAnswer(chgAnswerEl, x.times(mult));
   }
 
   function calcDiff() {
-    var x = num(diffFromEl);
-    var y = num(diffToEl);
-    if (x === null || y === null || x === 0) { setAnswer(diffAnswerEl, null); return; }
-    var pct = (y - x) / x * 100;
-    setAnswer(diffAnswerEl, pct, {
-      prefix: pct > 0 ? '+' : '',
-      suffix: '',
-      allowNegative: true
-    });
-    if (pct < 0) diffAnswerEl.classList.add('negative');
+    var x = num(diffFromEl), y = num(diffToEl);
+    if (!x || !y || x.eq(0)) { setAnswer(diffAnswerEl, null); return; }
+    var pct = y.minus(x).div(x).times(100);
+    setAnswer(diffAnswerEl, pct, { prefix: '+', allowNegative: true });
+    if (pct.lt(0)) diffAnswerEl.classList.add('negative');
   }
 
   function calcDiscount() {
-    var price = num(discPriceEl);
-    var value = num(discValueEl);
-    if (price === null || value === null || price < 0 || value <= 0) {
-      discResult.hidden = true;
-      return;
+    var price = num(discPriceEl), value = num(discValueEl);
+    if (!price || !value || price.lt(0) || value.lte(0)) {
+      discResult.hidden = true; return;
     }
     var rate;
     if (state.discMode === 'zhe') {
-      if (value > 10) { discResult.hidden = true; return; }
-      rate = value / 10;
+      if (value.gt(10)) { discResult.hidden = true; return; }
+      rate = value.div(10);
     } else {
-      if (value > 100) { discResult.hidden = true; return; }
-      rate = value / 100;
+      if (value.gt(100)) { discResult.hidden = true; return; }
+      rate = value.div(100);
     }
-    var finalPrice = price * rate;
-    var saved = price - finalPrice;
-    var pctOff = (1 - rate) * 100;
+    var finalPrice = price.times(rate);
+    var saved = price.minus(finalPrice);
+    var pctOff = new B(1).minus(rate).times(100);
 
     discResult.hidden = false;
     discFinalEl.textContent = '¥ ' + formatMoney(finalPrice);
     discSaveEl.textContent = '¥ ' + formatMoney(saved);
-    discSaveEl.classList.add('save');
-    discPercentEl.textContent = (state.discMode === 'zhe' ? value + ' 折 · ' : '') +
+    discPercentEl.textContent = (state.discMode === 'zhe' ? value.toString() + ' 折 · ' : '') +
       formatNumber(pctOff, 1) + '% OFF';
   }
 
   function calcTip() {
-    var bill = num(tipBillEl);
-    var pct = num(tipPercentEl);
-    var people = parseFloat(tipPeopleEl.value);
-    if (bill === null || pct === null) { tipResult.hidden = true; return; }
-    if (isNaN(people) || people < 1) people = 1;
+    var bill = num(tipBillEl), pct = num(tipPercentEl), people = num(tipPeopleEl);
+    if (!bill || !pct) { tipResult.hidden = true; return; }
+    if (!people || people.lt(1)) people = new B(1);
 
-    var tip = bill * pct / 100;
-    var total = bill + tip;
-    var per = total / people;
+    var tip = bill.times(pct).div(100);
+    var total = bill.plus(tip);
+    var per = total.div(people);
 
     tipResult.hidden = false;
     tipAmountEl.textContent = '¥ ' + formatMoney(tip);
@@ -283,80 +331,73 @@
   }
 
   function calcOriginal() {
-    var price = num(orgPriceEl);
-    var value = num(orgDiscountEl);
-    if (price === null || value === null || price < 0 || value <= 0) {
-      setAnswer(orgAnswerEl, null);
-      orgResult.hidden = true;
-      return;
+    var price = num(orgPriceEl), value = num(orgDiscountEl);
+    if (!price || !value || price.lt(0) || value.lte(0)) {
+      setAnswer(orgAnswerEl, null); orgResult.hidden = true; return;
     }
     var rate;
     if (state.orgMode === 'zhe') {
-      if (value > 10) { setAnswer(orgAnswerEl, null); orgResult.hidden = true; return; }
-      rate = value / 10;
+      if (value.gt(10)) { setAnswer(orgAnswerEl, null); orgResult.hidden = true; return; }
+      rate = value.div(10);
     } else {
-      if (value > 100) { setAnswer(orgAnswerEl, null); orgResult.hidden = true; return; }
-      rate = value / 100;
+      if (value.gt(100)) { setAnswer(orgAnswerEl, null); orgResult.hidden = true; return; }
+      rate = value.div(100);
     }
-    if (rate === 0) { setAnswer(orgAnswerEl, null); orgResult.hidden = true; return; }
+    if (rate.eq(0)) { setAnswer(orgAnswerEl, null); orgResult.hidden = true; return; }
 
-    var original = price / rate;
-    var saved = original - price;
-    var pctOff = (1 - rate) * 100;
+    var original = price.div(rate);
+    var saved = original.minus(price);
+    var pctOff = new B(1).minus(rate).times(100);
 
     setAnswer(orgAnswerEl, original);
     orgResult.hidden = false;
     orgFinalEl.textContent = '¥ ' + formatMoney(original);
     orgSaveEl.textContent = '¥ ' + formatMoney(saved);
-    orgPctEl.textContent = (state.orgMode === 'zhe' ? value + ' 折 · ' : '') +
+    orgPctEl.textContent = (state.orgMode === 'zhe' ? value.toString() + ' 折 · ' : '') +
       formatNumber(pctOff, 1) + '% OFF';
   }
 
   function calcCAGR() {
-    var start = num(cagrStartEl);
-    var end = num(cagrEndEl);
-    var yrs = num(cagrYearsEl);
-    if (start === null || end === null || yrs === null ||
-        start <= 0 || end < 0 || yrs <= 0) {
-      setAnswer(cagrAnswerEl, null);
-      cagrResult.hidden = true;
-      return;
+    var start = num(cagrStartEl), end = num(cagrEndEl), yrs = num(cagrYearsEl);
+    if (!start || !end || !yrs || start.lte(0) || end.lt(0) || yrs.lte(0)) {
+      setAnswer(cagrAnswerEl, null); cagrResult.hidden = true; return;
     }
-    var cagr = Math.pow(end / start, 1 / yrs) - 1;
-    var totalPct = (end / start - 1) * 100;
-    var mult = end / start;
+    
+    // CAGR = (end/start)^(1/yrs) - 1
+    // Big.js 原生不支持任意次幂，借助原生的 Math.pow 来算
+    var ratio = end.div(start).toNumber();
+    var years = yrs.toNumber();
+    var cagrNum = Math.pow(ratio, 1 / years) - 1;
+    var cagr = new B(cagrNum);
+    
+    var totalPct = end.div(start).minus(1).times(100);
+    var mult = end.div(start);
 
-    setAnswer(cagrAnswerEl, cagr * 100, { suffix: '', allowNegative: true });
+    setAnswer(cagrAnswerEl, cagr.times(100), { allowNegative: true });
     cagrResult.hidden = false;
-    cagrTotalEl.textContent = (totalPct >= 0 ? '+' : '') + formatNumber(totalPct, 2) + '%';
+    cagrTotalEl.textContent = (totalPct.gt(0) ? '+' : '') + formatNumber(totalPct, 2) + '%';
     cagrMulEl.textContent = formatNumber(mult, 4) + '×';
   }
 
   function calcPoints() {
-    var base = num(ptBaseEl);
-    var delta = num(ptDeltaEl);
-    if (base === null || delta === null) {
-      setAnswer(ptAnswerEl, null);
-      ptResult.hidden = true;
-      return;
+    var base = num(ptBaseEl), delta = num(ptDeltaEl);
+    if (!base || !delta) {
+      setAnswer(ptAnswerEl, null); ptResult.hidden = true; return;
     }
-    var result = state.ptDir === 'add' ? base + delta : base - delta;
-    setAnswer(ptAnswerEl, result, { suffix: '', allowNegative: true });
+    var result = state.ptDir === 'add' ? base.plus(delta) : base.minus(delta);
+    setAnswer(ptAnswerEl, result, { allowNegative: true });
+    
     ptResult.hidden = false;
-    var rel = base !== 0 ? (result - base) / Math.abs(base) * 100 : 0;
-    ptRelEl.textContent = (rel >= 0 ? '+' : '') + formatNumber(rel, 2) + '%';
+    var rel = base.eq(0) ? new B(0) : result.minus(base).div(base.abs()).times(100);
+    ptRelEl.textContent = (rel.gt(0) ? '+' : '') + formatNumber(rel, 2) + '%';
   }
 
   function calcRatio() {
-    var a = num(ratioAEl);
-    var b = num(ratioBEl);
-    var c = num(ratioCEl);
-    if (a === null || b === null || c === null || a === 0) {
-      setAnswer(ratioAnswerEl, null);
-      ratioResult.hidden = true;
-      return;
+    var a = num(ratioAEl), b = num(ratioBEl), c = num(ratioCEl);
+    if (!a || !b || !c || a.eq(0)) {
+      setAnswer(ratioAnswerEl, null); ratioResult.hidden = true; return;
     }
-    var d = b * c / a;
+    var d = b.times(c).div(a);
     setAnswer(ratioAnswerEl, d, { allowNegative: true });
     ratioResult.hidden = false;
     ratioValABEl.textContent = formatNumber(a) + ' : ' + formatNumber(b);
@@ -364,48 +405,113 @@
   }
 
   function calcError() {
-    var actual = num(errActualEl);
-    var expected = num(errExpectedEl);
-    if (actual === null || expected === null || expected === 0) {
-      setAnswer(errAnswerEl, null);
-      errResult.hidden = true;
-      return;
+    var actual = num(errActualEl), expected = num(errExpectedEl);
+    if (!actual || !expected || expected.eq(0)) {
+      setAnswer(errAnswerEl, null); errResult.hidden = true; return;
     }
-    var pct = (actual - expected) / expected * 100;
-    var absErr = actual - expected;
-    var absPct = Math.abs(pct);
+    var pct = actual.minus(expected).div(expected).times(100);
+    var absErr = actual.minus(expected);
+    var absPct = pct.abs();
 
-    setAnswer(errAnswerEl, pct, {
-      prefix: pct > 0 ? '+' : '',
-      suffix: '',
-      allowNegative: true
-    });
-    if (pct < 0) errAnswerEl.classList.add('negative');
+    setAnswer(errAnswerEl, pct, { prefix: '+', allowNegative: true });
+    if (pct.lt(0)) errAnswerEl.classList.add('negative');
 
     errResult.hidden = false;
-    errAbsEl.textContent = (absErr >= 0 ? '+' : '') + formatNumber(absErr, 4);
+    errAbsEl.textContent = (absErr.gt(0) ? '+' : '') + formatNumber(absErr, 4);
     errAbsPctEl.textContent = formatNumber(absPct, 2) + '%';
   }
 
   function calcSplit() {
-    var total = num(splitTotalEl);
-    var a = num(splitAEl);
-    var b = num(splitBEl);
-    if (total === null || a === null || b === null || a < 0 || b < 0 || (a + b) === 0) {
-      splitResult.hidden = true;
-      return;
+    var total = num(splitTotalEl), a = num(splitAEl), b = num(splitBEl);
+    if (!total || !a || !b || a.lt(0) || b.lt(0) || a.plus(b).eq(0)) {
+      splitResult.hidden = true; return;
     }
-    var sum = a + b;
-    var partA = total * a / sum;
-    var partB = total * b / sum;
-    var pctA = a / sum * 100;
-    var pctB = b / sum * 100;
+    var sum = a.plus(b);
+    var partA = total.times(a).div(sum);
+    var partB = total.times(b).div(sum);
+    var pctA = a.div(sum).times(100);
+    var pctB = b.div(sum).times(100);
 
     splitResult.hidden = false;
     splitAPartEl.textContent = '¥ ' + formatMoney(partA);
     splitAPctEl.textContent = formatNumber(pctA, 2) + '%';
     splitBPartEl.textContent = '¥ ' + formatMoney(partB);
     splitBPctEl.textContent = formatNumber(pctB, 2) + '%';
+  }
+
+  /* ============ 新增模式计算 ============ */
+  function calcMargin() {
+    var cost = num(marginCostEl), price = num(marginPriceEl);
+    if (!cost || !price || price.eq(0)) {
+      setAnswer(marginAnswerEl, null); marginResult.hidden = true; return;
+    }
+    var profit = price.minus(cost);
+    var margin = profit.div(price).times(100);
+    var markup = cost.eq(0) ? null : profit.div(cost).times(100);
+
+    setAnswer(marginAnswerEl, margin, { allowNegative: true });
+    if (margin.lt(0)) marginAnswerEl.classList.add('negative');
+
+    marginResult.hidden = false;
+    marginProfitEl.textContent = '¥ ' + formatMoney(profit);
+    marginMarkupEl.textContent = markup !== null ? formatNumber(markup, 2) + '%' : '—';
+  }
+
+  function calcTax() {
+    var amount = num(taxAmountEl), rate = num(taxRateEl);
+    if (!amount || !rate) {
+      setAnswer(taxAnswerEl, null); taxResult.hidden = true; return;
+    }
+    var taxRate = rate.div(100);
+    var excl, incl, taxAmt;
+
+    if (state.taxMode === 'excl2incl') {
+      excl = amount;
+      taxAmt = amount.times(taxRate);
+      incl = amount.plus(taxAmt);
+      taxLabel.textContent = '，含税价是';
+    } else {
+      incl = amount;
+      excl = amount.div(new B(1).plus(taxRate));
+      taxAmt = incl.minus(excl);
+      taxLabel.textContent = '，不含税价是';
+    }
+
+    setAnswer(taxAnswerEl, state.taxMode === 'excl2incl' ? incl : excl);
+    taxResult.hidden = false;
+    taxAmtEl.textContent = '¥ ' + formatMoney(taxAmt);
+    taxExclEl.textContent = '¥ ' + formatMoney(excl);
+    taxInclEl.textContent = '¥ ' + formatMoney(incl);
+  }
+
+  function calcCVR() {
+    var clicks = num(cvrClickEl), converts = num(cvrConvertEl);
+    if (!clicks || !converts || clicks.eq(0)) {
+      setAnswer(cvrAnswerEl, null); cvrResult.hidden = true; return;
+    }
+    var cvr = converts.div(clicks).times(100);
+    setAnswer(cvrAnswerEl, cvr);
+    
+    cvrResult.hidden = false;
+    var drop = clicks.minus(converts);
+    cvrDropEl.textContent = formatNumber(drop) + ' 次';
+  }
+
+  function calcCompound() {
+    var principal = num(cmpPrincipalEl), rate = num(cmpRateEl), years = num(cmpYearsEl);
+    if (!principal || !rate || !years || principal.lt(0) || rate.lt(0) || years.lt(0)) {
+      cmpResult.hidden = true; return;
+    }
+    var r = rate.div(100).toNumber();
+    var n = years.toNumber();
+    var total = principal.toNumber() * Math.pow(1 + r, n);
+    
+    var finalBig = new B(total);
+    var interest = finalBig.minus(principal);
+
+    cmpResult.hidden = false;
+    cmpTotalEl.textContent = '¥ ' + formatMoney(finalBig);
+    cmpInterestEl.textContent = '¥ ' + formatMoney(interest);
   }
 
   function recalc() {
@@ -422,6 +528,10 @@
       case 'ratio':    calcRatio(); break;
       case 'error':    calcError(); break;
       case 'split':    calcSplit(); break;
+      case 'margin':   calcMargin(); break;
+      case 'tax':      calcTax(); break;
+      case 'cvr':      calcCVR(); break;
+      case 'compound': calcCompound(); break;
     }
   }
 
@@ -440,6 +550,10 @@
       case 'ratio':    return '? = ' + ratioAnswerEl.textContent;
       case 'error':    return '误差 ' + errAnswerEl.textContent + '%';
       case 'split':    return '第一份 ' + splitAPartEl.textContent + '，第二份 ' + splitBPartEl.textContent;
+      case 'margin':   return '毛利率 ' + marginAnswerEl.textContent + '%';
+      case 'tax':      return '含税 ' + taxInclEl.textContent + '，不含税 ' + taxExclEl.textContent;
+      case 'cvr':      return 'CVR = ' + cvrAnswerEl.textContent + '%';
+      case 'compound': return '终值 ' + cmpTotalEl.textContent + '，利息 ' + cmpInterestEl.textContent;
       default:         return '';
     }
   }
@@ -524,7 +638,12 @@
     ptDirText.textContent = v === 'add' ? '加' : '减';
   });
 
-  /* ============ 折扣 / 小费快捷 Chip ============ */
+  handleSeg(taxModeSeg, function (v) {
+    state.taxMode = v;
+    calcTax();
+  });
+
+  /* ============ 快捷 Chip ============ */
   document.querySelectorAll('[data-disc]').forEach(function (chip) {
     chip.addEventListener('click', function () {
       var v = parseFloat(chip.dataset.disc);
@@ -540,6 +659,14 @@
   document.querySelectorAll('[data-tip]').forEach(function (chip) {
     chip.addEventListener('click', function () {
       tipPercentEl.value = parseFloat(chip.dataset.tip);
+      recalc();
+      saveInputsSoon();
+    });
+  });
+
+  document.querySelectorAll('[data-tax-rate]').forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      taxRateEl.value = parseFloat(chip.dataset.taxRate);
       recalc();
       saveInputsSoon();
     });
@@ -586,20 +713,15 @@
     toastEl.textContent = msg;
     toastEl.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () {
-      toastEl.classList.remove('show');
-    }, 1600);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 1600);
   }
 
   /* ============ 复制 ============ */
   function fallbackCopy(text) {
     try {
       var ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.left = '-9999px';
-      document.body.appendChild(ta);
-      ta.select();
+      ta.value = text; ta.style.position = 'fixed'; ta.style.left = '-9999px';
+      document.body.appendChild(ta); ta.select();
       document.execCommand('copy');
       document.body.removeChild(ta);
       showToast('✅ 已复制：' + truncate(text, 30));
@@ -675,31 +797,39 @@
   }
 
   function saveHistory() {
-    try {
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
-    } catch (e) { /* ignore */ }
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); } catch (e) {}
   }
 
   function renderHistory() {
-    if (history.length === 0) {
-      historyListEl.innerHTML = '<p class="history-empty">暂无记录</p>';
+    var keyword = historySearchEl.value.trim().toLowerCase();
+    var filtered = history.filter(function(item) {
+      if (!keyword) return true;
+      var modeName = (MODE_LABELS[item.mode] || item.mode).toLowerCase();
+      return modeName.indexOf(keyword) !== -1;
+    });
+
+    if (filtered.length === 0) {
+      historyListEl.innerHTML = '<p class="history-empty">暂无匹配记录</p>';
     } else {
-      historyListEl.innerHTML = history.map(function (item, idx) {
+      historyListEl.innerHTML = filtered.map(function (item) {
+        var origIdx = history.indexOf(item);
         var d = new Date(item.ts);
-        var time = String(d.getHours()).padStart(2, '0') + ':' +
-                   String(d.getMinutes()).padStart(2, '0');
-        return '<div class="history-item" data-idx="' + idx + '">' +
+        var time = String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0') + ' ' + 
+                   String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+        return '<div class="history-item" data-idx="' + origIdx + '">' +
           '<div class="history-meta">' +
             '<span class="history-mode">' + escHtml(MODE_LABELS[item.mode] || item.mode) + '</span>' +
             '<span class="history-time">' + time + '</span>' +
           '</div>' +
           '<div class="history-result">' + escHtml(item.summary) + '</div>' +
-          '<button class="history-del" data-del="' + idx + '" type="button" title="删除">✕</button>' +
+          '<button class="history-del" data-del="' + origIdx + '" type="button" title="删除">✕</button>' +
         '</div>';
       }).join('');
     }
     historyCountEl.textContent = '(' + history.length + ')';
   }
+
+  historySearchEl.addEventListener('input', renderHistory);
 
   saveBtn.addEventListener('click', function () {
     if (!hasResult()) { showToast('当前没有有效结果'); return; }
@@ -712,7 +842,8 @@
         changeDir: state.changeDir,
         discMode: state.discMode,
         orgMode: state.orgMode,
-        ptDir: state.ptDir
+        ptDir: state.ptDir,
+        taxMode: state.taxMode
       }
     };
     history.unshift(rec);
@@ -735,9 +866,7 @@
   historyCloseEl.addEventListener('click', closeHistory);
   historyBackdrop.addEventListener('click', closeHistory);
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && historyDrawer.classList.contains('open')) {
-      closeHistory();
-    }
+    if (e.key === 'Escape' && historyDrawer.classList.contains('open')) closeHistory();
   });
 
   historyClearEl.addEventListener('click', function () {
@@ -771,6 +900,7 @@
       state.discMode = rec._state.discMode || 'zhe';
       state.orgMode = rec._state.orgMode || 'zhe';
       state.ptDir = rec._state.ptDir || 'add';
+      state.taxMode = rec._state.taxMode || 'excl2incl';
       syncSegFromState();
     }
     setMode(rec.mode);
@@ -784,6 +914,7 @@
     setSegValue(discModeSeg, state.discMode);
     setSegValue(orgModeSeg, state.orgMode);
     setSegValue(ptDirSeg, state.ptDir);
+    setSegValue(taxModeSeg, state.taxMode);
 
     chgDirText.textContent = state.changeDir === 'add' ? '增加' : '减少';
     chgFormula.textContent = state.changeDir === 'add'
@@ -797,6 +928,7 @@
     orgDiscountEl.placeholder = state.orgMode === 'zhe' ? '8' : '80';
 
     ptDirText.textContent = state.ptDir === 'add' ? '加' : '减';
+    taxLabel.textContent = state.taxMode === 'excl2incl' ? '，含税价是' : '，不含税价是';
   }
 
   /* ============ 持久化 ============ */
@@ -842,10 +974,11 @@
         discMode: state.discMode,
         orgMode: state.orgMode,
         ptDir: state.ptDir,
+        taxMode: state.taxMode,
         format: state.format
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(out));
-    } catch (e) { /* ignore */ }
+    } catch (e) {}
   }
 
   function loadInputs() {
@@ -867,16 +1000,14 @@
           if (data._state.discMode) state.discMode = data._state.discMode;
           if (data._state.orgMode) state.orgMode = data._state.orgMode;
           if (data._state.ptDir) state.ptDir = data._state.ptDir;
+          if (data._state.taxMode) state.taxMode = data._state.taxMode;
           if (data._state.format) state.format = data._state.format;
         }
       }
-    } catch (e) { /* ignore */ }
+    } catch (e) {}
 
     if (!anyLoaded) {
-      // 首次使用：载入示例数据
-      for (var mode in EXAMPLES) {
-        fillInputs(EXAMPLES[mode]);
-      }
+      for (var mode in EXAMPLES) fillInputs(EXAMPLES[mode]);
     }
   }
 
@@ -894,7 +1025,6 @@
   updateFormatBtn();
   renderHistory();
 
-  // 应用模式
   Array.prototype.forEach.call(modeTabs.children, function (b) {
     b.classList.toggle('active', b.dataset.mode === state.mode);
   });

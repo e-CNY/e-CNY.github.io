@@ -64,6 +64,7 @@
           <div class="seg" id="repayMethodSeg">
             <button data-value="equal_payment" class="active" type="button">等额本息</button>
             <button data-value="equal_principal" type="button">等额本金</button>
+            <button data-value="biweekly" type="button">双周供</button>
           </div>
         </div>
       </div>
@@ -100,10 +101,25 @@
         </div>
       </div>
 
-      <!-- 提前还款 -->
-      <details class="advanced" id="prepayDetails">
-        <summary>📉 提前还款设置（可选）</summary>
-        <div class="input-grid">
+      <!-- 高级选项与 LPR 快捷 -->
+      <details class="advanced" id="advancedOptions">
+        <summary>⚙️ 快捷利率与提前还款（可选）</summary>
+        
+        <!-- LPR 快捷设置 -->
+        <div class="lpr-box">
+          <label>💡 LPR 快捷设置：</label>
+          <select id="lprBase" class="lpr-select">
+            <option value="">不使用（直接输入年利率）</option>
+            <option value="4.20">5年期以上 LPR (4.20%)</option>
+            <option value="3.95">5年期以上 LPR (3.95%)</option>
+            <option value="3.45">1年期 LPR (3.45%)</option>
+          </select>
+          <span style="font-size:0.8rem; color:#6b5d47;">± 基点(BP):</span>
+          <input type="number" id="lprBp" value="0" step="5" style="width: 70px; padding: 4px 8px; border-radius:6px; border:1px solid #ddd;">
+          <span style="font-size:0.75rem; color:#a0947c;">(1BP=0.01%)</span>
+        </div>
+
+        <div class="input-grid" style="margin-top: 12px;">
           <div class="field">
             <label for="prepayMonth">第几个月提前还款</label>
             <div class="input-unit">
@@ -162,7 +178,7 @@
           <h2>📋 还款计划明细</h2>
           <div class="schedule-actions">
             <div class="seg sm" id="scheduleViewSeg">
-              <button data-value="monthly" class="active" type="button">按月</button>
+              <button data-value="monthly" class="active" type="button">明细</button>
               <button data-value="yearly" type="button">按年</button>
             </div>
             <button class="ghost-btn sm" id="exportCSVBtn" type="button">📤 导出 CSV</button>
@@ -181,7 +197,7 @@
         </div>
       </div>
 
-      <p class="disclaimer">⚠️ 以上结果基于标准贷款公式估算，实际月供以银行最终审批为准。提前还款违约金、保险费、税费等未计入。</p>
+      <p class="disclaimer">⚠️ 以上结果基于标准贷款公式与 Decimal.js 高精度计算，实际月供以银行最终审批为准。提前还款违约金、保险费、税费等未计入。</p>
     </section>
   </div>
 
@@ -199,6 +215,10 @@
 </main>
 
 <div id="toast" class="toast"></div>
+
+<!-- 引入 Decimal.js 与 Numeral.js -->
+<script src="../../js/libs/decimal.min.js"></script>
+<script src="../../js/libs/numeral.min.js"></script>
 
 <script src="../../js/loan.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>

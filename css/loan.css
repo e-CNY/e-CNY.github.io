@@ -44,6 +44,11 @@ input[type="number"] { -moz-appearance: textfield; }
 .advanced[open] summary::before { content: '▾ '; }
 .advanced .input-grid { margin-top: 12px; }
 
+/* LPR 快捷区 */
+.lpr-box { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; background: #fff; padding: 10px 14px; border-radius: 8px; border: 1px solid #ecdfc4; }
+.lpr-box label { font-size: 0.85rem; font-weight: bold; color: #6b5d47; }
+.lpr-select { padding: 6px 10px; border: 1px solid #ddcfb3; border-radius: 6px; background: #fdfcf9; font-size: 0.85rem; outline: none; color: #3d3226; }
+
 .input-actions { display: flex; gap: 12px; justify-content: center; padding-top: 8px; }
 
 /* 结果区 */
@@ -62,6 +67,7 @@ input[type="number"] { -moz-appearance: textfield; }
 .summary-value { font-size: 1.6rem; font-weight: 800; color: #8a5a2b; font-variant-numeric: tabular-nums; line-height: 1.2; }
 .summary-value .unit { font-size: .85rem; font-weight: 500; color: #a0947c; margin-left: 2px; }
 .summary-sub { font-size: .72rem; color: #a0947c; }
+.saving-text { color: #c0392b; font-weight: bold; margin-left: 4px; }
 
 /* 图表 */
 .chart-card { background: #fff; border: 1px solid #ddcfb3; border-radius: 14px; padding: 16px; }
@@ -130,4 +136,5 @@ input[type="number"] { -moz-appearance: textfield; }
   .chart-legend { font-size: .7rem; gap: 8px; margin-top: 4px;}
   .schedule-table { font-size: .78rem; }
   .schedule-table th, .schedule-table td { padding: 6px 8px; }
+  .lpr-box { flex-direction: column; align-items: flex-start; }
 }

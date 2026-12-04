@@ -2,7 +2,11 @@
 (function () {
   'use strict';
 
-  var STORAGE_KEY = 'tool.investment.v2';
+  var STORAGE_KEY = 'tool.investment.v3';
+
+  // 引入 Decimal 和 Numeral
+  var D = window.Decimal || function(v) { return { plus:function(){return this;}, times:function(){return this;}, minus:function(){return this;}, dividedBy:function(){return this;}, pow:function(){return this;}, toNumber:function(){return 0;} }; };
+  var N = window.numeral || function(v) { return { format: function() { return String(v); } }; };
 
   /* ============ DOM ============ */
   var initialEl       = document.getElementById('initialPrincipal');
@@ -27,13 +31,17 @@
   var growthChart     = document.getElementById('growthChart');
   var chartTooltip    = document.getElementById('chartTooltip');
   var scheduleBody    = document.getElementById('scheduleBody');
+  var scheduleHead    = document.getElementById('scheduleHead');
   var exportBtn       = document.getElementById('exportBtn');
+  var copyReportBtn   = document.getElementById('copyReportBtn');
   var scaleBtn        = document.getElementById('scaleBtn');
+  var viewSeg         = document.getElementById('viewSeg');
 
   /* ============ 状态 ============ */
   var state = {
     freq: 'monthly',        // monthly | yearly | once
     chartScale: 'linear',   // linear | log
+    viewMode: 'yearly',     // yearly | monthly
     showScenario: false,
     hoverIdx: null,
     result: null,
@@ -51,14 +59,23 @@
     return isNaN(v) ? fallback : v;
   }
 
+  // 使用 Numeral.js 进行格式化
   function fmtMoney(n) {
     if (!isFinite(n)) return '0';
-    return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return N(n).format('0,0');
   }
 
   function fmtMoney2(n) {
     if (!isFinite(n)) return '0.00';
-    return n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return N(n).format('0,0.00');
+  }
+
+  function fmtCompact(n) {
+    if (!isFinite(n)) return '0';
+    // 中文的紧凑格式
+    if (Math.abs(n) >= 1e8) return N(n / 1e8).format('0.00') + ' 亿';
+    if (Math.abs(n) >= 1e4) return N(n / 1e4).format('0.00') + ' 万';
+    return N(n).format('0,0');
   }
 
   function fmtPercent(n) {
@@ -80,71 +97,85 @@
     return o;
   }
 
-  /* ============ 模拟核心：按月迭代 ============ */
-  /**
-   * @param o { P0, monthlyInvest, annualRate, years, investGrowth, feeRate, inflation }
-   * 说明：
-   *  - 月有效收益率 r = (1 + annualRate)^(1/12) - 1
-   *  - 月管理费率 f = (1 + feeRate)^(1/12) - 1，每月从资产中扣除
-   *  - 第 t 年的每月投入 = monthlyInvest * (1 + investGrowth)^(t-1)
-   */
+  /* ============ 模拟核心：按月迭代 (Decimal.js) ============ */
   function simulate(o) {
-    var r = Math.pow(1 + o.annualRate / 100, 1 / 12) - 1;
-    var f = Math.pow(1 + o.feeRate / 100, 1 / 12) - 1;
-    var netR = r - f;
-    var g = o.investGrowth / 100;
-    var infl = o.inflation / 100;
+    var annualRateD = new D(o.annualRate).dividedBy(100);
+    var feeRateD = new D(o.feeRate).dividedBy(100);
+    
+    // 月有效收益率 r = (1 + annualRate)^(1/12) - 1
+    var r = annualRateD.plus(1).pow(1/12).minus(1);
+    // 月管理费率 f = (1 + feeRate)^(1/12) - 1
+    var f = feeRateD.plus(1).pow(1/12).minus(1);
+    var netR = r.minus(f);
+    
+    var g = new D(o.investGrowth).dividedBy(100);
+    var infl = new D(o.inflation).dividedBy(100);
 
-    var rows = [];
-    var asset = o.P0;
-    var cumInvested = o.P0;
-    var cumFee = 0;
+    var rows = []; // 按年记录
+    var monthlyRows = []; // 按月记录
+    
+    var asset = new D(o.P0);
+    var cumInvested = new D(o.P0);
+    var cumFee = new D(0);
 
     rows.push({
-      year: 0,
-      yearInvest: 0,
-      yearFee: 0,
-      cumInvested: o.P0,
-      cumFee: 0,
-      yearGain: 0,
-      cumGain: 0,
-      totalAsset: o.P0,
-      realAsset: o.P0
+      year: 0, yearInvest: 0, yearFee: 0,
+      cumInvested: o.P0, cumFee: 0, yearGain: 0, cumGain: 0,
+      totalAsset: o.P0, realAsset: o.P0
     });
 
-    for (var t = 1; t <= o.years; t++) {
-      var monthly = o.monthlyInvest * Math.pow(1 + g, t - 1);
-      var yearStart = asset;
-      var yearInvest = 0;
-      var yearFee = 0;
+    var currentMonthlyInvest = new D(o.monthlyInvest);
 
-      for (var m = 1; m <= 12; m++) {
-        var feeAmt = asset * f;
-        yearFee += feeAmt;
-        asset = asset * (1 + netR) + monthly;
-        yearInvest += monthly;
+    for (var t = 1; t <= o.years; t++) {
+      var yearStart = asset;
+      var yearInvest = new D(0);
+      var yearFee = new D(0);
+
+      // 定投增长 (每年调整一次)
+      if (t > 1) {
+        currentMonthlyInvest = currentMonthlyInvest.times(g.plus(1));
       }
 
-      cumInvested += yearInvest;
-      cumFee += yearFee;
+      for (var m = 1; m <= 12; m++) {
+        var feeAmt = asset.times(f);
+        yearFee = yearFee.plus(feeAmt);
+        
+        // 核心：资产 = 资产 * (1 + 净月利率) + 本月定投
+        asset = asset.times(netR.plus(1)).plus(currentMonthlyInvest);
+        yearInvest = yearInvest.plus(currentMonthlyInvest);
 
-      var yearGain = asset - yearStart - yearInvest;
-      var cumGain = asset - cumInvested;
-      var realAsset = asset / Math.pow(1 + infl, t);
+        monthlyRows.push({
+          month: (t - 1) * 12 + m,
+          year: t,
+          invest: currentMonthlyInvest.toNumber(),
+          fee: feeAmt.toNumber(),
+          totalAsset: asset.toNumber()
+        });
+      }
+
+      cumInvested = cumInvested.plus(yearInvest);
+      cumFee = cumFee.plus(yearFee);
+
+      var yearGain = asset.minus(yearStart).minus(yearInvest);
+      var cumGain = asset.minus(cumInvested);
+      
+      // 实际购买力 = 资产 / (1 + 通胀)^t
+      var realAsset = asset.dividedBy(infl.plus(1).pow(t));
 
       rows.push({
         year: t,
-        yearInvest: yearInvest,
-        yearFee: yearFee,
-        cumInvested: cumInvested,
-        cumFee: cumFee,
-        yearGain: yearGain,
-        cumGain: cumGain,
-        totalAsset: asset,
-        realAsset: realAsset
+        yearInvest: yearInvest.toNumber(),
+        yearFee: yearFee.toNumber(),
+        cumInvested: cumInvested.toNumber(),
+        cumFee: cumFee.toNumber(),
+        yearGain: yearGain.toNumber(),
+        cumGain: cumGain.toNumber(),
+        totalAsset: asset.toNumber(),
+        realAsset: realAsset.toNumber()
       });
     }
-    return rows;
+    
+    return { rows: rows, monthlyRows: monthlyRows };
   }
 
   /* ============ IRR：二分法 ============ */
@@ -214,7 +245,10 @@
       inflation: inflation
     };
 
-    var rows = simulate(baseOpts);
+    var simResult = simulate(baseOpts);
+    var rows = simResult.rows;
+    var monthlyRows = simResult.monthlyRows;
+    
     var lastRow = rows[rows.length - 1];
     var FV = lastRow.totalAsset;
     var realFV = lastRow.realAsset;
@@ -230,8 +264,8 @@
 
     var pessRows = null, optRows = null;
     if (state.showScenario) {
-      pessRows = simulate(extend(baseOpts, { annualRate: Math.max(0, annualRate - scenarioDelta) }));
-      optRows = simulate(extend(baseOpts, { annualRate: annualRate + scenarioDelta }));
+      pessRows = simulate(extend(baseOpts, { annualRate: Math.max(0, annualRate - scenarioDelta) })).rows;
+      optRows = simulate(extend(baseOpts, { annualRate: annualRate + scenarioDelta })).rows;
     }
 
     state.result = {
@@ -252,6 +286,7 @@
       target: targetAmount,
       targetYear: targetYear,
       rows: rows,
+      monthlyRows: monthlyRows,
       pessRows: pessRows,
       optRows: optRows
     };
@@ -279,7 +314,7 @@
     cards.push(
       '<div class="summary-card primary">' +
         '<span class="summary-label">最终资产</span>' +
-        '<span class="summary-value">' + fmtMoney(r.FV) + '<span class="unit">元</span></span>' +
+        '<span class="summary-value">' + fmtCompact(r.FV) + '<span class="unit">元</span></span>' +
         '<span class="summary-sub">' + r.years + ' 年后 · 名义值</span>' +
       '</div>'
     );
@@ -288,7 +323,7 @@
     cards.push(
       '<div class="summary-card">' +
         '<span class="summary-label">通胀调整后</span>' +
-        '<span class="summary-value">' + fmtMoney(r.realFV) + '<span class="unit">元</span></span>' +
+        '<span class="summary-value">' + fmtCompact(r.realFV) + '<span class="unit">元</span></span>' +
         '<span class="summary-sub">' +
           (realLossRate > 0
             ? '购买力损耗 ' + fmtPercent(realLossRate)
@@ -300,15 +335,15 @@
     cards.push(
       '<div class="summary-card">' +
         '<span class="summary-label">总投入本金</span>' +
-        '<span class="summary-value">' + fmtMoney(r.totalInvested) + '<span class="unit">元</span></span>' +
-        '<span class="summary-sub">初始 ' + fmtMoney(r.P0) + ' + 定投累计 ' + fmtMoney(r.totalInvested - r.P0) + '</span>' +
+        '<span class="summary-value">' + fmtCompact(r.totalInvested) + '<span class="unit">元</span></span>' +
+        '<span class="summary-sub">初始 ' + fmtCompact(r.P0) + ' + 定投累计 ' + fmtCompact(r.totalInvested - r.P0) + '</span>' +
       '</div>'
     );
 
     cards.push(
       '<div class="summary-card">' +
         '<span class="summary-label">总收益</span>' +
-        '<span class="summary-value">' + fmtMoney(r.totalGain) + '<span class="unit">元</span></span>' +
+        '<span class="summary-value">' + fmtCompact(r.totalGain) + '<span class="unit">元</span></span>' +
         '<span class="summary-sub">' + (r.totalGain >= 0 ? '📈' : '📉') + ' 收益率 ' + fmtPercent(r.totalReturnRate) + '</span>' +
       '</div>'
     );
@@ -336,7 +371,7 @@
       cards.push(
         '<div class="summary-card">' +
           '<span class="summary-label">累计管理费</span>' +
-          '<span class="summary-value">' + fmtMoney(r.totalFee) + '<span class="unit">元</span></span>' +
+          '<span class="summary-value">' + fmtCompact(r.totalFee) + '<span class="unit">元</span></span>' +
           '<span class="summary-sub">按 ' + r.feeRate + '% / 年 扣除</span>' +
         '</div>'
       );
@@ -348,7 +383,7 @@
           '<div class="summary-card highlight">' +
             '<span class="summary-label">🎯 目标达成</span>' +
             '<span class="summary-value">已达成</span>' +
-            '<span class="summary-sub">初始本金即满足 ' + fmtMoney(r.target) + ' 元</span>' +
+            '<span class="summary-sub">初始本金即满足 ' + fmtCompact(r.target) + ' 元</span>' +
           '</div>'
         );
       } else if (r.targetYear != null) {
@@ -356,7 +391,7 @@
           '<div class="summary-card highlight">' +
             '<span class="summary-label">🎯 目标达成</span>' +
             '<span class="summary-value">第 ' + r.targetYear + '<span class="unit">年</span></span>' +
-            '<span class="summary-sub">目标 ' + fmtMoney(r.target) + ' 元</span>' +
+            '<span class="summary-sub">目标 ' + fmtCompact(r.target) + ' 元</span>' +
           '</div>'
         );
       } else {
@@ -364,7 +399,7 @@
           '<div class="summary-card warn">' +
             '<span class="summary-label">🎯 目标未达成</span>' +
             '<span class="summary-value">—</span>' +
-            '<span class="summary-sub">' + r.years + ' 年内未达 ' + fmtMoney(r.target) + ' 元</span>' +
+            '<span class="summary-sub">' + r.years + ' 年内未达 ' + fmtCompact(r.target) + ' 元</span>' +
           '</div>'
         );
       }
@@ -527,22 +562,40 @@
 
   /* ============ 明细表 ============ */
   function renderSchedule(r) {
-    var rows = r.rows;
-    var html = '';
-    for (var i = 1; i < rows.length; i++) {
-      var row = rows[i];
-      html += '<tr>';
-      html += '<td>第 ' + row.year + ' 年</td>';
-      html += '<td>' + fmtMoney2(row.yearInvest) + '</td>';
-      html += '<td>' + fmtMoney2(row.cumInvested) + '</td>';
-      html += '<td class="gain">' + (row.yearGain >= 0 ? '+' : '') + fmtMoney2(row.yearGain) + '</td>';
-      html += '<td class="gain">' + (row.cumGain >= 0 ? '+' : '') + fmtMoney2(row.cumGain) + '</td>';
-      html += '<td class="fee">' + (row.yearFee > 0 ? '-' + fmtMoney2(row.yearFee) : '—') + '</td>';
-      html += '<td class="asset">' + fmtMoney2(row.totalAsset) + '</td>';
-      html += '<td class="real">' + fmtMoney2(row.realAsset) + '</td>';
-      html += '</tr>';
+    var isYearly = state.viewMode === 'yearly';
+    
+    if (isYearly) {
+      scheduleHead.innerHTML = '<tr><th>年末</th><th>本年投入</th><th>累计本金</th><th>本年收益</th><th>累计收益</th><th>本年管理费</th><th>年末总资产</th><th>通胀调整后</th></tr>';
+      var html = '';
+      for (var i = 1; i < r.rows.length; i++) {
+        var row = r.rows[i];
+        html += '<tr>';
+        html += '<td>第 ' + row.year + ' 年</td>';
+        html += '<td>' + fmtMoney2(row.yearInvest) + '</td>';
+        html += '<td>' + fmtMoney2(row.cumInvested) + '</td>';
+        html += '<td class="gain">' + (row.yearGain >= 0 ? '+' : '') + fmtMoney2(row.yearGain) + '</td>';
+        html += '<td class="gain">' + (row.cumGain >= 0 ? '+' : '') + fmtMoney2(row.cumGain) + '</td>';
+        html += '<td class="fee">' + (row.yearFee > 0 ? '-' + fmtMoney2(row.yearFee) : '—') + '</td>';
+        html += '<td class="asset">' + fmtMoney2(row.totalAsset) + '</td>';
+        html += '<td class="real">' + fmtMoney2(row.realAsset) + '</td>';
+        html += '</tr>';
+      }
+      scheduleBody.innerHTML = html;
+    } else {
+      // 按月
+      scheduleHead.innerHTML = '<tr><th>月份</th><th>所属年</th><th>本月定投</th><th>本月管理费</th><th>月末总资产</th></tr>';
+      var html2 = '';
+      r.monthlyRows.forEach(function(row) {
+        html2 += '<tr>';
+        html2 += '<td>第 ' + row.month + ' 月</td>';
+        html2 += '<td>第 ' + row.year + ' 年</td>';
+        html2 += '<td>' + fmtMoney2(row.invest) + '</td>';
+        html2 += '<td class="fee">' + (row.fee > 0 ? '-' + fmtMoney2(row.fee) : '—') + '</td>';
+        html2 += '<td class="asset">' + fmtMoney2(row.totalAsset) + '</td>';
+        html2 += '</tr>';
+      });
+      scheduleBody.innerHTML = html2;
     }
-    scheduleBody.innerHTML = html;
   }
 
   /* ============ Tooltip ============ */
@@ -586,38 +639,76 @@
     chartTooltip.style.top = top + 'px';
   }
 
+  /* ============ 复制报告 ============ */
+  function copyReport() {
+    var r = state.result;
+    if (!r) return;
+    
+    var text = '【投资复利计算报告】\n';
+    text += '------------------------\n';
+    text += '初始本金：' + fmtMoney(r.P0) + ' 元\n';
+    if (r.monthlyInvest > 0) {
+      text += '定投计划：每月定投 ' + fmtMoney(r.monthlyInvest) + ' 元\n';
+    }
+    text += '年化收益率：' + r.annualRate + '%\n';
+    text += '投资年限：' + r.years + ' 年\n';
+    if (r.inflation > 0) {
+      text += '通胀率：' + r.inflation + '%\n';
+    }
+    text += '------------------------\n';
+    text += '总投入本金：' + fmtMoney(r.totalInvested) + ' 元\n';
+    text += '最终资产：' + fmtMoney(r.FV) + ' 元\n';
+    text += '总收益：' + fmtMoney(r.totalGain) + ' 元\n';
+    text += '总收益率：' + fmtPercent(r.totalReturnRate) + '\n';
+    if (isFinite(r.irr)) {
+      text += '年化收益率(IRR)：' + fmtPercent(r.irr * 100) + '\n';
+    }
+    if (r.target > 0) {
+      if (r.targetYear != null) {
+        text += '达成 ' + fmtMoney(r.target) + ' 元目标：第 ' + r.targetYear + ' 年\n';
+      } else {
+        text += '达成 ' + fmtMoney(r.target) + ' 元目标：' + r.years + ' 年内未达成\n';
+      }
+    }
+    text += '------------------------\n';
+    text += '由【工具站】生成';
+
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(text).then(function() {
+        // showToast('✅ 报告已复制');
+      });
+    }
+  }
+
   /* ============ CSV 导出 ============ */
   function exportCSV() {
     if (!state.result) return;
     var r = state.result;
+    var isYearly = state.viewMode === 'yearly';
 
     var lines = [];
-    lines.push('年份,本年投入(元),累计本金(元),本年收益(元),累计收益(元),本年管理费(元),年末总资产(元),通胀调整后(元)');
-
-    lines.push([
-      0, '0.00',
-      r.rows[0].cumInvested.toFixed(2),
-      '0.00', '0.00', '0.00',
-      r.rows[0].totalAsset.toFixed(2),
-      r.rows[0].realAsset.toFixed(2)
-    ].join(','));
-
-    for (var i = 1; i < r.rows.length; i++) {
-      var row = r.rows[i];
-      lines.push([
-        row.year,
-        row.yearInvest.toFixed(2),
-        row.cumInvested.toFixed(2),
-        row.yearGain.toFixed(2),
-        row.cumGain.toFixed(2),
-        row.yearFee.toFixed(2),
-        row.totalAsset.toFixed(2),
-        row.realAsset.toFixed(2)
-      ].join(','));
+    if (isYearly) {
+      lines.push('年份,本年投入(元),累计本金(元),本年收益(元),累计收益(元),本年管理费(元),年末总资产(元),通胀调整后(元)');
+      lines.push([0, '0.00', r.rows[0].cumInvested.toFixed(2), '0.00', '0.00', '0.00', r.rows[0].totalAsset.toFixed(2), r.rows[0].realAsset.toFixed(2)].join(','));
+      for (var i = 1; i < r.rows.length; i++) {
+        var row = r.rows[i];
+        lines.push([
+          row.year, row.yearInvest.toFixed(2), row.cumInvested.toFixed(2),
+          row.yearGain.toFixed(2), row.cumGain.toFixed(2), row.yearFee.toFixed(2),
+          row.totalAsset.toFixed(2), row.realAsset.toFixed(2)
+        ].join(','));
+      }
+    } else {
+      lines.push('月份,所属年份,本月定投(元),本月管理费(元),月末总资产(元)');
+      r.monthlyRows.forEach(function(row) {
+        lines.push([
+          row.month, row.year, row.invest.toFixed(2), row.fee.toFixed(2), row.totalAsset.toFixed(2)
+        ].join(','));
+      });
     }
 
     lines.push('');
-    lines.push('汇总');
+    lines.push('【汇总】');
     lines.push('初始本金(元),' + r.P0.toFixed(2));
     lines.push('总投入本金(元),' + r.totalInvested.toFixed(2));
     lines.push('最终资产(元),' + r.FV.toFixed(2));
@@ -640,14 +731,12 @@
     var blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
 
     var d = new Date();
-    var ts = d.getFullYear()
-      + String(d.getMonth() + 1).padStart(2, '0')
-      + String(d.getDate()).padStart(2, '0');
+    var ts = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
 
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url;
-    a.download = 'investment-' + ts + '.csv';
+    a.download = 'investment-' + ts + (isYearly ? '-yearly.csv' : '-monthly.csv');
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -683,6 +772,12 @@
     scaleBtn.textContent = state.chartScale === 'linear' ? '切换对数坐标' : '切换线性坐标';
   }
 
+  function applyViewUI() {
+    Array.prototype.forEach.call(viewSeg.children, function (b) {
+      b.classList.toggle('active', b.dataset.value === state.viewMode);
+    });
+  }
+
   /* ============ 事件绑定 ============ */
   freqSeg.addEventListener('click', function (e) {
     var btn = e.target.closest('button[data-value]');
@@ -690,6 +785,14 @@
     state.freq = btn.dataset.value;
     applyFreqUI();
     calculate();
+  });
+
+  viewSeg.addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-value]');
+    if (!btn) return;
+    state.viewMode = btn.dataset.value;
+    applyViewUI();
+    if (state.result) renderSchedule(state.result);
   });
 
   if (presetRow) {
@@ -735,6 +838,15 @@
 
   calcBtn.addEventListener('click', calculate);
   exportBtn.addEventListener('click', exportCSV);
+  copyReportBtn.addEventListener('click', function() {
+    copyReport();
+    // 简易 toast
+    var toast = document.createElement('div');
+    toast.textContent = '✅ 报告已复制到剪贴板';
+    toast.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:rgba(61,50,38,0.95);color:#fff;padding:8px 16px;border-radius:6px;z-index:9999;font-size:0.85rem;';
+    document.body.appendChild(toast);
+    setTimeout(function() { document.body.removeChild(toast); }, 1800);
+  });
 
   resetBtn.addEventListener('click', function () {
     if (!confirm('重置所有输入？')) return;
@@ -753,12 +865,14 @@
     state.freq = 'monthly';
     state.showScenario = false;
     state.chartScale = 'linear';
+    state.viewMode = 'yearly';
     state.hoverIdx = null;
     state.result = null;
 
     applyFreqUI();
     applyScenarioUI();
     applyScaleUI();
+    applyViewUI();
 
     resultSection.hidden = true;
     chartTooltip.hidden = true;
@@ -821,7 +935,8 @@
         delta: scenarioDeltaEl.value,
         scen: state.showScenario ? 1 : 0,
         freq: state.freq,
-        scale: state.chartScale
+        scale: state.chartScale,
+        view: state.viewMode
       }));
     } catch (e) { /* ignore */ }
   }
@@ -844,6 +959,7 @@
       if (data.scen) state.showScenario = true;
       if (data.freq && ['monthly', 'yearly', 'once'].indexOf(data.freq) >= 0) state.freq = data.freq;
       if (data.scale === 'log') state.chartScale = 'log';
+      if (data.view === 'monthly') state.viewMode = 'monthly';
     } catch (e) { /* ignore */ }
   }
 
@@ -864,6 +980,7 @@
         sp.set('delta', scenarioDeltaEl.value);
       }
       if (state.freq !== 'monthly') sp.set('freq', state.freq);
+      if (state.viewMode !== 'yearly') sp.set('view', state.viewMode);
       var qs = sp.toString();
       var url = location.pathname + (qs ? '?' + qs : '') + location.hash;
       history.replaceState(null, '', url);
@@ -892,6 +1009,7 @@
       if (sp.get('scen') === '1') state.showScenario = true;
       var f = sp.get('freq');
       if (f && ['monthly', 'yearly', 'once'].indexOf(f) >= 0) state.freq = f;
+      if (sp.get('view') === 'monthly') state.viewMode = 'monthly';
       return true;
     } catch (e) { return false; }
   }
@@ -899,8 +1017,11 @@
   /* ============ 初始化 ============ */
   var fromURL = loadFromURL();
   if (!fromURL) loadFromStorage();
+  
   applyFreqUI();
   applyScenarioUI();
   applyScaleUI();
+  applyViewUI();
+  
   calculate();
 })();

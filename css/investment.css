@@ -202,6 +202,8 @@ input[type="range"]::-moz-range-thumb {
 .seg button:last-child { border-right: none; }
 .seg button:hover { background: #f4ead2; }
 .seg button.active { background: #8a5a2b; color: #fdf8ec; }
+.seg.sm { height: 28px; }
+.seg.sm button { font-size: .75rem; padding: 0 12px; }
 
 /* 情景对比 */
 .adv-toggle-row {

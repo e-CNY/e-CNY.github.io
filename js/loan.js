@@ -29,18 +29,17 @@
       btnOk.removeEventListener('click', okHandler);
       btnCancel.removeEventListener('click', cleanup);
     }
-
-    function okHandler() {
-      cleanup();
-      if (onOk) onOk();
-    }
-
+    function okHandler() { cleanup(); if (onOk) onOk(); }
     btnOk.addEventListener('click', okHandler);
     btnCancel.addEventListener('click', cleanup);
   }
 
-  var STORAGE_KEY = 'tool.loan.v2';
+  var STORAGE_KEY = 'tool.loan.v3';
   var PAGE_SIZE = 12;
+
+  // Decimal.js 引入
+  var D = window.Decimal || function(v) { return { plus:function(){return this;}, minus:function(){return this;}, times:function(){return this;}, dividedBy:function(){return this;}, toNumber:function(){return 0;}, gt:function(){return false;}, isZero:function(){return true;} }; };
+  var N = window.numeral || function(v) { return { format: function() { return String(v); } }; };
 
   /* ============ DOM ============ */
   var loanTypeSeg      = document.getElementById('loanTypeSeg');
@@ -48,7 +47,7 @@
   var prepayModeSeg    = document.getElementById('prepayModeSeg');
   var singleFields     = document.getElementById('singleLoanFields');
   var combinedFields   = document.getElementById('combinedFields');
-  var prepayDetails    = document.getElementById('prepayDetails');
+  var prepayDetails    = document.getElementById('advancedOptions');
   var loanAmountEl     = document.getElementById('loanAmount');
   var annualRateEl     = document.getElementById('annualRate');
   var loanTermEl       = document.getElementById('loanTerm');
@@ -73,6 +72,10 @@
   var prevPageBtn      = document.getElementById('prevPageBtn');
   var nextPageBtn      = document.getElementById('nextPageBtn');
   var pageInfoEl       = document.getElementById('pageInfo');
+  
+  // LPR 相关
+  var lprBaseEl        = document.getElementById('lprBase');
+  var lprBpEl          = document.getElementById('lprBp');
 
   /* ============ 状态 ============ */
   var state = {
@@ -82,7 +85,7 @@
     scheduleView: 'monthly',
     schedulePage: 1,
     result: null,
-    chartPoints: [] // 用于存放图表坐标，方便交互
+    chartPoints: []
   };
 
   function clamp(v, min, max) {
@@ -93,44 +96,74 @@
     var v = parseFloat(el.value);
     return isNaN(v) ? fallback : v;
   }
+  
+  // 使用 numeral.js 格式化金额
   function fmtMoney(n) {
     if (!isFinite(n)) return '0';
-    return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return N(n).format('0,0');
   }
   function fmtMoney2(n) {
     if (!isFinite(n)) return '0.00';
-    return n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return N(n).format('0,0.00');
+  }
+  function fmtCompact(n) {
+    if (!isFinite(n)) return '0';
+    return N(n).format('0.0a').replace('b', '十亿').replace('m', '百万').replace('k', '千');
   }
 
-  /* ============ 核心算法 ============ */
-  function calcEqualPayment(principal, annualRate, months) {
-    var r = annualRate / 100 / 12;
-    if (r === 0) {
-      var m = principal / months;
+  /* ============ 核心算法 (Decimal.js) ============ */
+  function calcEqualPayment(principalNum, annualRateNum, months) {
+    var principal = new D(principalNum);
+    var annualRate = new D(annualRateNum);
+    var monthsD = new D(months);
+    
+    var r = annualRate.dividedBy(100).dividedBy(12); // 月利率
+    if (r.isZero()) {
+      var m = principal.dividedBy(monthsD);
       return buildScheduleFlat(principal, m, 0, months);
     }
-    var payment = principal * r * Math.pow(1 + r, months) / (Math.pow(1 + r, months) - 1);
+    
+    // 公式: P * r * (1+r)^n / ((1+r)^n - 1)
+    var pow = r.plus(1).pow(months);
+    var payment = principal.times(r).times(pow).dividedBy(pow.minus(1));
+    
     return buildScheduleEqualPayment(principal, r, months, payment);
   }
 
   function buildScheduleEqualPayment(principal, r, months, payment) {
     var rows = [];
     var balance = principal;
-    var totalInterest = 0;
+    var totalInterest = new D(0);
+    
     for (var i = 1; i <= months; i++) {
-      var interest = balance * r;
-      var principalPart = payment - interest;
+      var interest = balance.times(r);
+      var principalPart = payment.minus(interest);
+      
       if (i === months) {
         principalPart = balance;
-        payment = principalPart + interest;
+        payment = principalPart.plus(interest);
       }
-      balance = Math.max(0, balance - principalPart);
-      totalInterest += interest;
+      
+      balance = balance.minus(principalPart);
+      if (balance.lt(0)) balance = new D(0);
+      
+      totalInterest = totalInterest.plus(interest);
+      
       rows.push({
-        month: i, payment: payment, principal: principalPart, interest: interest, balance: balance
+        month: i, 
+        payment: payment.toNumber(), 
+        principal: principalPart.toNumber(), 
+        interest: interest.toNumber(), 
+        balance: balance.toNumber()
       });
     }
-    return { rows: rows, totalPayment: principal + totalInterest, totalInterest: totalInterest, firstPayment: rows[0].payment };
+    
+    return { 
+      rows: rows, 
+      totalPayment: principal.plus(totalInterest).toNumber(), 
+      totalInterest: totalInterest.toNumber(), 
+      firstPayment: rows[0].payment 
+    };
   }
 
   function buildScheduleFlat(principal, monthlyPayment, interestRate, months) {
@@ -138,75 +171,90 @@
     var balance = principal;
     for (var i = 1; i <= months; i++) {
       var principalPart = i === months ? balance : monthlyPayment;
-      balance = Math.max(0, balance - principalPart);
+      balance = balance.minus(principalPart);
       rows.push({
-        month: i, payment: principalPart, principal: principalPart, interest: 0, balance: balance
+        month: i, payment: principalPart.toNumber(), principal: principalPart.toNumber(), interest: 0, balance: Math.max(0, balance.toNumber())
       });
     }
-    return { rows: rows, totalPayment: principal, totalInterest: 0, firstPayment: monthlyPayment };
+    return { rows: rows, totalPayment: principal.toNumber(), totalInterest: 0, firstPayment: monthlyPayment.toNumber() };
   }
 
-  function calcEqualPrincipal(principal, annualRate, months) {
-    var r = annualRate / 100 / 12;
-    var monthlyPrincipal = principal / months;
+  function calcEqualPrincipal(principalNum, annualRateNum, months) {
+    var principal = new D(principalNum);
+    var annualRate = new D(annualRateNum);
+    var monthsD = new D(months);
+    
+    var r = annualRate.dividedBy(100).dividedBy(12);
+    var monthlyPrincipal = principal.dividedBy(monthsD);
     var rows = [];
     var balance = principal;
-    var totalInterest = 0;
+    var totalInterest = new D(0);
+    
     for (var i = 1; i <= months; i++) {
-      var interest = balance * r;
-      var payment = monthlyPrincipal + interest;
-      balance = Math.max(0, balance - monthlyPrincipal);
-      totalInterest += interest;
+      var interest = balance.times(r);
+      var payment = monthlyPrincipal.plus(interest);
+      balance = balance.minus(monthlyPrincipal);
+      
+      if (balance.lt(0)) balance = new D(0);
+      totalInterest = totalInterest.plus(interest);
+      
       rows.push({
-        month: i, payment: payment, principal: monthlyPrincipal, interest: interest, balance: balance
+        month: i, payment: payment.toNumber(), principal: monthlyPrincipal.toNumber(), interest: interest.toNumber(), balance: balance.toNumber()
       });
     }
     return {
-      rows: rows, totalPayment: principal + totalInterest, totalInterest: totalInterest,
-      firstPayment: rows[0].payment, lastPayment: rows[months - 1].payment
+      rows: rows, 
+      totalPayment: principal.plus(totalInterest).toNumber(), 
+      totalInterest: totalInterest.toNumber(),
+      firstPayment: rows[0].payment, 
+      lastPayment: rows[months - 1].payment
     };
   }
 
-  function applyPrepayment(result, prepayMonth, prepayAmount, mode, annualRate, totalMonths) {
-    if (!prepayMonth || !prepayAmount || prepayAmount <= 0) return result;
+  function applyPrepayment(result, prepayMonth, prepayAmountNum, mode, annualRateNum, totalMonths) {
+    if (!prepayMonth || !prepayAmountNum || prepayAmountNum <= 0) return result;
     var rows = result.rows;
     if (prepayMonth > rows.length) return result;
 
-    var r = annualRate / 100 / 12;
+    var prepayAmount = new D(prepayAmountNum);
+    var annualRate = new D(annualRateNum);
+    var r = annualRate.dividedBy(100).dividedBy(12);
     var prepayIdx = prepayMonth - 1;
     var rowAtPrepay = rows[prepayIdx];
-    var balanceAfter = rowAtPrepay.balance;
+    var balanceAfter = new D(rowAtPrepay.balance);
 
-    if (prepayAmount >= balanceAfter) {
+    if (prepayAmount.gte(balanceAfter)) {
       var newRows = rows.slice(0, prepayIdx + 1);
       newRows[prepayIdx] = Object.assign({}, newRows[prepayIdx], {
-        payment: newRows[prepayIdx].payment + balanceAfter,
-        principal: newRows[prepayIdx].principal + balanceAfter,
+        payment: newRows[prepayIdx].payment + balanceAfter.toNumber(),
+        principal: newRows[prepayIdx].principal + balanceAfter.toNumber(),
         balance: 0
       });
       return rebuildResult(newRows, result);
     }
 
-    var remainingBalance = balanceAfter - prepayAmount;
+    var remainingBalance = balanceAfter.minus(prepayAmount);
 
     if (mode === 'reduce_term') {
-      var currentPayment = result.firstPayment;
+      var currentPayment = new D(result.firstPayment);
       var newRows = rows.slice(0, prepayIdx + 1);
       newRows[prepayIdx] = Object.assign({}, newRows[prepayIdx], {
-        payment: newRows[prepayIdx].payment + prepayAmount,
-        principal: newRows[prepayIdx].principal + prepayAmount,
-        balance: remainingBalance
+        payment: newRows[prepayIdx].payment + prepayAmount.toNumber(),
+        principal: newRows[prepayIdx].principal + prepayAmount.toNumber(),
+        balance: remainingBalance.toNumber()
       });
+      
       var bal = remainingBalance;
       var m = prepayMonth;
-      while (bal > 0.01 && m < totalMonths * 2) {
+      while (bal.gt(0.01) && m < totalMonths * 2) {
         m++;
-        var interest = bal * r;
-        var principalPart = currentPayment - interest;
-        if (principalPart <= 0 || principalPart > bal) principalPart = bal;
-        bal = Math.max(0, bal - principalPart);
+        var interest = bal.times(r);
+        var principalPart = currentPayment.minus(interest);
+        if (principalPart.lte(0) || principalPart.gt(bal)) principalPart = bal;
+        bal = bal.minus(principalPart);
+        
         newRows.push({
-          month: m, payment: principalPart + interest, principal: principalPart, interest: interest, balance: bal
+          month: m, payment: principalPart.plus(interest).toNumber(), principal: principalPart.toNumber(), interest: interest.toNumber(), balance: Math.max(0, bal.toNumber())
         });
       }
       return rebuildResult(newRows, result);
@@ -215,31 +263,40 @@
       if (remainingMonths <= 0) {
         var newRows2 = rows.slice(0, prepayIdx + 1);
         newRows2[prepayIdx] = Object.assign({}, newRows2[prepayIdx], {
-          payment: newRows2[prepayIdx].payment + remainingBalance,
-          principal: newRows2[prepayIdx].principal + remainingBalance,
+          payment: newRows2[prepayIdx].payment + remainingBalance.toNumber(),
+          principal: newRows2[prepayIdx].principal + remainingBalance.toNumber(),
           balance: 0
         });
         return rebuildResult(newRows2, result);
       }
-      var newPayment = r === 0 ? remainingBalance / remainingMonths : remainingBalance * r * Math.pow(1 + r, remainingMonths) / (Math.pow(1 + r, remainingMonths) - 1);
+      
+      var rmD = new D(remainingMonths);
+      var newPayment = r.isZero() ? remainingBalance.dividedBy(rmD) : remainingBalance.times(r).times(r.plus(1).pow(remainingMonths)).dividedBy(r.plus(1).pow(remainingMonths).minus(1));
 
       var newRows3 = rows.slice(0, prepayIdx + 1);
       newRows3[prepayIdx] = Object.assign({}, newRows3[prepayIdx], {
-        payment: newRows3[prepayIdx].payment + prepayAmount,
-        principal: newRows3[prepayIdx].principal + prepayAmount,
-        balance: remainingBalance
+        payment: newRows3[prepayIdx].payment + prepayAmount.toNumber(),
+        principal: newRows3[prepayIdx].principal + prepayAmount.toNumber(),
+        balance: remainingBalance.toNumber()
       });
+      
       var bal3 = remainingBalance;
+      var curPayment = newPayment;
+      
       for (var k = 1; k <= remainingMonths; k++) {
-        var interest3 = bal3 * r;
-        var principalPart3 = newPayment - interest3;
+        var interest3 = bal3.times(r);
+        var principalPart3 = curPayment.minus(interest3);
+        
         if (k === remainingMonths) {
           principalPart3 = bal3;
-          newPayment = principalPart3 + interest3;
+          curPayment = principalPart3.plus(interest3);
         }
-        bal3 = Math.max(0, bal3 - principalPart3);
+        
+        bal3 = bal3.minus(principalPart3);
+        if (bal3.lt(0)) bal3 = new D(0);
+        
         newRows3.push({
-          month: prepayMonth + k, payment: newPayment, principal: principalPart3, interest: interest3, balance: bal3
+          month: prepayMonth + k, payment: curPayment.toNumber(), principal: principalPart3.toNumber(), interest: interest3.toNumber(), balance: bal3.toNumber()
         });
       }
       return rebuildResult(newRows3, result);
@@ -247,20 +304,61 @@
   }
 
   function rebuildResult(rows, original) {
-    var totalInterest = 0, totalPayment = 0;
+    var totalInterest = new D(0), totalPayment = new D(0);
     rows.forEach(function (r) {
-      totalInterest += r.interest;
-      totalPayment += r.payment;
+      totalInterest = totalInterest.plus(new D(r.interest));
+      totalPayment = totalPayment.plus(new D(r.payment));
     });
     return {
-      rows: rows, totalPayment: totalPayment, totalInterest: totalInterest,
+      rows: rows, 
+      totalPayment: totalPayment.toNumber(), 
+      totalInterest: totalInterest.toNumber(),
       firstPayment: rows[0] ? rows[0].payment : 0,
       lastPayment: rows[rows.length - 1] ? rows[rows.length - 1].payment : 0
     };
   }
 
+  function calcBiweekly(principal, rate, months) {
+    var biweeks = months * 26 / 12; // 总期数
+    var r = rate / 100 / 26; // 双周利率
+    if (r === 0) return buildScheduleFlat(new D(principal), new D(principal).dividedBy(biweeks), 0, biweeks);
+    
+    var P = new D(principal);
+    var n = new D(biweeks);
+    var rr = new D(r);
+    
+    var pow = rr.plus(1).pow(n.toNumber());
+    var payment = P.times(rr).times(pow).dividedBy(pow.minus(1));
+    
+    // 为了展示统一，这里简单的将双周转换成等值的按月展示
+    var result = buildScheduleEqualPayment(P, rr, n.toNumber(), payment);
+    result.rows.forEach(function(row) {
+        row.month = Math.ceil(row.month / 26 * 12);
+    });
+    // 去重（同一个月的双周合并）
+    var monthlyRows = [];
+    var currentMonth = 0;
+    result.rows.forEach(function(row) {
+        if (row.month === currentMonth) {
+            var prev = monthlyRows[monthlyRows.length - 1];
+            prev.payment += row.payment;
+            prev.principal += row.principal;
+            prev.interest += row.interest;
+            prev.balance = row.balance;
+        } else {
+            currentMonth = row.month;
+            monthlyRows.push(Object.assign({}, row));
+        }
+    });
+    return rebuildResult(monthlyRows, result);
+  }
+
   function calcSingleLoan(principal, rate, months, method, prepayMonth, prepayAmount, prepayMode) {
-    var result = method === 'equal_payment' ? calcEqualPayment(principal, rate, months) : calcEqualPrincipal(principal, rate, months);
+    var result;
+    if (method === 'equal_payment') result = calcEqualPayment(principal, rate, months);
+    else if (method === 'equal_principal') result = calcEqualPrincipal(principal, rate, months);
+    else result = calcBiweekly(principal, rate, months);
+
     if (prepayMonth && prepayAmount > 0) {
       result = applyPrepayment(result, prepayMonth, prepayAmount, prepayMode, rate, months);
     }
@@ -268,13 +366,12 @@
   }
 
   function calcCombined(commercialAmount, commercialRate, fundAmount, fundRate, months, method, prepayMonth, prepayAmount, prepayMode) {
-    // 组合贷款提前还款金额按商贷和公积金贷款余额的比例分配
     var cPrepay = prepayAmount || 0;
     var fPrepay = 0;
 
     if (prepayAmount > 0 && (commercialAmount > 0 || fundAmount > 0)) {
-      var cResBase = method === 'equal_payment' ? calcEqualPayment(commercialAmount, commercialRate, months) : calcEqualPrincipal(commercialAmount, commercialRate, months);
-      var fResBase = method === 'equal_payment' ? calcEqualPayment(fundAmount, fundRate, months) : calcEqualPrincipal(fundAmount, fundRate, months);
+      var cResBase = calcSingleLoan(commercialAmount, commercialRate, months, method, 0, 0, '');
+      var fResBase = calcSingleLoan(fundAmount, fundRate, months, method, 0, 0, '');
       
       var cP = prepayMonth - 1;
       var cBal = cResBase.rows[cP] ? cResBase.rows[cP].balance : 0;
@@ -312,6 +409,9 @@
     var prepayMonth = parseFloat(prepayMonthEl.value);
     var prepayAmount = parseFloat(prepayAmountEl.value);
 
+    // 计算默认的等额本息作为参考
+    var defaultResult;
+    
     if (state.loanType === 'combined') {
       var cAmount = clamp(num(commercialAmountEl, 700000), 1000, 1e8);
       var cRate = clamp(num(commercialRateEl, 3.5), 0.01, 30);
@@ -321,6 +421,7 @@
       var months = term * 12;
 
       result = calcCombined(cAmount, cRate, fAmount, fRate, months, state.repayMethod, prepayMonth, prepayAmount, state.prepayMode);
+      defaultResult = calcCombined(cAmount, cRate, fAmount, fRate, months, 'equal_payment', 0, 0, '');
     } else {
       var amount = clamp(num(loanAmountEl, 1000000), 1000, 1e8);
       var rate = clamp(num(annualRateEl, 3.5), 0.01, 30);
@@ -328,9 +429,11 @@
       var months2 = term2 * 12;
 
       result = calcSingleLoan(amount, rate, months2, state.repayMethod, prepayMonth, prepayAmount, state.prepayMode);
+      defaultResult = calcSingleLoan(amount, rate, months2, 'equal_payment', 0, 0, '');
     }
 
     state.result = result;
+    state.defaultResult = defaultResult;
     state.schedulePage = 1;
     render();
     saveState();
@@ -346,11 +449,14 @@
     var termStr = years + ' 年' + (remainMonths > 0 ? ' ' + remainMonths + ' 个月' : '');
     var isEqualPrincipal = state.repayMethod === 'equal_principal';
 
+    var savedInterest = state.defaultResult ? state.defaultResult.totalInterest - r.totalInterest : 0;
+    var savedStr = savedInterest > 1 ? '<span class="saving-text">(省息 ' + fmtCompact(savedInterest) + ')</span>' : '';
+
     summaryGrid.innerHTML = [
       '<div class="summary-card primary">',
         '<span class="summary-label">' + (isEqualPrincipal ? '首月月供' : '每月月供') + '</span>',
-        '<span class="summary-value">' + fmtMoney(r.firstPayment) + '<span class="unit">元</span></span>',
-        '<span class="summary-sub">' + (isEqualPrincipal ? '逐月递减' : '固定不变') + '</span>',
+        '<span class="summary-value">' + fmtMoney2(r.firstPayment) + '<span class="unit">元</span></span>',
+        '<span class="summary-sub">' + (isEqualPrincipal ? '逐月递减' : (state.repayMethod === 'biweekly' ? '双周供合并值' : '固定不变')) + '</span>',
       '</div>',
       '<div class="summary-card">',
         '<span class="summary-label">总还款额</span>',
@@ -359,8 +465,8 @@
       '</div>',
       '<div class="summary-card">',
         '<span class="summary-label">总利息</span>',
-        '<span class="summary-value">' + fmtMoney(r.totalInterest) + '<span class="unit">元</span></span>',
-        '<span class="summary-sub">利息占比 ' + (r.totalInterest / r.totalPayment * 100).toFixed(1) + '%</span>',
+        '<span class="summary-value" style="color:#c0392b;">' + fmtMoney(r.totalInterest) + '<span class="unit">元</span></span>',
+        '<span class="summary-sub">利息占比 ' + (r.totalInterest / r.totalPayment * 100).toFixed(1) + '% ' + savedStr + '</span>',
       '</div>',
       '<div class="summary-card">',
         '<span class="summary-label">实际还款期数</span>',
@@ -412,7 +518,6 @@
     var xPos = function (idx) { return padding.left + (idx / (points.length - 1 || 1)) * chartW; };
     var yPos = function (val) { return padding.top + chartH - (val / maxY) * chartH; };
 
-    // 保存坐标用于交互
     state.chartPoints = points.map(function(p, idx) {
       return { x: xPos(idx), y: yPos(p.balance), data: p };
     });
@@ -424,7 +529,7 @@
       ctx.beginPath(); ctx.moveTo(padding.left, y); ctx.lineTo(w - padding.right, y); ctx.stroke();
       ctx.fillStyle = '#a0947c'; ctx.font = '10px sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
       var val = maxY * (1 - g / 4);
-      ctx.fillText(val >= 1e4 ? (val / 1e4).toFixed(0) + '万' : Math.round(val), padding.left - 8, y);
+      ctx.fillText(val >= 1e4 ? N(val).format('0.0a') : Math.round(val), padding.left - 8, y);
     }
 
     ctx.fillStyle = '#a0947c'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
@@ -634,6 +739,22 @@
     renderSchedule();
   });
 
+  // LPR 联动
+  function updateRateFromLPR() {
+    var base = parseFloat(lprBaseEl.value);
+    if (isNaN(base)) return;
+    var bp = parseFloat(lprBpEl.value) || 0;
+    var finalRate = base + (bp / 100);
+    
+    if (state.loanType === 'combined') {
+      commercialRateEl.value = finalRate.toFixed(2);
+    } else if (state.loanType === 'commercial') {
+      annualRateEl.value = finalRate.toFixed(2);
+    }
+  }
+  lprBaseEl.addEventListener('change', updateRateFromLPR);
+  lprBpEl.addEventListener('input', updateRateFromLPR);
+
   calcBtn.addEventListener('click', calculate);
   resetBtn.addEventListener('click', function () {
     confirmAction('恢复默认', '确定要将所有输入恢复为默认值吗？', function() {
@@ -641,6 +762,7 @@
       commercialAmountEl.value = '700000'; commercialRateEl.value = '3.5';
       fundAmountEl.value = '300000'; fundRateEl.value = '2.85';
       prepayMonthEl.value = ''; prepayAmountEl.value = '';
+      lprBaseEl.value = ''; lprBpEl.value = '0';
       resultSection.hidden = true; state.result = null;
       showToast('已恢复默认设置');
     });
@@ -671,5 +793,5 @@
 
   /* ============ 初始化 ============ */
   loadState();
-  calculate(); // 自动执行一次计算
+  calculate(); 
 })();
