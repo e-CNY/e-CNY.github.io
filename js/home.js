@@ -107,7 +107,7 @@
 
     // === 10. 硬件 ===
     { name: '外设与硬件测试', emoji: '⌨️', desc: '键盘/鼠标/屏幕坏点/音视频摄像头全能诊断', href: 'tools/hardware-test/index.html', category: '硬件' },
-    { name: '硬件串口调试器', emoji: '🔌', desc: 'Chrome/Edge直连Arduino·ESP32·无需安装客户端', href: 'tools/serial-tool/index.html', category: '硬件' },
+    { name: '硬件串口调试器', emoji: '🔌', desc: 'Chrome/Edge连Arduino·ESP32无需安装客户端', href: 'tools/serial-tool/index.html', category: '硬件' },
 
     // === 11. 趣味 ===
     { name: '幸运抽奖大转盘', emoji: '🎡', desc: '输入名单 · 一键抽奖 · 多人抽取', href: 'tools/wheel/index.html', category: '趣味' },
