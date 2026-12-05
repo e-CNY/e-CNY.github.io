@@ -23,7 +23,7 @@
 </div>
 
 <main class="wc-app">
-  <!-- 顶栏：语言 + 主题 + 列表 + 成就 -->
+  <!-- 顶栏：语言 + 工具按钮 -->
   <div class="wc-topbar">
     <div class="wc-lang-switch" id="lang-switch">
       <button type="button" class="active" data-lang="en">🇬🇧 英语</button>
@@ -31,8 +31,12 @@
       <button type="button" data-lang="ko">🇰🇷 韩语</button>
     </div>
     <div class="wc-top-actions">
+      <button class="wc-icon-btn" id="btn-global-search" type="button" title="全局搜索（模糊匹配）">🔍</button>
+      <button class="wc-icon-btn" id="btn-shortcuts" type="button" title="快捷键">⌨</button>
+      <button class="wc-icon-btn" id="btn-font-decrease" type="button" title="字号减小">A-</button>
+      <button class="wc-icon-btn" id="btn-font-increase" type="button" title="字号增大">A+</button>
       <button class="wc-icon-btn" id="btn-achv" type="button" title="学习统计与成就">🏆</button>
-<button class="wc-icon-btn" id="btn-list" type="button" title="单词列表">📋</button>
+      <button class="wc-icon-btn" id="btn-list" type="button" title="单词列表">📋</button>
     </div>
   </div>
 
@@ -99,6 +103,9 @@
       <!-- 学习模式展示区 -->
       <div class="wc-learn-def" id="learn-def">—</div>
 
+      <!-- 易混词推荐区（学习模式下显示） -->
+      <div class="wc-similar" id="similar-words" hidden></div>
+
       <!-- 测试模式展示区 -->
       <div class="wc-test-options" id="test-options" hidden></div>
       <div class="wc-test-feedback" id="test-feedback" hidden></div>
@@ -131,6 +138,7 @@
     <div><span>✅ 掌握</span><b id="stat-mastered" style="color:#4caf50;">0</b></div>
     <div><span>❌ 不会</span><b id="stat-unmastered" style="color:#f44336;">0</b></div>
     <div><span>⭐ 收藏</span><b id="stat-fav">0</b></div>
+    <div><span>🎯 本次会话</span><b id="stat-session">—</b></div>
     <div class="wc-stats-grow"></div>
 
     <div class="wc-sound-ctrl">
@@ -157,7 +165,7 @@
         <button class="wc-icon-btn" id="list-close" type="button">✕</button>
       </div>
       <div class="wc-list-filters">
-        <input type="search" id="list-search" placeholder="搜索单词 / 释义…" autocomplete="off">
+        <input type="search" id="list-search" placeholder="模糊搜索单词 / 释义（错字也能搜到）…" autocomplete="off">
         <select id="list-filter">
           <option value="all">全部</option>
           <option value="fav">⭐ 收藏</option>
@@ -168,6 +176,35 @@
       </div>
       <div class="wc-list-count" id="list-count">—</div>
       <div class="wc-list-grid" id="list-grid"></div>
+    </div>
+  </div>
+
+  <!-- 全局搜索面板 -->
+  <div class="wc-global-modal" id="global-modal" hidden>
+    <div class="wc-global-body">
+      <div class="wc-global-head">
+        <h3>🔍 全局模糊搜索</h3>
+        <button class="wc-icon-btn" id="global-close" type="button">✕</button>
+      </div>
+      <div class="wc-global-input-wrap">
+        <span class="wc-global-icon">🔍</span>
+        <input type="search" id="global-input" placeholder="输入单词或释义，支持错字、近似拼写…" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </div>
+      <div class="wc-global-count" id="global-count">全部已加载词库</div>
+      <div class="wc-global-results" id="global-results">
+        <p class="wc-global-empty">输入关键词开始模糊搜索（错字、近似拼写都能找到）</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 快捷键面板 -->
+  <div class="wc-shortcuts-modal" id="shortcuts-modal" hidden>
+    <div class="wc-shortcuts-body">
+      <div class="wc-shortcuts-head">
+        <h3>⌨️ 键盘快捷键</h3>
+        <button class="wc-icon-btn" id="shortcuts-close" type="button">✕</button>
+      </div>
+      <div id="shortcuts-body"></div>
     </div>
   </div>
 
@@ -221,6 +258,8 @@
   <div class="wc-toast" id="toast"></div>
 </main>
 
+<!-- Fuse.js 模糊搜索库（本地已下载） -->
+<script src="../../js/libs/fuse.min.js"></script>
 <script src="../../js/word-card-bank.js"></script>
 <script src="../../js/word-card.js"></script>
 <script src="../../js/traffic-guard.js"></script>
