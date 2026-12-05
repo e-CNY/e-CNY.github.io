@@ -368,7 +368,7 @@ body.theme-dark .tool-page-header a { color: var(--td-accent); }
   font-weight: 600;
 }
 
-/* ---------- 多时区 ---------- */
+/* ---------- 时区 ---------- */
 .td-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
@@ -464,7 +464,7 @@ body.theme-dark .tz-card.is-night {
 /* ---------- 农历 ---------- */
 .lunar-info-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   gap: 10px;
 }
 .lunar-item {
@@ -491,6 +491,39 @@ body.theme-dark .tz-card.is-night {
   font-weight: 700;
   line-height: 1.35;
   word-break: break-word;
+}
+
+/* ---------- 年龄 ---------- */
+.age-progress {
+  margin: 12px 0 4px;
+}
+.age-progress-label {
+  font-size: .78rem;
+  color: var(--td-text-muted);
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.age-progress-bar {
+  width: 100%;
+  height: 10px;
+  background: var(--td-surface-3);
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid var(--td-border);
+}
+.age-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #7ba05b, #d4a05f);
+  border-radius: 999px;
+  transition: width .3s ease;
+}
+.age-progress-pct {
+  font-size: .82rem;
+  color: var(--td-accent);
+  font-weight: 700;
+  margin-top: 4px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- 计时器 ---------- */
@@ -618,6 +651,159 @@ body.theme-dark .tz-card.is-night {
   font-variant-numeric: tabular-nums;
 }
 
+/* ---------- 世界时钟 ---------- */
+.world-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px;
+}
+.world-card {
+  position: relative;
+  background: var(--td-result-bg);
+  border: 1px solid var(--td-result-border);
+  border-radius: 12px;
+  padding: 14px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: box-shadow .2s, transform .1s;
+}
+.world-card:hover {
+  box-shadow: 0 6px 20px rgba(138, 90, 43, .12);
+  transform: translateY(-2px);
+}
+.world-card.is-night {
+  background: linear-gradient(135deg, #2a2418, #15110c);
+  border-color: #4a4030;
+  color: #e8dcc8;
+}
+body.theme-dark .world-card.is-night {
+  background: linear-gradient(135deg, #0d0a06, #050403);
+}
+.world-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.world-card-city {
+  font-size: .92rem;
+  font-weight: 700;
+  color: var(--td-accent);
+}
+.world-card.is-night .world-card-city { color: #d4a05f; }
+.world-card-icon {
+  font-size: 1.1rem;
+}
+.world-card-time {
+  font-family: 'JetBrains Mono', Consolas, monospace;
+  font-size: 1.7rem;
+  font-weight: 800;
+  color: var(--td-text);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.02em;
+  line-height: 1.1;
+  margin: 2px 0;
+}
+.world-card.is-night .world-card-time { color: #f0e6d2; }
+.world-card-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: .74rem;
+  color: var(--td-text-faint);
+}
+.world-card.is-night .world-card-meta { color: #a9b2c3; }
+.world-card-diff {
+  font-size: .72rem;
+  color: var(--td-accent);
+  font-weight: 600;
+  padding-top: 4px;
+  border-top: 1px dashed var(--td-border);
+  margin-top: 4px;
+}
+.world-card.is-night .world-card-diff {
+  color: #d4a05f;
+  border-color: #4a4030;
+}
+
+/* ---------- 时间分析 ---------- */
+.analysis-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.anl-item {
+  background: var(--td-result-bg);
+  border: 1px solid var(--td-result-border);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.anl-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 8px;
+}
+.anl-label {
+  font-size: .86rem;
+  font-weight: 700;
+  color: var(--td-text);
+}
+.anl-pct {
+  font-family: 'JetBrains Mono', Consolas, monospace;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--td-accent);
+  font-variant-numeric: tabular-nums;
+}
+.anl-bar {
+  width: 100%;
+  height: 10px;
+  background: var(--td-surface-3);
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid var(--td-border);
+}
+.anl-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #7ba05b, #d4a05f);
+  border-radius: 999px;
+  transition: width .4s ease;
+}
+.anl-extra {
+  font-size: .76rem;
+  color: var(--td-text-muted);
+  margin-top: 6px;
+}
+.anl-extra b { color: var(--td-accent); }
+
+.analysis-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+.anl-sum-item {
+  background: var(--td-result-bg);
+  border: 1px solid var(--td-result-border);
+  border-radius: 10px;
+  padding: 12px;
+  text-align: center;
+}
+.anl-sum-label {
+  font-size: .72rem;
+  color: var(--td-text-faint);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.anl-sum-value {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--td-accent);
+  font-family: 'JetBrains Mono', Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ---------- Toast ---------- */
 .td-toast {
   position: fixed;
@@ -655,6 +841,8 @@ body.theme-dark .tz-card.is-night {
   .td-result-label { width: 88px; font-size: .78rem; }
   .td-row label { width: 84px; }
   .td-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .world-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .world-card-time { font-size: 1.4rem; }
 }
 
 @media (max-width: 480px) {
@@ -663,4 +851,6 @@ body.theme-dark .tz-card.is-night {
   .td-timer-display { font-size: 2rem; }
   .td-result-row { flex-direction: column; align-items: flex-start; gap: 4px; }
   .td-result-label { width: auto; }
+  .world-grid { grid-template-columns: 1fr 1fr; }
+  .world-card-time { font-size: 1.2rem; }
 }

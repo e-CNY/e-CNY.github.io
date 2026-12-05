@@ -24,8 +24,7 @@
 
 <main class="un-layout">
   <div class="un-toolbar">
-    <div class="un-toolbar-right">
-</div>
+    <div class="un-toolbar-right"></div>
   </div>
 
   <div class="un-grid">
@@ -33,7 +32,7 @@
     <div class="un-card">
       <h2>
         <span>💻 进制转换</span>
-        <span class="un-hint-tag">支持负数 · 超大数</span>
+        <span class="un-hint-tag">Big.js 高精度 · 支持小数</span>
       </h2>
       <div class="un-base-list">
         <div class="un-base-row">
@@ -72,7 +71,7 @@
     <div class="un-card">
       <h2>
         <span>📏 单位换算</span>
-        <span class="un-hint-tag">12 类 · 实时</span>
+        <span class="un-hint-tag">Big.js 零误差 · 实时</span>
       </h2>
       <select id="unit-type" class="un-select"></select>
       <div class="un-row">
@@ -164,11 +163,64 @@
       </div>
       <div class="un-color-list" id="color-list"></div>
     </div>
+
+    <!-- ============ 7. URL 解析与重构 ============ -->
+    <div class="un-card">
+      <h2>
+        <span>🌐 URL 解析与重构</span>
+        <span class="un-hint-tag">uri-js · 实时</span>
+      </h2>
+      <div class="un-row">
+        <input type="text" id="url-input" class="un-input" placeholder="https://example.com/..." value="https://example.com:8080/path/to/page?name=test&id=123#section" autocomplete="off">
+      </div>
+      
+      <div style="font-size: 0.8rem; font-weight: 600; color: var(--un-text-muted); margin-top: 4px;">基础部分</div>
+      <table class="un-url-table" id="url-parts-table"></table>
+
+      <div style="font-size: 0.8rem; font-weight: 600; color: var(--un-text-muted); margin-top: 8px; display:flex; justify-content:space-between; align-items:center;">
+        <span>查询参数 (Query String)</span>
+        <button class="un-copy-icon" id="url-add-param" type="button" title="添加参数" style="width:auto;padding:0 8px;font-size:0.75rem;border:1px solid var(--un-border-2);">+ 添加</button>
+      </div>
+      <table class="un-url-table" id="url-query-table"></table>
+
+      <div style="font-size: 0.8rem; font-weight: 600; color: var(--un-text-muted); margin-top: 8px;">构建输出</div>
+      <div class="un-row">
+        <input type="text" id="url-output" class="un-input" readonly style="color:var(--un-accent); font-weight:600;">
+        <button class="un-copy-icon" data-copy="url-output" type="button" title="复制">📋</button>
+      </div>
+    </div>
+
+    <!-- ============ 8. Base64 / URI 编解码 ============ -->
+    <div class="un-card">
+      <h2>
+        <span>🔐 Base64 / URL 编解码</span>
+        <span class="un-hint-tag">中文安全</span>
+      </h2>
+      <div class="un-row">
+        <select id="b64-mode" class="un-select-half" style="flex: 1;">
+          <option value="b64e">Base64 编码</option>
+          <option value="b64d">Base64 解码</option>
+          <option value="url-safe-e">URL 安全 Base64 编码</option>
+          <option value="url-safe-d">URL 安全 Base64 解码</option>
+          <option value="url-e">URL 组件编码 (encodeURIComponent)</option>
+          <option value="url-d">URL 组件解码 (decodeURIComponent)</option>
+        </select>
+      </div>
+      <textarea id="b64-input" class="un-textarea" placeholder="输入文本..." rows="3"></textarea>
+      <div class="un-row">
+        <textarea id="b64-output" class="un-textarea" readonly rows="3" style="color:var(--un-accent); font-weight:600;"></textarea>
+        <button class="un-copy-icon" data-copy="b64-output" type="button" title="复制">📋</button>
+      </div>
+    </div>
   </div>
 </main>
 
 <div class="un-toast" id="un-toast"></div>
 
+<!-- Big.js 高精度计算库（本地已下载） -->
+<script src="../../js/libs/big.min.js"></script>
+<!-- uri-js URL解析库（本地已下载） -->
+<script src="../../js/libs/uri.all.min.js"></script>
 <script src="../../js/unit-tool.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

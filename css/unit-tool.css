@@ -112,7 +112,7 @@ body.theme-dark .tool-page-header a { color: var(--un-accent); }
   flex-shrink: 0;
 }
 
-.un-input {
+.un-input, .un-select, .un-textarea {
   flex: 1;
   min-width: 0;
   padding: 10px 12px;
@@ -125,7 +125,11 @@ body.theme-dark .tool-page-header a { color: var(--un-accent); }
   transition: border-color .15s, box-shadow .15s;
   box-sizing: border-box;
 }
-.un-input:focus {
+.un-textarea {
+  resize: vertical;
+  min-height: 70px;
+}
+.un-input:focus, .un-select:focus, .un-textarea:focus {
   outline: none;
   border-color: var(--un-accent);
   box-shadow: 0 0 0 3px rgba(138, 90, 43, .18);
@@ -134,23 +138,6 @@ input[type="number"].un-input {
   font-family: inherit;
 }
 
-.un-select {
-  width: 100%;
-  padding: 9px 12px;
-  border: 1px solid var(--un-border-2);
-  border-radius: 8px;
-  background: var(--un-surface-2);
-  color: var(--un-text);
-  font-size: .9rem;
-  font-family: inherit;
-  cursor: pointer;
-  box-sizing: border-box;
-}
-.un-select:focus {
-  outline: none;
-  border-color: var(--un-accent);
-  box-shadow: 0 0 0 3px rgba(138, 90, 43, .18);
-}
 .un-select-half {
   flex: 0 0 auto;
   min-width: 110px;
@@ -233,7 +220,6 @@ input[type="number"].un-input {
 .un-base-n:focus {
   outline: none;
   border-color: var(--un-accent);
-  box-shadow: 0 0 0 2px rgba(138, 90, 43, .18);
 }
 .un-base-custom-label span {
   font-size: .74rem;
@@ -273,7 +259,6 @@ input[type="number"].un-input {
 .un-unit-table tr.active {
   background: rgba(138, 90, 43, .1);
   border-left: 3px solid var(--un-accent);
-  padding-left: -3px;
 }
 .un-unit-table td {
   padding: 8px 10px;
@@ -408,22 +393,13 @@ input[type="number"].un-input {
   font-family: 'JetBrains Mono', Consolas, monospace;
 }
 
-/* ---------- 字符编码 ---------- */
-.un-char-list {
+/* ---------- 字符编码 & 颜色 ---------- */
+.un-char-list, .un-color-list {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
-.un-char-list:empty::before {
-  content: '转换结果将在此显示';
-  color: var(--un-text-faint);
-  font-style: italic;
-  font-size: .82rem;
-  text-align: center;
-  padding: 20px;
-  display: block;
-}
-.un-char-row {
+.un-char-row, .un-color-row {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -438,7 +414,13 @@ input[type="number"].un-input {
   color: var(--un-text-muted);
   font-weight: 600;
 }
-.un-char-value {
+.un-color-label {
+  flex: 0 0 58px;
+  font-size: .78rem;
+  color: var(--un-text-muted);
+  font-weight: 600;
+}
+.un-char-value, .un-color-value {
   flex: 1;
   font-family: 'JetBrains Mono', Consolas, monospace;
   font-size: .86rem;
@@ -451,7 +433,6 @@ input[type="number"].un-input {
   font-size: 1.05rem;
 }
 
-/* ---------- 颜色格式 ---------- */
 .un-color-swatch-wrap {
   display: flex;
   align-items: center;
@@ -476,41 +457,52 @@ input[type="number"].un-input {
   color: var(--un-accent);
   letter-spacing: .04em;
 }
-.un-color-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.un-color-list:empty::before {
-  content: '转换结果将在此显示';
-  color: var(--un-text-faint);
-  font-style: italic;
-  font-size: .82rem;
-  text-align: center;
-  padding: 16px;
-  display: block;
-}
-.un-color-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
+
+/* ---------- URL 解析 ---------- */
+.un-url-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .86rem;
   background: var(--un-surface-2);
   border: 1px solid var(--un-border-2);
-  border-radius: 6px;
+  border-radius: 8px;
+  overflow: hidden;
 }
-.un-color-label {
-  flex: 0 0 58px;
-  font-size: .78rem;
+.un-url-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--un-border);
+}
+.un-url-table tr:last-child td { border-bottom: none; }
+.un-url-table td:first-child {
+  width: 80px;
   color: var(--un-text-muted);
   font-weight: 600;
+  background: var(--un-surface-3);
 }
-.un-color-value {
-  flex: 1;
+.un-url-part, .un-url-param-k, .un-url-param-v {
+  width: 100%;
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 4px 6px;
   font-family: 'JetBrains Mono', Consolas, monospace;
   font-size: .86rem;
   color: var(--un-text);
-  word-break: break-all;
+  border-radius: 4px;
+  box-sizing: border-box;
+}
+.un-url-part:focus, .un-url-param-k:focus, .un-url-param-v:focus {
+  outline: none;
+  background: var(--un-surface-3);
+  border-color: var(--un-accent);
+}
+.un-url-param-del {
+  width: 24px;
+  height: 24px;
+  color: var(--un-strong);
+}
+.un-url-param-del:hover {
+  background: rgba(168, 69, 42, .1);
+  border-color: transparent;
 }
 
 /* ---------- Toast ---------- */

@@ -19,20 +19,16 @@
   </div>
 <script src="../../js/theme.js"></script>
 <!-- __THEME_INJECT_END__ -->
-
-
-  
-  
-  
 </div>
 
 <main class="tt-wrap">
   <!-- 顶部工具栏 -->
   <div class="tt-topbar">
     <div class="tt-top-actions">
-<button class="tt-icon-btn" id="btn-sound" type="button" title="开关音效">🔊</button>
+      <button class="tt-icon-btn" id="btn-sound" type="button" title="开关音效">🔊</button>
       <button class="tt-icon-btn" id="btn-countdown" type="button" title="开关倒计时">⏱</button>
       <button class="tt-icon-btn" id="btn-keyboard" type="button" title="开关虚拟键盘">⌨️</button>
+      <button class="tt-icon-btn" id="btn-focus" type="button" title="专注模式">🎯</button>
       <button class="tt-icon-btn" id="btn-history" type="button" title="历史记录">📜</button>
     </div>
   </div>
@@ -128,6 +124,10 @@
   <!-- 结果面板 -->
   <div class="tt-result" id="tt-result" style="display: none;">
     <h2>🎉 测试完成！</h2>
+
+    <!-- 成绩等级徽章 -->
+    <div class="tt-result-grade" id="tt-grade"></div>
+
     <div class="tt-result-grid">
       <div class="tt-res-item">
         <span class="tt-res-val" id="res-wpm">0</span>
@@ -146,6 +146,18 @@
         <span class="tt-res-lbl">最长连击</span>
       </div>
     </div>
+
+    <!-- 键盘错误热力图 -->
+    <div class="tt-heatmap-wrap" id="tt-heatmap-wrap" hidden>
+      <div class="tt-heatmap-title">🔥 错误按键热力图</div>
+      <div class="tt-heatmap" id="tt-heatmap"></div>
+      <div class="tt-heatmap-legend">
+        <span>准确</span>
+        <div class="tt-heatmap-legend-bar"></div>
+        <span>易错</span>
+      </div>
+    </div>
+
     <p class="tt-best-record">🏆 历史最佳 WPM: <span id="res-best">0</span> <span id="res-new-record" class="tt-new-record" hidden>新纪录！</span></p>
 
     <!-- 错误字符热力图 -->
@@ -156,6 +168,7 @@
 
     <div class="tt-result-actions">
       <button id="tt-again-btn" class="tt-primary-btn">再测一次</button>
+      <button id="tt-copy-stats" class="tt-secondary-btn">📋 复制成绩</button>
       <button id="tt-share-btn" class="tt-secondary-btn">🎨 分享成绩</button>
       <button id="tt-export-btn" class="tt-secondary-btn">📤 导出 CSV</button>
       <button id="tt-history-btn" class="tt-secondary-btn">📜 历史记录</button>
@@ -195,6 +208,9 @@
     </div>
   </aside>
 
+  <!-- 专注模式悬浮退出按钮 -->
+  <button class="tt-focus-exit" id="tt-focus-exit" type="button">退出专注模式</button>
+
   <!-- 彩带层 -->
   <canvas class="tt-confetti" id="tt-confetti"></canvas>
 
@@ -202,6 +218,10 @@
   <div class="tt-toast" id="tt-toast"></div>
 </main>
 
+<!-- D3.js 数据可视化库（本地已下载） -->
+<script src="../../js/libs/d3.min.js"></script>
+<!-- Clipboard.js 剪贴板库（本地已下载） -->
+<script src="../../js/libs/clipboard.min.js"></script>
 <script src="../../js/typing-test.js"></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

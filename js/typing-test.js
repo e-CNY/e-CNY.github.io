@@ -1,6 +1,10 @@
-/* js/typing-test.js */
+/* js/typing-test.js - D3.js + Clipboard.js 增强版 */
 (function () {
   'use strict';
+
+  /* ================= 库检测 ================= */
+  var D3 = window.d3 || null;
+  var Clipboard = window.ClipboardJS || window.Clipboard || null;
 
   /* ================= DOM ================= */
   var textDisplay = document.getElementById('tt-text-display');
@@ -36,6 +40,10 @@
 
   var errorCharsWrap = document.getElementById('tt-error-chars');
   var errorCharsList = document.getElementById('tt-error-chars-list');
+  var gradeEl = document.getElementById('tt-grade');
+  var heatmapWrap = document.getElementById('tt-heatmap-wrap');
+  var heatmapEl = document.getElementById('tt-heatmap');
+  var copyStatsBtn = document.getElementById('tt-copy-stats');
 
   var customWrap = document.getElementById('tt-custom-wrap');
   var customText = document.getElementById('tt-custom-text');
@@ -47,6 +55,8 @@
   var btnCountdown = document.getElementById('btn-countdown');
   var btnKeyboard = document.getElementById('btn-keyboard');
   var btnHistory = document.getElementById('btn-history');
+  var btnFocus = document.getElementById('btn-focus');
+  var focusExitBtn = document.getElementById('tt-focus-exit');
 
   var shareModal = document.getElementById('tt-share-modal');
   var shareClose = document.getElementById('tt-share-close');
@@ -78,7 +88,8 @@
     countdown: true,
     keyboard: true,
     theme: 'light',
-    customText: ''
+    customText: '',
+    focusMode: false
   };
 
   var currentText = '';
@@ -92,8 +103,9 @@
 
   var combo = 0;
   var maxCombo = 0;
-  var errorChars = {}; // char -> count
-  var wpmHistory = []; // 每秒 WPM 记录
+  var errorChars = {};
+  var keyStats = {}; // char → {total, errors}
+  var wpmHistory = [];
   var lastWpmSampleTime = 0;
   var wpmSampleInterval = 1000;
 
@@ -322,8 +334,6 @@
     } else if (/[a-z]/.test(lower)) {
       var kb = keyboardEl.querySelector('.tt-kbd-key[data-key="' + lower + '"]');
       if (kb) kb.classList.add('next');
-    } else {
-      // 中文或其他字符：不显示提示
     }
   }
 
@@ -355,9 +365,7 @@
     }
 
     if (state.lang === 'zh') {
-      if (state.source === 'numbers') {
-        return NUMBERS_SYMBOLS;
-      }
+      if (state.source === 'numbers') return NUMBERS_SYMBOLS;
       var texts = state.source === 'news' ? TEXTS_ZH.news
                 : state.source === 'code' ? TEXTS_ZH.code
                 : TEXTS_ZH.classic;
@@ -366,17 +374,13 @@
       return base.substring(0, Math.max(20, state.limit * 2));
     }
 
-    // 英文
-    if (state.source === 'numbers') {
-      return NUMBERS_SYMBOLS + ' ' + NUMBERS_SYMBOLS;
-    }
+    if (state.source === 'numbers') return NUMBERS_SYMBOLS + ' ' + NUMBERS_SYMBOLS;
     if (state.source === 'classic' || state.source === 'news' || state.source === 'code') {
       var pool = TEXTS_EN[state.source];
       var s = pick(pool);
       if (state.mode === 'time') return s + ' ' + s;
       return s.substring(0, state.limit * 6);
     }
-    // 常用词模式
     var words = WORDS[state.difficulty] || WORDS.normal;
     var targetCount = state.mode === 'time' ? 200 : Math.max(30, state.limit);
     var arr = [];
@@ -417,6 +421,7 @@
     maxCombo = 0;
     elapsed = 0;
     errorChars = {};
+    keyStats = {};
     wpmHistory = [];
     lastWpmSampleTime = 0;
 
@@ -430,6 +435,7 @@
     resultPanel.style.display = 'none';
     countdownEl.hidden = true;
     errorCharsWrap.hidden = true;
+    if (heatmapWrap) heatmapWrap.hidden = true;
 
     currentText = generateText();
     renderText(currentText);
@@ -481,7 +487,6 @@
     isStarted = true;
     overlay.style.display = 'none';
     inputEl.focus();
-
     elapsed = 0;
     lastWpmSampleTime = 0;
 
@@ -535,10 +540,10 @@
     resBest.textContent = best;
     resNewRecord.hidden = !isNewRecord;
 
-    // 错误字符统计
     renderErrorChars();
+    updateGrade(wpm);
+    renderHeatmap();
 
-    // 历史记录
     addHistoryRecord({
       ts: Date.now(),
       lang: state.lang,
@@ -554,6 +559,11 @@
 
     resultPanel.style.display = 'block';
     playComplete();
+
+    if (state.focusMode) {
+      state.focusMode = false;
+      document.body.classList.remove('tt-focus-mode');
+    }
 
     if (isNewRecord) {
       fireConfetti();
@@ -583,6 +593,30 @@
     comboEl.textContent = combo;
   }
 
+  /* ================= D3 初始化 ================= */
+  function initD3() {
+    if (!D3) return;
+    if (chartCanvas) chartCanvas.style.display = 'none';
+    if (histChart) histChart.style.display = 'none';
+
+    var wpmWrap = document.querySelector('.tt-chart-wrap');
+    if (wpmWrap) {
+      D3.select(wpmWrap).append('svg')
+        .attr('class', 'tt-chart-svg')
+        .style('width', '100%')
+        .style('height', '100%')
+        .style('display', 'block');
+    }
+    var histWrap = document.querySelector('.tt-history-chart-wrap');
+    if (histWrap) {
+      D3.select(histWrap).append('svg')
+        .attr('class', 'tt-hist-svg')
+        .style('width', '100%')
+        .style('height', '100%')
+        .style('display', 'block');
+    }
+  }
+
   /* ================= WPM 曲线 ================= */
   function recordWpmSample() {
     if (elapsed <= 0) return;
@@ -594,6 +628,82 @@
   }
 
   function drawWpmChart() {
+    if (D3) { drawWpmChartD3(); return; }
+    drawWpmChartCanvas();
+  }
+
+  function drawWpmChartD3() {
+    if (!D3) return;
+    var wrap = document.querySelector('.tt-chart-wrap');
+    if (!wrap) return;
+    var W = wrap.clientWidth || 800;
+    var H = wrap.clientHeight || 70;
+    if (W === 0 || H === 0) return;
+
+    var svg = D3.select(wrap).select('svg.tt-chart-svg');
+    if (svg.empty()) {
+      svg = D3.select(wrap).append('svg').attr('class', 'tt-chart-svg')
+        .style('width', '100%').style('height', '100%').style('display', 'block');
+    }
+    svg.attr('viewBox', '0 0 ' + W + ' ' + H)
+       .attr('preserveAspectRatio', 'none');
+    svg.selectAll('*').remove();
+
+    if (wpmHistory.length < 1) {
+      svg.append('text')
+        .attr('x', W / 2).attr('y', H / 2)
+        .attr('text-anchor', 'middle').attr('dominant-baseline', 'middle')
+        .attr('fill', 'var(--tt-text-faint)')
+        .attr('font-size', 11)
+        .text('WPM 曲线（开始后实时绘制）');
+      return;
+    }
+
+    var n = wpmHistory.length;
+    var maxWpm = Math.max(40, D3.max(wpmHistory) * 1.15);
+
+    var x = D3.scaleLinear().domain([0, Math.max(1, n - 1)]).range([8, W - 8]);
+    var y = D3.scaleLinear().domain([0, maxWpm]).range([H - 8, 8]);
+
+    [0.25, 0.5, 0.75].forEach(function (p) {
+      svg.append('line')
+        .attr('x1', 0).attr('x2', W)
+        .attr('y1', H * p).attr('y2', H * p)
+        .attr('stroke', 'var(--tt-border)').attr('stroke-opacity', 0.3);
+    });
+
+    var areaGen = D3.area()
+      .x(function (d, i) { return x(i); })
+      .y0(H - 8)
+      .y1(function (d) { return y(d); });
+
+    svg.append('path')
+      .datum(wpmHistory)
+      .attr('fill', 'rgba(138, 90, 43, 0.15)')
+      .attr('d', areaGen);
+
+    var lineGen = D3.line()
+      .x(function (d, i) { return x(i); })
+      .y(function (d) { return y(d); })
+      .curve(D3.curveMonotoneX);
+
+    svg.append('path')
+      .datum(wpmHistory)
+      .attr('fill', 'none')
+      .attr('stroke', 'var(--tt-accent)')
+      .attr('stroke-width', 2.2)
+      .attr('d', lineGen);
+
+    svg.append('circle')
+      .attr('cx', x(n - 1))
+      .attr('cy', y(wpmHistory[n - 1]))
+      .attr('r', 3.5)
+      .attr('fill', 'var(--tt-accent)')
+      .attr('stroke', '#fff')
+      .attr('stroke-width', 1.5);
+  }
+
+  function drawWpmChartCanvas() {
     var ctx = chartCanvas.getContext('2d');
     var dpr = window.devicePixelRatio || 1;
     var W = chartCanvas.clientWidth || 800;
@@ -603,25 +713,19 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
 
-    // 背景网格
     ctx.strokeStyle = getComputedStyle(document.body).getPropertyValue('--tt-border') || '#ddcfb3';
     ctx.lineWidth = 1;
     for (var i = 1; i < 4; i++) {
       var y = (H / 4) * i;
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(W, y);
-      ctx.globalAlpha = 0.3;
-      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y);
+      ctx.globalAlpha = 0.3; ctx.stroke();
     }
     ctx.globalAlpha = 1;
 
     if (wpmHistory.length < 1) {
-      // 空状态提示
       ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--tt-text-faint') || '#a0947c';
       ctx.font = '11px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('WPM 曲线（开始后实时绘制）', W / 2, H / 2);
       return;
     }
@@ -640,11 +744,8 @@
       if (wpmHistory.length === 1) return padLeft + chartW / 2;
       return padLeft + (idx / (wpmHistory.length - 1)) * chartW;
     }
-    function yPos(v) {
-      return padTop + chartH - (v / maxWpm) * chartH;
-    }
+    function yPos(v) { return padTop + chartH - (v / maxWpm) * chartH; }
 
-    // 填充区域
     ctx.beginPath();
     ctx.moveTo(xPos(0), yPos(wpmHistory[0]));
     for (var k = 1; k < wpmHistory.length; k++) {
@@ -656,37 +757,89 @@
     ctx.fillStyle = 'rgba(138, 90, 43, 0.15)';
     ctx.fill();
 
-    // 折线
     ctx.beginPath();
     for (var m = 0; m < wpmHistory.length; m++) {
       var px = xPos(m), py = yPos(wpmHistory[m]);
-      if (m === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
+      if (m === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     }
     ctx.strokeStyle = getComputedStyle(document.body).getPropertyValue('--tt-accent') || '#8a5a2b';
-    ctx.lineWidth = 2.2;
-    ctx.lineJoin = 'round';
-    ctx.stroke();
+    ctx.lineWidth = 2.2; ctx.lineJoin = 'round'; ctx.stroke();
 
-    // 末点
     var lastIdx = wpmHistory.length - 1;
     ctx.beginPath();
     ctx.arc(xPos(lastIdx), yPos(wpmHistory[lastIdx]), 3.5, 0, Math.PI * 2);
     ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--tt-accent') || '#8a5a2b';
     ctx.fill();
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+
+  /* ================= 成绩等级 ================= */
+  function getGrade(wpm) {
+    if (wpm < 20) return { grade: 'D', label: '初学者', color: '#9e9e9e' };
+    if (wpm < 40) return { grade: 'C', label: '基础', color: '#ff9800' };
+    if (wpm < 60) return { grade: 'B', label: '良好', color: '#4caf50' };
+    if (wpm < 80) return { grade: 'A', label: '熟练', color: '#2196f3' };
+    if (wpm < 100) return { grade: 'S', label: '优秀', color: '#9c27b0' };
+    return { grade: 'SS', label: '大师', color: '#f44336' };
+  }
+
+  function updateGrade(wpm) {
+    if (!gradeEl) return;
+    var info = getGrade(wpm);
+    gradeEl.innerHTML =
+      '<span class="tt-grade-letter" style="background:' + info.color + '22;color:' + info.color + '">' +
+        info.grade +
+      '</span>' +
+      '<span class="tt-grade-label">' + info.label + '</span>';
+  }
+
+  /* ================= 键盘热力图 ================= */
+  function renderHeatmap() {
+    if (!heatmapWrap || !heatmapEl) return;
+    var hasData = false;
+    for (var k in keyStats) {
+      if (keyStats[k].total > 0) { hasData = true; break; }
+    }
+    if (!hasData) { heatmapWrap.hidden = true; return; }
+
+    heatmapEl.innerHTML = '';
+
+    KB_ROWS.forEach(function (row) {
+      var rowEl = document.createElement('div');
+      rowEl.className = 'tt-heatmap-row';
+      row.forEach(function (k) {
+        var cell = document.createElement('div');
+        cell.className = 'tt-heatmap-key';
+        cell.textContent = k.toUpperCase();
+        var s = keyStats[k];
+        if (s && s.total > 0) {
+          var errRate = s.errors / s.total;
+          var color;
+          if (D3) {
+            color = D3.interpolateReds(errRate);
+          } else {
+            color = 'rgba(231, 76, 60, ' + errRate + ')';
+          }
+          cell.style.background = color;
+          if (errRate > 0.15) cell.classList.add('dark');
+          cell.title = k.toUpperCase() + '：' + s.total + ' 次 / 错 ' + s.errors +
+                       ' 次（准确率 ' + Math.round((1 - errRate) * 100) + '%）';
+        } else {
+          cell.title = k.toUpperCase() + '：未测试';
+        }
+        rowEl.appendChild(cell);
+      });
+      heatmapEl.appendChild(rowEl);
+    });
+
+    heatmapWrap.hidden = false;
   }
 
   /* ================= 错误字符 ================= */
   function renderErrorChars() {
     var entries = [];
     for (var k in errorChars) entries.push({ ch: k, n: errorChars[k] });
-    if (entries.length === 0) {
-      errorCharsWrap.hidden = true;
-      return;
-    }
+    if (entries.length === 0) { errorCharsWrap.hidden = true; return; }
     entries.sort(function (a, b) { return b.n - a.n; });
     var max = Math.min(entries.length, 12);
     errorCharsList.innerHTML = '';
@@ -725,13 +878,11 @@
     totalTyped = text.length;
     correctTyped = 0;
 
-    // 比较新旧前缀，找出新增的字符
     var prevLen = (handleInput._prevLen || 0);
     var newTyped = text.substring(prevLen);
 
     for (var i = 0; i < chars.length; i++) {
       chars[i].classList.remove('correct', 'incorrect', 'correct-space');
-
       if (i < text.length) {
         if (text[i] === currentText[i]) {
           chars[i].classList.add('correct');
@@ -747,19 +898,29 @@
     }
     if (correctTyped < 0) correctTyped = 0;
 
-    // 连击与错误
     if (text.length > prevLen) {
       for (var j = 0; j < newTyped.length; j++) {
         var pos = prevLen + j;
         if (pos >= currentText.length) break;
         var typedChar = text[pos];
         var expectedChar = currentText[pos];
+
+        // 追踪每个字母键的统计
+        if (/^[a-zA-Z]$/.test(expectedChar)) {
+          var lower = expectedChar.toLowerCase();
+          if (!keyStats[lower]) keyStats[lower] = { total: 0, errors: 0 };
+          keyStats[lower].total++;
+        }
+
         if (typedChar === expectedChar) {
           combo++;
           if (combo > maxCombo) maxCombo = combo;
           playTick();
           flashKey(expectedChar);
         } else {
+          if (/^[a-zA-Z]$/.test(expectedChar)) {
+            keyStats[expectedChar.toLowerCase()].errors++;
+          }
           combo = 0;
           var key = expectedChar === ' ' ? '␣' : expectedChar;
           errorChars[key] = (errorChars[key] || 0) + 1;
@@ -845,10 +1006,7 @@
   /* ================= 自定义文本 ================= */
   customApply.addEventListener('click', function () {
     var t = customText.value.trim();
-    if (t.length < 20) {
-      showToast('自定义文本至少 20 个字符');
-      return;
-    }
+    if (t.length < 20) { showToast('自定义文本至少 20 个字符'); return; }
     state.customText = t;
     state.source = 'custom';
     sourceSelect.value = 'custom';
@@ -896,6 +1054,43 @@
     updateKeyboard();
   });
 
+  function toggleFocusMode() {
+    state.focusMode = !state.focusMode;
+    document.body.classList.toggle('tt-focus-mode', state.focusMode);
+    if (btnFocus) btnFocus.classList.toggle('active', state.focusMode);
+    showToast(state.focusMode ? '🎯 已进入专注模式' : '退出专注模式');
+  }
+  if (btnFocus) btnFocus.addEventListener('click', toggleFocusMode);
+  if (focusExitBtn) focusExitBtn.addEventListener('click', toggleFocusMode);
+
+  /* ================= 复制成绩 ================= */
+  function buildStatsText() {
+    if (!lastResult) return '';
+    var grade = getGrade(lastResult.wpm);
+    return [
+      '⌨️ 打字速度测试成绩',
+      '──────────────────',
+      '🏆 WPM：' + lastResult.wpm + ' （' + grade.grade + ' · ' + grade.label + '）',
+      '📊 CPM：' + lastResult.cpm,
+      '✅ 正确率：' + lastResult.acc + '%',
+      '🔥 最长连击：' + lastResult.combo,
+      '🌐 语言：' + (state.lang === 'en' ? 'English' : '中文'),
+      '⚙️ 模式：' + (state.mode === 'time' ? state.limit + '秒' : state.limit + '词'),
+      '📅 时间：' + new Date().toLocaleString('zh-CN'),
+      '',
+      '— 由「打字速度统计器」生成'
+    ].join('\n');
+  }
+
+  function initClipboard() {
+    if (!Clipboard || !copyStatsBtn) return;
+    var cb = new Clipboard(copyStatsBtn, {
+      text: function () { return buildStatsText(); }
+    });
+    cb.on('success', function () { showToast('📋 成绩已复制到剪贴板'); });
+    cb.on('error', function () { showToast('❌ 复制失败，请手动选择'); });
+  }
+
   /* ================= 分享图片 ================= */
   var SHARE_STYLES = [
     { bg1: '#fdf6e3', bg2: '#f2e6cc', accent: '#8a5a2b', text: '#3d3226', sub: '#7a6a52' },
@@ -913,59 +1108,42 @@
     var s = SHARE_STYLES[shareStyleIdx % SHARE_STYLES.length];
 
     var g = ctx.createLinearGradient(0, 0, W, H);
-    g.addColorStop(0, s.bg1);
-    g.addColorStop(1, s.bg2);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
+    g.addColorStop(0, s.bg1); g.addColorStop(1, s.bg2);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
 
-    // 纹理点
     ctx.save();
     for (var i = 0; i < 800; i++) {
-      ctx.globalAlpha = Math.random() * 0.05;
-      ctx.fillStyle = s.accent;
+      ctx.globalAlpha = Math.random() * 0.05; ctx.fillStyle = s.accent;
       ctx.fillRect(Math.random() * W, Math.random() * H, 1, 1);
     }
     ctx.restore();
 
-    // 边框
-    ctx.strokeStyle = s.accent;
-    ctx.globalAlpha = 0.6;
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = s.accent; ctx.globalAlpha = 0.6; ctx.lineWidth = 3;
     ctx.strokeRect(52, 52, W - 104, H - 104);
-    ctx.globalAlpha = 0.25;
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(74, 74, W - 148, H - 148);
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = 0.25; ctx.lineWidth = 1.5;
+    ctx.strokeRect(74, 74, W - 148, H - 148); ctx.globalAlpha = 1;
 
-    // 标题
     ctx.font = '500 34px "LXGW WenKai", "PingFang SC", "Microsoft YaHei", serif';
-    ctx.fillStyle = s.sub;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
+    ctx.fillStyle = s.sub; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('· TYPING TEST ·', W / 2, 150);
 
-    // 大数字 WPM
     ctx.font = '900 260px "JetBrains Mono", "LXGW WenKai", monospace';
-    ctx.fillStyle = s.accent;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
+    ctx.fillStyle = s.accent; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(String(lastResult.wpm), W / 2, 400);
 
-    ctx.font = '500 46px "LXGW WenKai", "PingFang SC", "Microsoft YaHei", serif';
-    ctx.fillStyle = s.text;
-    ctx.fillText('WPM', W / 2, 570);
+    var grade = getGrade(lastResult.wpm);
+    ctx.font = '700 60px "JetBrains Mono", monospace';
+    ctx.fillStyle = grade.color;
+    ctx.fillText(grade.grade + ' · ' + grade.label, W / 2, 500);
 
-    // 分隔线
-    ctx.strokeStyle = s.accent;
-    ctx.globalAlpha = 0.5;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(W / 2 - 240, 640);
-    ctx.lineTo(W / 2 + 240, 640);
-    ctx.stroke();
+    ctx.font = '500 40px "LXGW WenKai", "PingFang SC", "Microsoft YaHei", serif';
+    ctx.fillStyle = s.text;
+    ctx.fillText('WPM', W / 2, 590);
+
+    ctx.strokeStyle = s.accent; ctx.globalAlpha = 0.5; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(W / 2 - 240, 650); ctx.lineTo(W / 2 + 240, 650); ctx.stroke();
     ctx.globalAlpha = 1;
 
-    // 三个小数据
     var cols = [
       { label: '字符/分', value: String(lastResult.cpm) },
       { label: '正确率', value: lastResult.acc + '%' },
@@ -974,20 +1152,14 @@
     cols.forEach(function (c, idx) {
       var cx = W / 2 + (idx - 1) * 260;
       ctx.font = '600 52px "JetBrains Mono", "LXGW WenKai", monospace';
-      ctx.fillStyle = s.accent;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
+      ctx.fillStyle = s.accent; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(c.value, cx, 740);
-
       ctx.font = '400 28px "LXGW WenKai", "PingFang SC", "Microsoft YaHei", serif';
-      ctx.fillStyle = s.sub;
-      ctx.fillText(c.label, cx, 790);
+      ctx.fillStyle = s.sub; ctx.fillText(c.label, cx, 790);
     });
 
-    // 底部标签
     ctx.font = '400 26px "LXGW WenKai", "PingFang SC", "Microsoft YaHei", serif';
-    ctx.fillStyle = s.sub;
-    ctx.globalAlpha = 0.8;
+    ctx.fillStyle = s.sub; ctx.globalAlpha = 0.8;
     var modeLabel = state.mode === 'time' ? state.limit + '秒' : state.limit + '词';
     var diffLabel = { easy: '初级', normal: '中级', hard: '高级' }[state.difficulty] || '';
     var langLabel = state.lang === 'en' ? 'English' : '中文';
@@ -1022,11 +1194,8 @@
       if (!blob) return;
       var url = URL.createObjectURL(blob);
       var a = document.createElement('a');
-      a.href = url;
-      a.download = 'typing-' + lastResult.wpm + 'wpm.png';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
+      a.href = url; a.download = 'typing-' + lastResult.wpm + 'wpm.png';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
       setTimeout(function () { URL.revokeObjectURL(url); }, 800);
       showToast('⬇️ 图片已下载');
     }, 'image/png');
@@ -1038,6 +1207,7 @@
     var lines = [];
     lines.push('字段,数值');
     lines.push('WPM,' + lastResult.wpm);
+    lines.push('等级,' + getGrade(lastResult.wpm).grade);
     lines.push('字符/分,' + lastResult.cpm);
     lines.push('正确率,' + lastResult.acc + '%');
     lines.push('最长连击,' + lastResult.combo);
@@ -1053,11 +1223,8 @@
     var ts = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '-' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0');
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
-    a.href = url;
-    a.download = 'typing-' + ts + '.csv';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+    a.href = url; a.download = 'typing-' + ts + '.csv';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
     setTimeout(function () { URL.revokeObjectURL(url); }, 800);
     showToast('📤 已导出 CSV');
   });
@@ -1095,6 +1262,7 @@
                    String(d.getMinutes()).padStart(2, '0');
         var modeLabel = r.mode === 'time' ? r.limit + '秒' : r.limit + '词';
         var langLabel = r.lang === 'en' ? 'EN' : '中';
+        var grade = getGrade(r.wpm);
         return '<div class="tt-history-item">' +
           '<div class="tt-history-meta">' +
             '<span>' + langLabel + ' · ' + modeLabel + ' · ' + r.source + '</span>' +
@@ -1103,6 +1271,7 @@
           '<div class="tt-history-item-row">' +
             '<span class="tt-history-wpm">' + r.wpm + ' WPM</span>' +
             '<div class="tt-history-stats">' +
+              '<span class="tt-history-grade" style="color:' + grade.color + '">' + grade.grade + '</span>' +
               '<span>' + r.cpm + ' CPM</span>' +
               '<span>' + r.acc + '%</span>' +
               '<span>🔥' + r.combo + '</span>' +
@@ -1115,6 +1284,90 @@
   }
 
   function drawHistoryChart(arr) {
+    if (D3) { drawHistoryChartD3(arr); return; }
+    drawHistoryChartCanvas(arr);
+  }
+
+  function drawHistoryChartD3(arr) {
+    if (!D3 || !histChart) return;
+    var wrap = histChart.parentNode;
+    var W = wrap.clientWidth || 320;
+    var H = wrap.clientHeight || 100;
+
+    var svg = D3.select(wrap).select('svg.tt-hist-svg');
+    if (svg.empty()) {
+      svg = D3.select(wrap).append('svg').attr('class', 'tt-hist-svg')
+        .style('width', '100%').style('height', '100%').style('display', 'block');
+    }
+    svg.attr('viewBox', '0 0 ' + W + ' ' + H)
+       .attr('preserveAspectRatio', 'none');
+    svg.selectAll('*').remove();
+
+    if (arr.length === 0) {
+      svg.append('text')
+        .attr('x', W / 2).attr('y', H / 2)
+        .attr('text-anchor', 'middle').attr('dominant-baseline', 'middle')
+        .attr('fill', 'var(--tt-text-faint)').attr('font-size', 11)
+        .text('暂无数据');
+      return;
+    }
+
+    var recent = arr.slice(0, 15).reverse();
+    var pad = 10;
+    var chartW = W - pad * 2;
+    var chartH = H - pad * 2;
+
+    var maxVal = 0;
+    recent.forEach(function (r) { if (r.wpm > maxVal) maxVal = r.wpm; });
+    maxVal = Math.max(20, maxVal * 1.2);
+
+    var x = D3.scaleLinear()
+      .domain([0, Math.max(1, recent.length - 1)])
+      .range([pad, pad + chartW]);
+    var y = D3.scaleLinear()
+      .domain([0, maxVal])
+      .range([pad + chartH, pad]);
+
+    var areaGen = D3.area()
+      .x(function (d, i) { return x(i); })
+      .y0(pad + chartH)
+      .y1(function (d) { return y(d.wpm); });
+
+    svg.append('path')
+      .datum(recent)
+      .attr('fill', 'rgba(127, 174, 106, 0.2)')
+      .attr('d', areaGen);
+
+    var lineGen = D3.line()
+      .x(function (d, i) { return x(i); })
+      .y(function (d) { return y(d.wpm); })
+      .curve(D3.curveMonotoneX);
+
+    svg.append('path')
+      .datum(recent)
+      .attr('fill', 'none')
+      .attr('stroke', '#7fae6a')
+      .attr('stroke-width', 2)
+      .attr('d', lineGen);
+
+    svg.append('g')
+      .selectAll('circle')
+      .data(recent)
+      .join('circle')
+      .attr('cx', function (d, i) { return x(i); })
+      .attr('cy', function (d) { return y(d.wpm); })
+      .attr('r', 2.5)
+      .attr('fill', '#7fae6a');
+
+    svg.append('text')
+      .attr('x', pad).attr('y', pad + 8)
+      .attr('fill', 'var(--tt-text-faint)')
+      .attr('font-size', 10)
+      .attr('font-family', 'JetBrains Mono, monospace')
+      .text('max ' + Math.round(maxVal) + ' WPM');
+  }
+
+  function drawHistoryChartCanvas(arr) {
     var ctx = histChart.getContext('2d');
     var dpr = window.devicePixelRatio || 1;
     var W = histChart.clientWidth || 320;
@@ -1127,13 +1380,11 @@
     if (arr.length === 0) {
       ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--tt-text-faint') || '#a0947c';
       ctx.font = '11px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('暂无数据', W / 2, H / 2);
       return;
     }
 
-    // 取最近 15 条，反转时间顺序
     var recent = arr.slice(0, 15).reverse();
     var pad = 10;
     var chartW = W - pad * 2;
@@ -1147,46 +1398,32 @@
       if (recent.length === 1) return W / 2;
       return pad + (i / (recent.length - 1)) * chartW;
     }
-    function yPos(v) {
-      return pad + chartH - (v / maxVal) * chartH;
-    }
+    function yPos(v) { return pad + chartH - (v / maxVal) * chartH; }
 
-    // 面积
     ctx.beginPath();
     ctx.moveTo(xPos(0), yPos(recent[0].wpm));
-    for (var i = 1; i < recent.length; i++) {
-      ctx.lineTo(xPos(i), yPos(recent[i].wpm));
-    }
+    for (var i = 1; i < recent.length; i++) ctx.lineTo(xPos(i), yPos(recent[i].wpm));
     ctx.lineTo(xPos(recent.length - 1), pad + chartH);
     ctx.lineTo(xPos(0), pad + chartH);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(127, 174, 106, 0.2)';
-    ctx.fill();
+    ctx.fillStyle = 'rgba(127, 174, 106, 0.2)'; ctx.fill();
 
-    // 折线
     ctx.beginPath();
     for (var j = 0; j < recent.length; j++) {
       var px = xPos(j), py = yPos(recent[j].wpm);
-      if (j === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
+      if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     }
-    ctx.strokeStyle = '#7fae6a';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    ctx.strokeStyle = '#7fae6a'; ctx.lineWidth = 2; ctx.stroke();
 
-    // 数据点
     recent.forEach(function (r, k) {
       ctx.beginPath();
       ctx.arc(xPos(k), yPos(r.wpm), 2.5, 0, Math.PI * 2);
-      ctx.fillStyle = '#7fae6a';
-      ctx.fill();
+      ctx.fillStyle = '#7fae6a'; ctx.fill();
     });
 
-    // 最大值标注
     ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--tt-text-faint') || '#a0947c';
     ctx.font = '10px "JetBrains Mono", monospace';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
     ctx.fillText('max ' + Math.round(maxVal) + ' WPM', pad, 2);
   }
 
@@ -1205,6 +1442,7 @@
   histBackdrop.addEventListener('click', closeHistory);
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && histDrawer.classList.contains('open')) closeHistory();
+    if (e.key === 'Escape' && state.focusMode) toggleFocusMode();
   });
   histClear.addEventListener('click', function () {
     if (!confirm('清空全部历史记录？')) return;
@@ -1237,44 +1475,34 @@
         h: 4 + Math.random() * 6,
         color: colors[Math.floor(Math.random() * colors.length)],
         rot: Math.random() * Math.PI * 2,
-        vrot: (Math.random() - 0.5) * 0.3,
-        life: 1
+        vrot: (Math.random() - 0.5) * 0.3
       });
     }
 
     var startTime = Date.now();
     function tick() {
       var now = Date.now();
-      var elapsed = now - startTime;
-      if (elapsed > 3500) {
+      var elapsedT = now - startTime;
+      if (elapsedT > 3500) {
         cvs.classList.remove('show');
         ctx.clearRect(0, 0, cvs.width, cvs.height);
         return;
       }
-
       ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
       var gravity = 0.15;
       var alive = false;
-
       confettiPieces.forEach(function (p) {
-        p.vy += gravity;
-        p.x += p.vx;
-        p.y += p.vy;
-        p.vx *= 0.995;
-        p.rot += p.vrot;
-
+        p.vy += gravity; p.x += p.vx; p.y += p.vy; p.vx *= 0.995; p.rot += p.vrot;
         if (p.y > window.innerHeight + 50) return;
         alive = true;
-
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(p.rot);
         ctx.fillStyle = p.color;
-        ctx.globalAlpha = Math.max(0, 1 - elapsed / 3500);
+        ctx.globalAlpha = Math.max(0, 1 - elapsedT / 3500);
         ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
         ctx.restore();
       });
-
       if (alive) confettiRaf = requestAnimationFrame(tick);
       else cvs.classList.remove('show');
     }
@@ -1287,10 +1515,12 @@
     loadSettings();
     applySettingsToUI();
     buildKeyboard();
+    initD3();
+    initClipboard();
     btnSound.textContent = state.sound ? '🔊' : '🔇';
     updateLimitOptions();
     resetTest();
-    // 监听窗口尺寸变化重绘
+
     var resizeTimer = null;
     window.addEventListener('resize', function () {
       clearTimeout(resizeTimer);

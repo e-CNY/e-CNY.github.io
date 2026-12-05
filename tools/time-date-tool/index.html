@@ -28,12 +28,14 @@
       <button class="td-tab active" data-target="panel-ts" type="button">🕐 时间戳</button>
       <button class="td-tab" data-target="panel-calc" type="button">📅 日期计算</button>
       <button class="td-tab" data-target="panel-timezone" type="button">🌍 时区</button>
+      <button class="td-tab" data-target="panel-worldclock" type="button">🕰️ 世界时钟</button>
+      <button class="td-tab" data-target="panel-analysis" type="button">📊 时间分析</button>
       <button class="td-tab" data-target="panel-lunar" type="button">🎋 农历</button>
       <button class="td-tab" data-target="panel-age" type="button">🎂 年龄</button>
       <button class="td-tab" data-target="panel-timer" type="button">⏱ 计时器</button>
       <button class="td-tab" data-target="panel-cron" type="button">⏰ Cron</button>
     </div>
-</div>
+  </div>
 
   <div class="td-content">
     <!-- ============ 1. 时间戳转换 ============ -->
@@ -60,7 +62,7 @@
           <input type="text" id="ts-input" class="td-input" placeholder="输入时间戳（10/13 位）或日期字符串（2024-01-01 12:00:00）" style="min-width:0;">
           <button class="td-btn primary" id="btn-convert-ts" type="button">转换</button>
         </div>
-        <div class="td-hint">支持 10 位秒级时间戳、13 位毫秒级时间戳、任意可被 Date 解析的日期字符串</div>
+        <div class="td-hint">支持 10 位秒级时间戳、13 位毫秒级时间戳、任意可被 dayjs 解析的日期字符串</div>
         <div class="td-results" id="ts-results"></div>
       </div>
     </div>
@@ -107,26 +109,44 @@
         <div class="td-row">
           <button class="td-btn primary" id="btn-diff" type="button">计算差值</button>
         </div>
-        <div class="td-result" id="diff-out"></div>
+        <div class="td-result-box" id="diff-out"></div>
       </div>
     </div>
 
     <!-- ============ 3. 多时区 ============ -->
     <div id="panel-timezone" class="td-panel">
       <div class="td-section">
-        <div class="td-section-title">🌍 时区换算</div>
+        <div class="td-section-title">🌍 时区换算（dayjs 精准计算）</div>
         <div class="td-row td-row-multi">
           <label>基准时间</label>
           <input type="datetime-local" id="tz-base" class="td-input" step="1">
           <button class="td-btn" id="btn-tz-now" type="button">使用现在</button>
           <button class="td-btn primary" id="btn-tz-add" type="button">+ 添加城市</button>
         </div>
-        <div class="td-hint">点击城市卡片右上角 ✕ 可移除</div>
+        <div class="td-hint">点击城市卡片右上角 ✕ 可移除 · 每张卡片显示 UTC 偏移与相对本地时差</div>
         <div class="td-grid" id="tz-grid"></div>
       </div>
     </div>
 
-    <!-- ============ 4. 农历 ============ -->
+    <!-- ============ 4. 世界时钟（新） ============ -->
+    <div id="panel-worldclock" class="td-panel">
+      <div class="td-section">
+        <div class="td-section-title">🕰️ 世界时钟（每秒刷新）</div>
+        <div class="td-hint">与"时区"页共享城市列表，可前往时区页添加/移除城市</div>
+        <div class="world-grid" id="world-grid"></div>
+      </div>
+    </div>
+
+    <!-- ============ 5. 时间分析（新） ============ -->
+    <div id="panel-analysis" class="td-panel">
+      <div class="td-section">
+        <div class="td-section-title">📊 时间进度分析</div>
+        <div class="analysis-grid" id="analysis-grid"></div>
+        <div class="analysis-summary" id="analysis-summary"></div>
+      </div>
+    </div>
+
+    <!-- ============ 6. 农历 ============ -->
     <div id="panel-lunar" class="td-panel">
       <div class="td-section">
         <div class="td-section-title">🎋 农历与干支</div>
@@ -139,10 +159,10 @@
       </div>
     </div>
 
-    <!-- ============ 5. 年龄 ============ -->
+    <!-- ============ 7. 年龄 ============ -->
     <div id="panel-age" class="td-panel">
       <div class="td-section">
-        <div class="td-section-title">🎂 年龄计算</div>
+        <div class="td-section-title">🎂 年龄计算（含人生进度）</div>
         <div class="td-row">
           <label>出生日期</label>
           <input type="date" id="age-birth" class="td-input">
@@ -152,7 +172,7 @@
       </div>
     </div>
 
-    <!-- ============ 6. 计时器 ============ -->
+    <!-- ============ 8. 计时器 ============ -->
     <div id="panel-timer" class="td-panel">
       <div class="td-section">
         <div class="td-section-title">⏳ 倒计时</div>
@@ -182,7 +202,7 @@
       </div>
     </div>
 
-    <!-- ============ 7. Cron ============ -->
+    <!-- ============ 9. Cron ============ -->
     <div id="panel-cron" class="td-panel">
       <div class="td-section">
         <div class="td-section-title">⏰ Cron 表达式解析</div>
@@ -200,6 +220,11 @@
 
 <div class="td-toast" id="td-toast"></div>
 
+<!-- dayjs 轻量时间库（本地已下载，请确保文件名如下） -->
+<script src="../../js/libs/dayjs.min.js"></script>
+<script src="../../js/libs/utc.min.js"></script>
+<script src="../../js/libs/timezone.min.js"></script>
+<!-- 农历库 -->
 <script src="../../js/libs/solarlunar.min.js"></script>
 <script src="../../js/time-date-tool.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>

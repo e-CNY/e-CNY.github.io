@@ -1,6 +1,16 @@
-/* js/time-date-tool.js */
+/* js/time-date-tool.js - dayjs + utc + timezone 增强版 */
 (function () {
   'use strict';
+
+  /* ================= 库检测 ================= */
+  var hasDayjs = !!(window.dayjs && window.dayjs_plugin_utc && window.dayjs_plugin_timezone);
+  if (hasDayjs) {
+    try {
+      window.dayjs.extend(window.dayjs_plugin_utc);
+      window.dayjs.extend(window.dayjs_plugin_timezone);
+    } catch (e) { hasDayjs = false; }
+  }
+  var DJ = hasDayjs ? window.dayjs : null;
 
   /* ================= 工具 ================= */
   function $(id) { return document.getElementById(id); }
@@ -51,8 +61,30 @@
   function formatDateTime(d) {
     return formatDate(d) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
   }
-  function weekCn(d) {
-    return '日一二三四五六'.charAt(d.getDay());
+  var WEEK_CN = ['日', '一', '二', '三', '四', '五', '六'];
+  function weekCn(d) { return WEEK_CN[d.getDay()]; }
+
+  /* 相对时间（中文，精确到秒） */
+  function describeRelative(targetMs) {
+    var diff = targetMs - Date.now();
+    var abs = Math.abs(diff);
+    var suffix = diff >= 0 ? '后' : '前';
+    var units = [
+      { v: 365 * 86400000, n: '年' },
+      { v: 30 * 86400000, n: '个月' },
+      { v: 7 * 86400000, n: '周' },
+      { v: 86400000, n: '天' },
+      { v: 3600000, n: '小时' },
+      { v: 60000, n: '分钟' },
+      { v: 1000, n: '秒' }
+    ];
+    for (var i = 0; i < units.length; i++) {
+      if (abs >= units[i].v) {
+        var n = Math.floor(abs / units[i].v);
+        return n + ' ' + units[i].n + suffix;
+      }
+    }
+    return '刚刚';
   }
 
   /* ================= Tabs ================= */
@@ -66,6 +98,8 @@
       var target = $(tab.dataset.target);
       if (target) target.classList.add('active');
       if (tab.dataset.target === 'panel-timezone') updateTimezones();
+      if (tab.dataset.target === 'panel-worldclock') updateWorldClock();
+      if (tab.dataset.target === 'panel-analysis') updateAnalysis();
     });
   });
 
@@ -82,6 +116,8 @@
     theme = theme === 'dark' ? 'light' : 'dark';
     try { localStorage.setItem(themeKey, theme); } catch (e) {}
     applyTheme();
+    updateTimezones();
+    updateWorldClock();
   });
 
   /* ================= 复制绑定 ================= */
@@ -108,28 +144,6 @@
   updateNowTimestamp();
   setInterval(updateNowTimestamp, 1000);
 
-  function describeRelative(targetMs) {
-    var diff = targetMs - Date.now();
-    var abs = Math.abs(diff);
-    var suffix = diff >= 0 ? '后' : '前';
-    var units = [
-      { v: 365 * 86400000, n: '年' },
-      { v: 30 * 86400000, n: '个月' },
-      { v: 7 * 86400000, n: '周' },
-      { v: 86400000, n: '天' },
-      { v: 3600000, n: '小时' },
-      { v: 60000, n: '分钟' },
-      { v: 1000, n: '秒' }
-    ];
-    for (var i = 0; i < units.length; i++) {
-      if (abs >= units[i].v) {
-        var n = Math.floor(abs / units[i].v);
-        return n + ' ' + units[i].n + suffix;
-      }
-    }
-    return diff >= 0 ? '刚刚' : '刚刚';
-  }
-
   function renderTsResults(d) {
     var resultsEl = $('ts-results');
     var ts = d.getTime();
@@ -138,6 +152,15 @@
     var iso = d.toISOString();
     var rfc = d.toUTCString();
     var local = formatDateTime(d) + ' (星期' + weekCn(d) + ')';
+
+    // dayjs 增强：格式化和相对时间
+    var weekEn = '';
+    if (DJ) {
+      try {
+        var dj = DJ(d);
+        weekEn = dj.format('dddd');
+      } catch (e) {}
+    }
 
     var rows = [
       { label: '本地时间', value: local, highlight: true },
@@ -148,6 +171,7 @@
       { label: 'Unix 毫秒', value: ts },
       { label: '相对时间', value: describeRelative(ts) }
     ];
+    if (weekEn) rows.push({ label: '星期（英）', value: weekEn });
 
     var html = '';
     rows.forEach(function (r) {
@@ -163,13 +187,9 @@
 
   function convertTs() {
     var input = $('ts-input').value.trim();
-    if (!input) {
-      showToast('请输入时间戳或日期');
-      return;
-    }
+    if (!input) { showToast('请输入时间戳或日期'); return; }
     var d = null;
 
-    // 纯数字：时间戳
     if (/^\d+$/.test(input)) {
       var n = parseInt(input, 10);
       if (input.length === 10) d = new Date(n * 1000);
@@ -177,8 +197,12 @@
       else if (input.length > 13) d = new Date(Math.floor(n / Math.pow(10, input.length - 13)));
       else d = new Date(n * 1000);
     } else {
-      // 尝试 Date 解析
-      d = new Date(input);
+      // 用 dayjs 解析更稳
+      if (DJ) {
+        var dj = DJ(input);
+        if (dj.isValid()) d = dj.toDate();
+      }
+      if (!d) d = new Date(input);
     }
 
     if (!d || isNaN(d.getTime())) {
@@ -216,7 +240,6 @@
     var start = new Date(d.getFullYear(), 0, 1);
     return Math.floor((d - start) / 86400000) + 1;
   }
-
   function isoWeek(d) {
     var target = new Date(d.valueOf());
     var dayNr = (d.getDay() + 6) % 7;
@@ -236,18 +259,23 @@
     var unit = $('calc-unit').value;
     var outEl = $('calc-out');
 
-    if (!baseStr || isNaN(num)) {
-      outEl.textContent = '请输入有效的日期和数量';
-      return;
-    }
+    if (!baseStr || isNaN(num)) { outEl.textContent = '请输入有效的日期和数量'; return; }
     var base = new Date(baseStr + 'T00:00:00');
-    if (isNaN(base.getTime())) {
-      outEl.textContent = '日期格式无效';
-      return;
-    }
+    if (isNaN(base.getTime())) { outEl.textContent = '日期格式无效'; return; }
     var res = addToDate(base, dir, num, unit);
-    var unitLabel = { d: '天', w: '周', M: '月', y: '年', h: '小时', m: '分钟', s: '秒' }[unit];
-    outEl.textContent = formatDateTime(res) + ' (星期' + weekCn(res) + ') · 一年中第 ' + dayOfYear(res) + ' 天 · 第 ' + isoWeek(res) + ' 周';
+
+    // dayjs 增强：相对今天
+    var fromNowStr = '';
+    if (DJ) {
+      try {
+        var daysDiff = Math.round((res - new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())) / 86400000);
+        if (daysDiff === 0) fromNowStr = ' · 就是今天';
+        else if (daysDiff > 0) fromNowStr = ' · 距今 ' + daysDiff + ' 天后';
+        else fromNowStr = ' · 距今 ' + Math.abs(daysDiff) + ' 天前';
+      } catch (e) {}
+    }
+
+    outEl.textContent = formatDateTime(res) + ' (星期' + weekCn(res) + ') · 一年中第 ' + dayOfYear(res) + ' 天 · 第 ' + isoWeek(res) + ' 周' + fromNowStr;
   });
 
   // 日期差值
@@ -260,21 +288,15 @@
     var fromStr = $('diff-from').value;
     var toStr = $('diff-to').value;
     var outEl = $('diff-out');
-    if (!fromStr || !toStr) {
-      outEl.textContent = '请选择两个日期';
-      return;
-    }
+    if (!fromStr || !toStr) { outEl.textContent = '请选择两个日期'; return; }
     var d1 = new Date(fromStr + 'T00:00:00');
     var d2 = new Date(toStr + 'T00:00:00');
-    if (isNaN(d1.getTime()) || isNaN(d2.getTime())) {
-      outEl.textContent = '日期格式无效';
-      return;
-    }
+    if (isNaN(d1.getTime()) || isNaN(d2.getTime())) { outEl.textContent = '日期格式无效'; return; }
+
     var sign = d2 >= d1 ? 1 : -1;
     var start = sign === 1 ? d1 : d2;
     var end = sign === 1 ? d2 : d1;
 
-    // 精确的年月日
     var y = end.getFullYear() - start.getFullYear();
     var m = end.getMonth() - start.getMonth();
     var dd = end.getDate() - start.getDate();
@@ -296,12 +318,29 @@
     var weekends = totalDays + 1 - workdays;
     var hours = totalDays * 24;
     var minutes = hours * 60;
+    var seconds = minutes * 60;
+
+    // dayjs 精确差值
+    var djDetail = '';
+    if (DJ) {
+      try {
+        var dj1 = DJ(start), dj2 = DJ(end);
+        var yd = dj2.diff(dj1, 'year'); dj1 = dj1.add(yd, 'year');
+        var md = dj2.diff(dj1, 'month'); dj1 = dj1.add(md, 'month');
+        var dd2 = dj2.diff(dj1, 'day'); dj1 = dj1.add(dd2, 'day');
+        var hd = dj2.diff(dj1, 'hour'); dj1 = dj1.add(hd, 'hour');
+        var nd = dj2.diff(dj1, 'minute'); dj1 = dj1.add(nd, 'minute');
+        var sd = dj2.diff(dj1, 'second');
+        djDetail = 'dayjs 精确: ' + yd + '年 ' + md + '月 ' + dd2 + '天 ' + hd + '时 ' + nd + '分 ' + sd + '秒<br>';
+      } catch (e) {}
+    }
 
     var dirLabel = sign === 1 ? '' : '（结束早于开始，以下为绝对值）';
     outEl.innerHTML =
       dirLabel +
       '精确间隔: <b>' + y + '</b> 年 <b>' + m + '</b> 月 <b>' + dd + '</b> 天<br>' +
-      '总天数: <b>' + totalDays + '</b> 天（' + (totalDays * 24) + ' 小时 / ' + minutes + ' 分钟）<br>' +
+      djDetail +
+      '总天数: <b>' + totalDays + '</b> 天（' + (totalDays * 24) + ' 小时 / ' + minutes.toLocaleString() + ' 分钟 / ' + seconds.toLocaleString() + ' 秒）<br>' +
       '工作日: ' + workdays + ' 天 · 周末: ' + weekends + ' 天';
   });
 
@@ -366,6 +405,46 @@
       'T' + pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + ':' + pad2(now.getSeconds());
   }
 
+  /* 用 dayjs 计算某时区的格式化信息 */
+  function tzInfo(dateMs, tzName) {
+    var info = {
+      time: '—', date: '—', hour: 12, offsetMin: 0, offsetStr: '+00:00',
+      weekCn: '', isNight: false
+    };
+    if (DJ) {
+      try {
+        var d = DJ(dateMs).tz(tzName);
+        info.time = d.format('HH:mm:ss');
+        info.date = d.format('YYYY-MM-DD');
+        info.hour = d.hour();
+        info.offsetMin = d.utcOffset();
+        var off = d.utcOffset();
+        var sign = off >= 0 ? '+' : '-';
+        var aoff = Math.abs(off);
+        info.offsetStr = sign + pad2(Math.floor(aoff / 60)) + ':' + pad2(aoff % 60);
+        info.isNight = info.hour < 6 || info.hour >= 20;
+        info.weekCn = '周' + WEEK_CN[d.day()];
+        return info;
+      } catch (e) { /* fall through */ }
+    }
+    // fallback：原生 Intl
+    try {
+      var dd = new Date(dateMs);
+      var parts = new Intl.DateTimeFormat('zh-CN', {
+        timeZone: tzName, year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, weekday: 'short'
+      }).formatToParts(dd);
+      var map = {};
+      parts.forEach(function (p) { map[p.type] = p.value; });
+      info.time = (map.hour || '00') + ':' + (map.minute || '00') + ':' + (map.second || '00');
+      info.date = (map.year || '') + '-' + (map.month || '') + '-' + (map.day || '');
+      info.hour = parseInt(map.hour || '12', 10);
+      info.isNight = info.hour < 6 || info.hour >= 20;
+      info.weekCn = map.weekday || '';
+    } catch (e) {}
+    return info;
+  }
+
   var tzBaseEl = $('tz-base');
   if (tzBaseEl && !tzBaseEl.value) tzBaseEl.value = getNowLocalInput();
   tzBaseEl.addEventListener('input', updateTimezones);
@@ -379,10 +458,7 @@
     var avail = ZONES_PRESET.filter(function (z) {
       return !customZones.some(function (c) { return c.tz === z.tz && c.name === z.name; });
     });
-    if (avail.length === 0) {
-      showToast('所有预设城市都已添加');
-      return;
-    }
+    if (avail.length === 0) { showToast('所有预设城市都已添加'); return; }
     var names = avail.map(function (z, i) { return (i + 1) + '. ' + z.name; }).join('\n');
     var v = prompt('选择要添加的城市编号：\n' + names, '1');
     if (!v) return;
@@ -391,61 +467,44 @@
     customZones.push(avail[idx]);
     saveZones();
     updateTimezones();
+    updateWorldClock();
     showToast('已添加：' + avail[idx].name);
   });
 
   function updateTimezones() {
     var baseVal = tzBaseEl.value;
-    var d = baseVal ? new Date(baseVal) : new Date();
-    if (isNaN(d.getTime())) return;
+    var baseMs = baseVal ? new Date(baseVal).getTime() : Date.now();
+    if (isNaN(baseMs)) return;
     var grid = $('tz-grid');
     grid.innerHTML = '';
 
-    // 本地时区
-    var localTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    var localStr = d.toLocaleString('en-US', { timeZone: localTz, hour12: false });
+    // 本地时区偏移（分钟）
+    var localOffsetMin = -new Date(baseMs).getTimezoneOffset();
 
     customZones.forEach(function (z, idx) {
-      var str;
-      try {
-        str = d.toLocaleString('zh-CN', {
-          timeZone: z.tz,
-          year: 'numeric', month: '2-digit', day: '2-digit',
-          hour: '2-digit', minute: '2-digit', second: '2-digit',
-          hour12: false
-        });
-      } catch (e) {
-        str = '—';
+      var info = tzInfo(baseMs, z.tz);
+      var diffFromLocal = info.offsetMin - localOffsetMin;
+      var diffStr = '';
+      if (diffFromLocal !== 0) {
+        var ad = Math.abs(diffFromLocal);
+        var h = Math.floor(ad / 60);
+        var m = ad % 60;
+        diffStr = (diffFromLocal > 0 ? '+' : '−') + h + (m > 0 ? ':' + pad2(m) : '') + 'h';
+      } else {
+        diffStr = '本地';
       }
 
-      // 判断昼夜
-      var hour = 12;
-      try {
-        var h = d.toLocaleString('en-US', { timeZone: z.tz, hour: '2-digit', hour12: false });
-        hour = parseInt(h, 10);
-      } catch (e) {}
-      var isNight = hour < 6 || hour >= 20;
-      var icon = isNight ? '🌙' : '☀️';
-
-      // 相对本地时差
-      var diffStr = '';
-      try {
-        var zParts = new Date(str.replace(/[^\d: -]/g, '').trim());
-        var offA = d.getTimezoneOffset();
-        var offB = -d.toLocaleString('en-US', { timeZone: z.tz, timeZoneName: 'shortOffset' })
-          .match(/GMT([+-]?\d+)/)?.[1] * 60 || 0;
-      } catch (e) {}
-
       var card = document.createElement('div');
-      card.className = 'tz-card' + (isNight ? ' is-night' : '');
+      card.className = 'tz-card' + (info.isNight ? ' is-night' : '');
       card.innerHTML =
         '<button class="tz-card-remove" data-idx="' + idx + '" title="移除">×</button>' +
         '<div class="tz-card-header">' +
           '<span class="tz-card-name">' + esc(z.name) + '</span>' +
-          '<span class="tz-card-icon">' + icon + '</span>' +
+          '<span class="tz-card-icon">' + (info.isNight ? '🌙' : '☀️') + '</span>' +
         '</div>' +
-        '<div class="tz-card-time">' + esc(str.split(' ')[1] || str) + '</div>' +
-        '<div class="tz-card-date">' + esc(str.split(' ')[0] || '') + '</div>';
+        '<div class="tz-card-time">' + esc(info.time) + '</div>' +
+        '<div class="tz-card-date">' + esc(info.date) + ' ' + esc(info.weekCn) + '</div>' +
+        '<div class="tz-card-diff">UTC' + esc(info.offsetStr) + ' · ' + esc(diffStr) + '</div>';
       grid.appendChild(card);
     });
 
@@ -457,6 +516,7 @@
         customZones.splice(i, 1);
         saveZones();
         updateTimezones();
+        updateWorldClock();
       });
     });
   }
@@ -479,7 +539,6 @@
     if (d >= 120 && d <= 218) return '水瓶座';
     return '双鱼座';
   }
-
   function getSeason(month) {
     if (month >= 3 && month <= 5) return '🌸 春季';
     if (month >= 6 && month <= 8) return '☀️ 夏季';
@@ -491,7 +550,6 @@
     var val = $('lunar-date').value;
     var outEl = $('lunar-out');
     if (!val) return;
-
     var parts = val.split('-');
     var y = parseInt(parts[0], 10);
     var mo = parseInt(parts[1], 10);
@@ -508,9 +566,18 @@
 
     try {
       var res = solarlunar.solar2lunar(y, mo, dy);
-      var weekCn2 = '日一二三四五六'.charAt(new Date(y, mo - 1, dy).getDay());
+      var weekCn2 = WEEK_CN[new Date(y, mo - 1, dy).getDay()];
       var zodiac = getZodiac(mo, dy);
       var season = getSeason(mo);
+
+      // dayjs 补充年份周数
+      var isoW = 0;
+      if (DJ) {
+        try { isoW = DJ(new Date(y, mo - 1, dy)).isoWeek ? DJ(new Date(y, mo - 1, dy)).isoWeek() : isoWeek(new Date(y, mo - 1, dy)); }
+        catch (e) { isoW = isoWeek(new Date(y, mo - 1, dy)); }
+      } else {
+        isoW = isoWeek(new Date(y, mo - 1, dy));
+      }
 
       var items = [
         { label: '农历日期', value: res.monthCn + res.dayCn },
@@ -518,8 +585,10 @@
         { label: '生肖属相', value: res.animal + ' ' + res.gzYear },
         { label: '节气', value: res.term || '无' },
         { label: '星期', value: '星期' + weekCn2 },
+        { label: 'ISO 周', value: '第 ' + isoW + ' 周' },
         { label: '星座', value: zodiac },
         { label: '季节', value: season },
+        { label: '年度第几天', value: '第 ' + dayOfYear(new Date(y, mo - 1, dy)) + ' 天' },
         { label: '公历', value: y + '-' + pad2(mo) + '-' + pad2(dy) }
       ];
 
@@ -530,7 +599,7 @@
           '</div>';
       }).join('');
     } catch (e) {
-      outEl.innerHTML = '<div style="color:#a8452a;padding:16px;grid-column:1/-1;text-align:center;">❌ 该日期数据异常，请尝试其他日期</div>';
+      outEl.innerHTML = '<div style="color:#a8452a;padding:16px;grid-column:1/-1;text-align:center;">❌ 该日期数据异常</div>';
     }
   }
   $('btn-lunar').addEventListener('click', calcLunar);
@@ -549,7 +618,6 @@
     if (isNaN(birth.getTime())) { outEl.textContent = '日期无效'; return; }
     var now = new Date();
     now.setHours(0, 0, 0, 0);
-
     if (birth > now) { outEl.textContent = '出生日期不能晚于今天'; return; }
 
     var y = now.getFullYear() - birth.getFullYear();
@@ -565,32 +633,66 @@
     var totalDays = Math.round((now - birth) / 86400000);
     var totalWeeks = Math.floor(totalDays / 7);
     var totalHours = totalDays * 24;
+    var totalMinutes = totalHours * 60;
 
-    // 下次生日
     var nextBirthday = new Date(now.getFullYear(), birth.getMonth(), birth.getDate());
     if (nextBirthday < now) nextBirthday.setFullYear(now.getFullYear() + 1);
     var daysUntilBirthday = Math.round((nextBirthday - now) / 86400000);
 
     var zodiac = getZodiac(birth.getMonth() + 1, birth.getDate());
-    var weekCn = '日一二三四五六'.charAt(birth.getDay());
+    var weekCnStr = WEEK_CN[birth.getDay()];
+
+    // 人生百分比
+    var lifePercent = 0;
+    if (DJ) {
+      try {
+        var dj = DJ(birthStr);
+        var years = dj.diff(DJ(), 'year');
+        // 粗略：以 80 岁为预期寿命
+        var totalDaysLife = Math.round((now - birth) / 86400000);
+        lifePercent = Math.min(100, (totalDaysLife / (80 * 365.25)) * 100);
+      } catch (e) {}
+    } else {
+      lifePercent = Math.min(100, (totalDays / (80 * 365.25)) * 100);
+    }
+
+    // 精确到时分：距离今天已经过了多少秒
+    var msSinceBirth = Date.now() - birth.getTime();
+    var preciseSec = Math.floor(msSinceBirth / 1000);
+    var preciseMin = Math.floor(preciseSec / 60);
+    var preciseHour = Math.floor(preciseMin / 60);
+
+    // 千日里程碑
+    var nextMilestone = Math.ceil(totalDays / 1000) * 1000;
+    if (nextMilestone === totalDays) nextMilestone += 1000;
+    var daysToMilestone = nextMilestone - totalDays;
 
     var html =
       '<div style="font-size:1.05rem;margin-bottom:10px;">你今年 <b style="font-size:1.4rem;">' + y + '</b> 岁 <b>' + m + '</b> 个月 <b>' + d + '</b> 天</div>' +
-      '<div style="font-size:.86rem;color:#6b5d47;line-height:1.9;">' +
-      '📅 出生: ' + birthStr + '（星期' + weekCn + '）<br>' +
+      '<div class="age-progress">' +
+        '<div class="age-progress-label">人生进度（按 80 岁预期）</div>' +
+        '<div class="age-progress-bar"><div class="age-progress-fill" style="width:' + lifePercent.toFixed(1) + '%"></div></div>' +
+        '<div class="age-progress-pct">' + lifePercent.toFixed(2) + '%</div>' +
+      '</div>' +
+      '<div style="font-size:.86rem;color:var(--td-text-muted);line-height:1.9;margin-top:10px;">' +
+      '📅 出生: ' + birthStr + '（星期' + weekCnStr + '）<br>' +
       '♈ 星座: <b>' + zodiac + '</b><br>' +
       '🎂 下次生日: <b>' + formatDate(nextBirthday) + '</b>' +
         (daysUntilBirthday === 0 ? ' · <span style="color:#a8452a;font-weight:bold;">🎉 今天就是你的生日！</span>' :
          ' · 还有 <b>' + daysUntilBirthday + '</b> 天') + '<br>' +
-      '⏱ 生命时长: <b>' + totalDays.toLocaleString() + '</b> 天（' + totalWeeks.toLocaleString() + ' 周 / ' + totalHours.toLocaleString() + ' 小时）' +
+      '⏱ 已度过: <b>' + totalDays.toLocaleString() + '</b> 天（' +
+        totalWeeks.toLocaleString() + ' 周 / ' +
+        totalHours.toLocaleString() + ' 小时 / ' +
+        preciseMin.toLocaleString() + ' 分钟）<br>' +
+      '🎯 距离第 <b>' + nextMilestone.toLocaleString() + '</b> 天里程碑: 还有 <b>' + daysToMilestone + '</b> 天' +
       '</div>';
     outEl.innerHTML = html;
   }
   $('btn-age').addEventListener('click', calcAge);
   $('age-birth').addEventListener('change', calcAge);
+  setTimeout(calcAge, 100);
 
   /* ================= 6. 计时器 ================= */
-  // 倒计时
   var cdTimer = null;
   var cdTotalMs = 0;
   var cdRemainMs = 0;
@@ -620,13 +722,10 @@
     display.classList.toggle('done', cdRemainMs <= 0 && cdTotalMs > 0);
   }
 
-  function stopCdTimer() {
-    if (cdTimer) { clearInterval(cdTimer); cdTimer = null; }
-  }
+  function stopCdTimer() { if (cdTimer) { clearInterval(cdTimer); cdTimer = null; } }
 
   $('btn-cd-start').addEventListener('click', function () {
     if (cdTimer) {
-      // 暂停
       stopCdTimer();
       $('btn-cd-start').textContent = '继续';
       return;
@@ -646,7 +745,6 @@
       if (cdRemainMs <= 0) {
         stopCdTimer();
         $('btn-cd-start').textContent = '开始';
-        // 提示音
         try {
           var ac = new (window.AudioContext || window.webkitAudioContext)();
           [880, 1100, 1320].forEach(function (f, i) {
@@ -683,26 +781,13 @@
       }
     });
   });
-  // 初始化显示
-  (function () {
-    cdTotalMs = getCdSettingMs();
-    cdRemainMs = cdTotalMs;
-    renderCd();
-  })();
+  (function () { cdTotalMs = getCdSettingMs(); cdRemainMs = cdTotalMs; renderCd(); })();
 
   // 秒表
   var swTimer = null;
   var swStartAt = 0;
   var swElapsed = 0;
   var swLaps = [];
-
-  function fmtSw(ms) {
-    var totalSec = ms / 1000;
-    var m = Math.floor(totalSec / 60);
-    var s = totalSec % 60;
-    var cs = Math.floor((ms % 1000) / 10);
-    return pad2(m) + ':' + (s < 10 ? '0' : '') + s.toFixed(2).replace(/^0/, '') + '';
-  }
 
   function fmtSw2(ms) {
     var totalSec = Math.floor(ms / 1000);
@@ -720,7 +805,6 @@
 
   $('btn-sw-start').addEventListener('click', function () {
     if (swTimer) {
-      // 暂停
       swElapsed += Date.now() - swStartAt;
       clearInterval(swTimer);
       swTimer = null;
@@ -788,14 +872,12 @@
         step = parseInt(part.substring(slashIdx + 1), 10) || 1;
         part = part.substring(0, slashIdx);
       }
-
       function parseVal(token) {
         token = token.trim().toUpperCase();
         if (nameMap && nameMap[token] !== undefined) return nameMap[token];
         var n = parseInt(token, 10);
         return isNaN(n) ? null : n;
       }
-
       if (part === '*' || part === '?') {
         for (var v = min; v <= max; v += step) set.add(v);
       } else if (part.indexOf('-') >= 0) {
@@ -810,23 +892,16 @@
         if (single !== null) {
           if (step > 1) {
             for (var v3 = single; v3 <= max; v3 += step) set.add(v3);
-          } else {
-            set.add(single);
-          }
+          } else set.add(single);
         }
       }
     });
     return set;
   }
 
-  function setToStr(set, isDow) {
+  function setToStr(set) {
     if (set.size === 0) return '无';
     var arr = Array.from(set).sort(function (a, b) { return a - b; });
-    if (arr.length === (isDow ? 7 : (arr[arr.length - 1] - arr[0] + 1))) {
-      // 看起来是完整范围
-      if (isDow && arr.length === 7) return '每天';
-    }
-    // 检测连续段
     var ranges = [];
     var start = arr[0], prev = arr[0];
     for (var i = 1; i < arr.length; i++) {
@@ -843,7 +918,6 @@
     var now = new Date();
     now.setSeconds(0, 0);
     now.setMinutes(now.getMinutes() + 1);
-
     var maxDays = 366 * 5;
     var startDate = new Date(now);
     startDate.setHours(0, 0, 0, 0);
@@ -852,7 +926,6 @@
       var d = new Date(startDate);
       d.setDate(d.getDate() + dayOffset);
       if (!cron.months.has(d.getMonth() + 1)) continue;
-
       var domMatch = cron.days.has(d.getDate());
       var dowMatch = cron.weekdays.has(d.getDay());
       var domAny = cron.days.size === 31;
@@ -863,10 +936,8 @@
       else if (dowAny) dayOK = domMatch;
       else dayOK = domMatch || dowMatch;
       if (!dayOK) continue;
-
       var hoursArr = Array.from(cron.hours).sort(function (a, b) { return a - b; });
       var minsArr = Array.from(cron.minutes).sort(function (a, b) { return a - b; });
-
       for (var hi = 0; hi < hoursArr.length; hi++) {
         for (var mi = 0; mi < minsArr.length; mi++) {
           var t = new Date(d);
@@ -886,9 +957,7 @@
     var dAny = days.size === 31;
     var moAny = months.size === 12;
     var wAny = weekdays.size === 7;
-
     var parts = [];
-
     if (mAny && hAny) parts.push('每分钟');
     else if (!mAny && hAny && minutes.size === 1) {
       var mv = Array.from(minutes)[0];
@@ -902,7 +971,6 @@
     } else {
       parts.push('分：' + setToStr(minutes) + ' · 时：' + setToStr(hours));
     }
-
     if (!dAny) parts.push('每月 ' + setToStr(days) + ' 号');
     else if (moAny && wAny) parts.push('每天');
     if (!moAny) parts.push('月份：' + setToStr(months));
@@ -911,7 +979,6 @@
       weekdays.forEach(function (w) { wNames.push(['周日','周一','周二','周三','周四','周五','周六'][w]); });
       parts.push(wNames.sort().join('、'));
     }
-
     return parts.join(' · ');
   }
 
@@ -919,39 +986,27 @@
     var raw = $('cron-input').value.trim();
     var outEl = $('cron-out');
     if (!raw) { outEl.textContent = '请输入 cron 表达式'; return; }
-
     var fields = raw.split(/\s+/);
     if (fields.length !== 5) {
       outEl.innerHTML = '<span style="color:#a8452a;">❌ 需要 5 个字段（分 时 日 月 周），当前 ' + fields.length + ' 个</span>';
       return;
     }
-
     try {
       var minutes = parseCronField(fields[0], 0, 59);
       var hours = parseCronField(fields[1], 0, 23);
       var days = parseCronField(fields[2], 1, 31);
       var months = parseCronField(fields[3], 1, 12, MONTH_NAMES);
       var wdaysRaw = parseCronField(fields[4], 0, 6, DOW_NAMES);
-      // 处理 7 = 周日
       var weekdays = new Set();
       wdaysRaw.forEach(function (v) { weekdays.add(v === 7 ? 0 : v); });
-
       if (minutes.size === 0 || hours.size === 0 || days.size === 0 || months.size === 0 || weekdays.size === 0) {
         outEl.innerHTML = '<span style="color:#a8452a;">❌ 字段为空，请检查表达式</span>';
         return;
       }
-
       var cron = { minutes: minutes, hours: hours, days: days, months: months, weekdays: weekdays };
       var desc = cronDesc(minutes, hours, days, months, weekdays);
-
       var fieldLabels = ['分', '时', '日', '月', '周'];
-      var fieldValues = [
-        setToStr(minutes),
-        setToStr(hours),
-        setToStr(days),
-        setToStr(months),
-        setToStr(weekdays)
-      ];
+      var fieldValues = [setToStr(minutes), setToStr(hours), setToStr(days), setToStr(months), setToStr(weekdays)];
       var fieldHtml = '';
       for (var i = 0; i < 5; i++) {
         fieldHtml += '<div class="td-cron-field">' +
@@ -959,19 +1014,18 @@
           '<div class="td-cron-field-value">' + esc(fieldValues[i]) + '</div>' +
           '</div>';
       }
-
       var nexts = nextCronRuns(cron, 5);
       var nextHtml = '';
       if (nexts.length === 0) {
         nextHtml = '<div style="color:#a8452a;font-size:.84rem;">未来 5 年内未找到匹配时间（可能无效）</div>';
       } else {
         nexts.forEach(function (t) {
+          var rel = describeRelative(t.getTime());
           nextHtml += '<div class="td-cron-next-item">' +
-            formatDateTime(t) + ' (星期' + weekCn(t) + ')' +
+            formatDateTime(t) + ' (星期' + weekCn(t) + ') <span style="color:var(--td-text-faint);font-size:.8em;">· ' + esc(rel) + '</span>' +
             '</div>';
         });
       }
-
       outEl.innerHTML =
         '<div class="td-cron-field-grid">' + fieldHtml + '</div>' +
         '<div class="td-cron-desc">📝 ' + esc(desc) + '</div>' +
@@ -985,7 +1039,146 @@
     if (e.key === 'Enter') { e.preventDefault(); $('btn-cron').click(); }
   });
 
+  /* ================= 8. 世界时钟（新增） ================= */
+  var worldTimer = null;
+  function updateWorldClock() {
+    var grid = $('world-grid');
+    if (!grid) return;
+    grid.innerHTML = '';
+    var nowMs = Date.now();
+    var localOffsetMin = -new Date(nowMs).getTimezoneOffset();
+
+    customZones.forEach(function (z) {
+      var info = tzInfo(nowMs, z.tz);
+      var diffFromLocal = info.offsetMin - localOffsetMin;
+      var diffStr;
+      if (diffFromLocal === 0) diffStr = '与本地相同';
+      else {
+        var ad = Math.abs(diffFromLocal);
+        var h = Math.floor(ad / 60), m = ad % 60;
+        diffStr = (diffFromLocal > 0 ? '比本地快 ' : '比本地慢 ') + h + (m > 0 ? ':' + pad2(m) : '') + ' 小时';
+      }
+      var card = document.createElement('div');
+      card.className = 'world-card' + (info.isNight ? ' is-night' : '');
+      card.innerHTML =
+        '<div class="world-card-top">' +
+          '<span class="world-card-city">' + esc(z.name) + '</span>' +
+          '<span class="world-card-icon">' + (info.isNight ? '🌙' : '☀️') + '</span>' +
+        '</div>' +
+        '<div class="world-card-time">' + esc(info.time) + '</div>' +
+        '<div class="world-card-meta">' +
+          '<span>' + esc(info.date) + '</span>' +
+          '<span>' + esc(info.weekCn) + '</span>' +
+        '</div>' +
+        '<div class="world-card-diff">' + esc(diffStr) + '</div>';
+      grid.appendChild(card);
+    });
+  }
+
+  function startWorldClock() {
+    updateWorldClock();
+    if (worldTimer) return;
+    worldTimer = setInterval(function () {
+      var panel = $('panel-worldclock');
+      if (panel && panel.classList.contains('active')) updateWorldClock();
+    }, 1000);
+  }
+
+  /* ================= 9. 时间分析（新增） ================= */
+  function updateAnalysis() {
+    var container = $('analysis-grid');
+    if (!container) return;
+    var now = new Date();
+    var y = now.getFullYear();
+
+    // 年进度
+    var yearStart = new Date(y, 0, 1);
+    var yearEnd = new Date(y + 1, 0, 1);
+    var yearTotal = yearEnd - yearStart;
+    var yearPassed = now - yearStart;
+    var yearPct = (yearPassed / yearTotal) * 100;
+    var yearRemainDays = Math.ceil((yearEnd - now) / 86400000);
+
+    // 季度
+    var quarter = Math.floor(now.getMonth() / 3) + 1;
+    var qStartMonth = (quarter - 1) * 3;
+    var qStart = new Date(y, qStartMonth, 1);
+    var qEnd = new Date(y, qStartMonth + 3, 1);
+    var qTotal = qEnd - qStart;
+    var qPassed = now - qStart;
+    var qPct = (qPassed / qTotal) * 100;
+
+    // 月进度
+    var mStart = new Date(y, now.getMonth(), 1);
+    var mEnd = new Date(y, now.getMonth() + 1, 1);
+    var mTotal = mEnd - mStart;
+    var mPassed = now - mStart;
+    var mPct = (mPassed / mTotal) * 100;
+    var mRemainDays = Math.ceil((mEnd - now) / 86400000);
+
+    // 日进度
+    var dayStart = new Date(y, now.getMonth(), now.getDate());
+    var dayEnd = new Date(y, now.getMonth(), now.getDate() + 1);
+    var dayPct = ((now - dayStart) / (dayEnd - dayStart)) * 100;
+    var dayRemainMin = Math.ceil((dayEnd - now) / 60000);
+
+    // 周进度（周一开始）
+    var dayOfWeek = (now.getDay() + 6) % 7; // 周一=0
+    var weekStart = new Date(y, now.getMonth(), now.getDate() - dayOfWeek);
+    var weekEnd = new Date(weekStart);
+    weekEnd.setDate(weekEnd.getDate() + 7);
+    var weekPct = ((now - weekStart) / (weekEnd - weekStart)) * 100;
+
+    // ISO 周、日序
+    var isoW = isoWeek(now);
+    var doy = dayOfYear(now);
+    var doyTotal = (new Date(y, 11, 31) - new Date(y, 0, 1)) / 86400000 + 1;
+
+    function bar(label, pct, extra) {
+      return '<div class="anl-item">' +
+        '<div class="anl-head">' +
+          '<span class="anl-label">' + label + '</span>' +
+          '<span class="anl-pct">' + pct.toFixed(1) + '%</span>' +
+        '</div>' +
+        '<div class="anl-bar"><div class="anl-fill" style="width:' + Math.min(100, pct).toFixed(1) + '%"></div></div>' +
+        (extra ? '<div class="anl-extra">' + extra + '</div>' : '') +
+        '</div>';
+    }
+
+    container.innerHTML =
+      bar('📅 今日进度', dayPct, '剩余 <b>' + dayRemainMin + '</b> 分钟 · ' + pad2(now.getHours()) + ':' + pad2(now.getMinutes())) +
+      bar('📆 本周进度（周一开始）', weekPct, '第 ' + isoW + ' 周 · 周' + WEEK_CN[now.getDay()]) +
+      bar('🗓 本月进度', mPct, '剩 <b>' + mRemainDays + '</b> 天') +
+      bar('📊 第 ' + quarter + ' 季度进度', qPct, '第 ' + quarter + ' 季 · Q' + quarter) +
+      bar('🎯 年度进度', yearPct, '年度第 <b>' + doy + '</b> / ' + doyTotal + ' 天 · 距年末 <b>' + yearRemainDays + '</b> 天');
+
+    // 摘要信息
+    var summary = $('analysis-summary');
+    if (summary) {
+      var isLeap = (y % 4 === 0 && y % 100 !== 0) || (y % 400 === 0);
+      var startOfYearDow = WEEK_CN[new Date(y, 0, 1).getDay()];
+      summary.innerHTML =
+        '<div class="anl-sum-item"><div class="anl-sum-label">年份</div><div class="anl-sum-value">' + y + (isLeap ? ' 🐟' : '') + '</div></div>' +
+        '<div class="anl-sum-item"><div class="anl-sum-label">ISO 周数</div><div class="anl-sum-value">' + isoW + '</div></div>' +
+        '<div class="anl-sum-item"><div class="anl-sum-label">年度第几天</div><div class="anl-sum-value">' + doy + ' / ' + doyTotal + '</div></div>' +
+        '<div class="anl-sum-item"><div class="anl-sum-label">第几季度</div><div class="anl-sum-value">Q' + quarter + '</div></div>' +
+        '<div class="anl-sum-item"><div class="anl-sum-label">元旦是</div><div class="anl-sum-value">周' + startOfYearDow + '</div></div>' +
+        '<div class="anl-sum-item"><div class="anl-sum-label">距年末</div><div class="anl-sum-value">' + yearRemainDays + ' 天</div></div>';
+    }
+  }
+
   /* ================= 初始化 ================= */
-  setTimeout(updateTimezones, 50);
+  setTimeout(function () {
+    updateTimezones();
+    updateWorldClock();
+    updateAnalysis();
+    startWorldClock();
+  }, 50);
+
+  // 时间分析面板每 30 秒刷新（如果激活）
+  setInterval(function () {
+    var panel = $('panel-analysis');
+    if (panel && panel.classList.contains('active')) updateAnalysis();
+  }, 30000);
 
 })();

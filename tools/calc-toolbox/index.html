@@ -33,27 +33,27 @@
     </div>
     <div class="ct-toolbar-right">
       <input type="search" id="ct-search" placeholder="🔍 搜索工具…" class="ct-search">
-</div>
+    </div>
   </div>
 
   <div class="ct-grid" id="ct-grid">
 
     <!-- ============ 数学分类 ============ -->
 
-    <!-- 1. 科学计算器 -->
-    <div class="ct-card" data-cat="math" data-search="科学计算器 表达式 运算 数学 sqrt sin cos tan log">
+    <!-- 1. 科学计算器（math.js 增强） -->
+    <div class="ct-card" data-cat="math" data-search="科学计算器 表达式 运算 数学 矩阵 复数 导数 化简 sqrt sin cos tan log mathjs">
       <h2>
-        <span>📐 科学计算器</span>
+        <span>📐 科学计算器 <small style="font-size:.72rem;color:#7ba05b;font-weight:400;">math.js</small></span>
         <button class="ct-copy-btn" type="button" title="复制结果">📋</button>
       </h2>
-      <input type="text" id="calc-expr" class="ct-input" placeholder="例: 2+3*4 或 sqrt(16)+sin(pi/2)">
-      <div class="ct-hint">支持 + - * / ^ ( ) · sqrt sin cos tan log ln abs exp floor ceil round · 常量 pi、e</div>
+      <input type="text" id="calc-expr" class="ct-input" placeholder="例: 2+3*4 或 sqrt(16)+sin(pi/2) 或 derivative('x^2','x')">
+      <div class="ct-hint">支持 + - * / ^ ! ( ) · sqrt sin cos tan log ln abs exp floor ceil round · 常量 pi、e · 矩阵 [[1,2],[3,4]] · 复数 3+4i · derivative / simplify（math.js 已加载时可用）</div>
       <button id="btn-calc" class="ct-btn" type="button">计算结果</button>
       <div class="ct-result" id="calc-res">= 0</div>
     </div>
 
     <!-- 2. 统计计算 -->
-    <div class="ct-card" data-cat="math" data-search="统计 求和 均值 中位数 众数 方差 标准差 四分位">
+    <div class="ct-card" data-cat="math" data-search="统计 求和 均值 中位数 众数 方差 标准差 四分位 偏度 峰度 几何平均 调和平均">
       <h2>
         <span>📊 统计计算</span>
         <button class="ct-copy-btn" type="button" title="复制结果">📋</button>
@@ -64,7 +64,7 @@
     </div>
 
     <!-- 3. 进制转换 -->
-    <div class="ct-card" data-cat="math" data-search="进制 二进制 八进制 十六进制 十进制 转换 binary hex oct">
+    <div class="ct-card" data-cat="math" data-search="进制 二进制 八进制 十六进制 十进制 转换 binary hex oct 负数 前缀">
       <h2>
         <span>🔢 进制转换</span>
         <button class="ct-copy-btn" type="button" title="复制结果">📋</button>
@@ -79,6 +79,7 @@
           <option value="16">十六进制 (16)</option>
         </select>
       </div>
+      <div class="ct-hint">支持负数（如 -255）· 支持 0x/0b/0o 前缀</div>
       <button id="btn-base" class="ct-btn" type="button">转换</button>
       <div class="ct-result-box" id="base-res"></div>
     </div>
@@ -106,12 +107,138 @@
       <div class="ct-result-box" id="prime-res"></div>
     </div>
 
+    <!-- 6. 矩阵运算（新） -->
+    <div class="ct-card" data-cat="math" data-search="矩阵 matrix 加减 乘 行列式 逆 转置 线性代数 determinant inverse">
+      <h2>
+        <span>🔲 矩阵运算 <small style="font-size:.72rem;color:#7ba05b;font-weight:400;">math.js</small></span>
+        <button class="ct-copy-btn" type="button" title="复制结果">📋</button>
+      </h2>
+      <div class="ct-mode-switch" id="mtx-mode">
+        <button class="ct-mode-btn active" data-mode="add" type="button">A+B</button>
+        <button class="ct-mode-btn" data-mode="sub" type="button">A−B</button>
+        <button class="ct-mode-btn" data-mode="mul" type="button">A×B</button>
+        <button class="ct-mode-btn" data-mode="det" type="button">det(A)</button>
+        <button class="ct-mode-btn" data-mode="inv" type="button">A⁻¹</button>
+        <button class="ct-mode-btn" data-mode="trans" type="button">Aᵀ</button>
+      </div>
+      <div class="ct-row"><label>矩阵 A</label><textarea id="mtx-a" class="ct-textarea" rows="3">[[1, 2], [3, 4]]</textarea></div>
+      <div class="ct-row" id="mtx-b-row"><label>矩阵 B</label><textarea id="mtx-b" class="ct-textarea" rows="3">[[5, 6], [7, 8]]</textarea></div>
+      <div class="ct-hint">格式：[[1, 2], [3, 4]] · det/inv/trans 只计算 A</div>
+      <button id="btn-mtx" class="ct-btn" type="button">计算</button>
+      <div class="ct-result-box" id="mtx-res"></div>
+    </div>
+
+    <!-- 7. 方程求解（新） -->
+    <div class="ct-card" data-cat="math" data-search="方程 求解 一元二次 线性方程组 根 判别式 复根 solve equation quadratic linear">
+      <h2>
+        <span>⚖️ 方程求解</span>
+        <button class="ct-copy-btn" type="button" title="复制结果">📋</button>
+      </h2>
+      <div class="ct-mode-switch" id="eq-mode">
+        <button class="ct-mode-btn active" data-mode="quad" type="button">一元二次</button>
+        <button class="ct-mode-btn" data-mode="linear" type="button">线性方程组</button>
+      </div>
+      <div id="eq-quad-fields">
+        <div class="ct-row"><label>a (x²系数)</label><input type="number" id="eq-a" value="1" step="0.1"></div>
+        <div class="ct-row"><label>b (x系数)</label><input type="number" id="eq-b" value="-3" step="0.1"></div>
+        <div class="ct-row"><label>c (常数)</label><input type="number" id="eq-c" value="2" step="0.1"></div>
+      </div>
+      <div id="eq-linear-fields" hidden>
+        <div class="ct-row"><label>方程 1</label><input type="text" id="eq-e1" value="2x + 3y = 8"></div>
+        <div class="ct-row"><label>方程 2</label><input type="text" id="eq-e2" value="5x - y = 3"></div>
+        <div class="ct-hint">仅支持二元一次方程组 · 格式：ax + by = c</div>
+      </div>
+      <button id="btn-eq" class="ct-btn" type="button">求解</button>
+      <div class="ct-result-box" id="eq-res"></div>
+    </div>
+
+    <!-- 8. 函数绘图（新） -->
+    <div class="ct-card" data-cat="math" data-search="函数 绘图 图像 曲线 plot graph sine cosine">
+      <h2>
+        <span>📈 函数绘图 <small style="font-size:.72rem;color:#7ba05b;font-weight:400;">math.js</small></span>
+        <button class="ct-copy-btn" type="button" title="复制结果">📋</button>
+      </h2>
+      <div class="ct-row"><label>f(x) =</label><input type="text" id="plot-expr" value="sin(x)" placeholder="例: sin(x)、x^2、e^x"></div>
+      <div class="ct-row">
+        <label>x 范围</label>
+        <input type="number" id="plot-xmin" value="-10" step="0.5" style="width:70px;">
+        <span style="color:var(--ct-text-muted);">~</span>
+        <input type="number" id="plot-xmax" value="10" step="0.5" style="width:70px;">
+      </div>
+      <button id="btn-plot" class="ct-btn" type="button">绘制图像</button>
+      <div class="ct-plot-wrap">
+        <canvas id="plot-canvas" width="600" height="360"></canvas>
+      </div>
+      <div class="ct-result-box" id="plot-res" style="min-height:0;"></div>
+    </div>
+
+    <!-- 9. 单位换算（新） -->
+    <div class="ct-card" data-cat="math" data-search="单位 换算 长度 重量 温度 体积 面积 时间 速度 数据存储 unit convert">
+      <h2>
+        <span>📏 单位换算</span>
+        <button class="ct-copy-btn" type="button" title="复制结果">📋</button>
+      </h2>
+      <div class="ct-row">
+        <label>类别</label>
+        <select id="unit-cat" class="ct-select">
+          <option value="length">📐 长度</option>
+          <option value="mass">⚖️ 质量</option>
+          <option value="temperature">🌡️ 温度</option>
+          <option value="volume">🧪 体积</option>
+          <option value="area">⬜ 面积</option>
+          <option value="time">⏱️ 时间</option>
+          <option value="speed">🚀 速度</option>
+          <option value="data">💾 数据存储</option>
+        </select>
+      </div>
+      <div class="ct-row"><label>数值</label><input type="number" id="unit-val" value="1" step="0.01"></div>
+      <div class="ct-row"><label>从</label><select id="unit-from" class="ct-select"></select></div>
+      <div class="ct-row"><label>到</label><select id="unit-to" class="ct-select"></select></div>
+      <button id="btn-unit" class="ct-btn" type="button">换算</button>
+      <div class="ct-result-box" id="unit-res"></div>
+    </div>
+
+    <!-- 10. 排列组合（新） -->
+    <div class="ct-card" data-cat="math" data-search="排列 组合 阶乘 二项式 permutation combination factorial 概率">
+      <h2>
+        <span>🎲 排列组合</span>
+        <button class="ct-copy-btn" type="button" title="复制结果">📋</button>
+      </h2>
+      <div class="ct-row"><label>n（总数）</label><input type="number" id="cmb-n" value="10" min="0" max="170"></div>
+      <div class="ct-row"><label>r（选取数）</label><input type="number" id="cmb-r" value="3" min="0"></div>
+      <div class="ct-hint">C(n,r) = n!/(r!(n−r)!) · P(n,r) = n!/(n−r)! · 使用 BigInt 保证精度，n 最大 170</div>
+      <button id="btn-cmb" class="ct-btn" type="button">计算</button>
+      <div class="ct-result-box" id="cmb-res"></div>
+    </div>
+
+    <!-- 11. 随机数生成（新） -->
+    <div class="ct-card" data-cat="math" data-search="随机数 生成 uuid 密码 random 加密">
+      <h2>
+        <span>🎰 随机数生成</span>
+        <button class="ct-copy-btn" type="button" title="复制结果">📋</button>
+      </h2>
+      <div class="ct-row">
+        <label>类型</label>
+        <select id="rnd-type" class="ct-select">
+          <option value="int">整数</option>
+          <option value="dec">小数（2 位）</option>
+          <option value="uuid">UUID v4</option>
+        </select>
+      </div>
+      <div class="ct-row" id="rnd-min-row"><label>最小值</label><input type="number" id="rnd-min" value="1"></div>
+      <div class="ct-row" id="rnd-max-row"><label>最大值</label><input type="number" id="rnd-max" value="100"></div>
+      <div class="ct-row"><label>数量</label><input type="number" id="rnd-count" value="5" min="1" max="100"></div>
+      <div class="ct-hint">使用 Web Crypto API，加密安全</div>
+      <button id="btn-rnd" class="ct-btn" type="button">生成</button>
+      <div class="ct-result-box" id="rnd-res"></div>
+    </div>
+
     <!-- ============ 金融分类 ============ -->
 
-    <!-- 6. 房贷计算 -->
-    <div class="ct-card" data-cat="finance" data-search="房贷 月供 利息 等额本息 等额本金 还款 loan">
+    <!-- 12. 房贷计算 -->
+    <div class="ct-card" data-cat="finance" data-search="房贷 月供 利息 等额本息 等额本金 还款 loan 精算">
       <h2>
-        <span>🏠 房贷计算</span>
+        <span>🏠 房贷计算 <small style="font-size:.72rem;color:#7ba05b;font-weight:400;">Decimal</small></span>
         <button class="ct-copy-btn" type="button" title="复制结果">📋</button>
       </h2>
       <div class="ct-mode-switch" id="loan-mode">
@@ -125,10 +252,23 @@
       <div class="ct-result-box" id="loan-res"></div>
     </div>
 
-    <!-- 7. 存款复利 -->
-    <div class="ct-card" data-cat="finance" data-search="存款 复利 利息 年化 compound 收益">
+    <!-- 13. 贷款方案对比（新） -->
+    <div class="ct-card" data-cat="finance" data-search="贷款 对比 等额本息 等额本金 差异 总利息 compare">
       <h2>
-        <span>💰 存款 / 复利</span>
+        <span>⚖️ 贷款方案对比</span>
+        <button class="ct-copy-btn" type="button" title="复制结果">📋</button>
+      </h2>
+      <div class="ct-row"><label>贷款总额 (万)</label><input type="number" id="cmp-amount" value="100"></div>
+      <div class="ct-row"><label>年利率 (%)</label><input type="number" id="cmp-rate" value="4.9" step="0.1"></div>
+      <div class="ct-row"><label>贷款年限 (年)</label><input type="number" id="cmp-years" value="30"></div>
+      <button id="btn-cmp" class="ct-btn" type="button">对比两种方式</button>
+      <div class="ct-result-box" id="cmp-res"></div>
+    </div>
+
+    <!-- 14. 存款复利 -->
+    <div class="ct-card" data-cat="finance" data-search="存款 复利 利息 年化 compound 收益 ear">
+      <h2>
+        <span>💰 存款 / 复利 <small style="font-size:.72rem;color:#7ba05b;font-weight:400;">Decimal</small></span>
         <button class="ct-copy-btn" type="button" title="复制结果">📋</button>
       </h2>
       <div class="ct-row"><label>初始本金 (元)</label><input type="number" id="ci-p" value="10000"></div>
@@ -147,10 +287,10 @@
       <div class="ct-result-box" id="ci-res"></div>
     </div>
 
-    <!-- 8. 基金定投 -->
+    <!-- 15. 基金定投 -->
     <div class="ct-card" data-cat="finance" data-search="基金 定投 年金 期末 期初 dca">
       <h2>
-        <span>📈 基金定投</span>
+        <span>📈 基金定投 <small style="font-size:.72rem;color:#7ba05b;font-weight:400;">Decimal</small></span>
         <button class="ct-copy-btn" type="button" title="复制结果">📋</button>
       </h2>
       <div class="ct-mode-switch" id="dca-mode">
@@ -164,7 +304,24 @@
       <div class="ct-result-box" id="dca-res"></div>
     </div>
 
-    <!-- 9. 股票补仓 -->
+    <!-- 16. 现值/未来值（新） -->
+    <div class="ct-card" data-cat="finance" data-search="现值 未来值 折现 pv fv 复利 折现率">
+      <h2>
+        <span>💵 现值 / 未来值 <small style="font-size:.72rem;color:#7ba05b;font-weight:400;">Decimal</small></span>
+        <button class="ct-copy-btn" type="button" title="复制结果">📋</button>
+      </h2>
+      <div class="ct-mode-switch" id="pv-mode">
+        <button class="ct-mode-btn active" data-mode="fv" type="button">求未来值 FV</button>
+        <button class="ct-mode-btn" data-mode="pv" type="button">求现值 PV</button>
+      </div>
+      <div class="ct-row"><label>金额 (元)</label><input type="number" id="pv-val" value="10000"></div>
+      <div class="ct-row"><label>年利率 (%)</label><input type="number" id="pv-rate" value="5" step="0.1"></div>
+      <div class="ct-row"><label>年数</label><input type="number" id="pv-years" value="10" step="0.5"></div>
+      <button id="btn-pv" class="ct-btn" type="button">计算</button>
+      <div class="ct-result-box" id="pv-res"></div>
+    </div>
+
+    <!-- 17. 股票补仓 -->
     <div class="ct-card" data-cat="finance" data-search="股票 补仓 摊薄 成本 盈亏平衡 stock">
       <h2>
         <span>📊 股票补仓</span>
@@ -178,7 +335,7 @@
       <div class="ct-result-box" id="st-res"></div>
     </div>
 
-    <!-- 10. ROI -->
+    <!-- 18. ROI -->
     <div class="ct-card" data-cat="finance" data-search="投资回报率 收益 roi 利润 回报">
       <h2>
         <span>💹 投资回报率 (ROI)</span>
@@ -190,10 +347,10 @@
       <div class="ct-result-box" id="roi-res"></div>
     </div>
 
-    <!-- 11. CAGR -->
+    <!-- 19. CAGR -->
     <div class="ct-card" data-cat="finance" data-search="cagr 复合增长率 年化增长 年均增长">
       <h2>
-        <span>🚀 复合年增长率 (CAGR)</span>
+        <span>🚀 复合年增长率 (CAGR) <small style="font-size:.72rem;color:#7ba05b;font-weight:400;">Decimal</small></span>
         <button class="ct-copy-btn" type="button" title="复制结果">📋</button>
       </h2>
       <div class="ct-row"><label>起始值</label><input type="number" id="cagr-start" value="100"></div>
@@ -203,8 +360,8 @@
       <div class="ct-result-box" id="cagr-res"></div>
     </div>
 
-    <!-- 12. 个税 -->
-    <div class="ct-card" data-cat="finance" data-search="个税 工资 税前 到手 纳税 薪 water salary tax">
+    <!-- 20. 个税 -->
+    <div class="ct-card" data-cat="finance" data-search="个税 工资 税前 到手 纳税 薪 salary tax">
       <h2>
         <span>🧾 个人所得税 (按月)</span>
         <button class="ct-copy-btn" type="button" title="复制结果">📋</button>
@@ -217,7 +374,7 @@
 
     <!-- ============ 日常分类 ============ -->
 
-    <!-- 13. 折扣/满减 -->
+    <!-- 21. 折扣/满减 -->
     <div class="ct-card" data-cat="daily" data-search="折扣 打折 满减 优惠 省钱 价格 discount">
       <h2>
         <span>🏷️ 折扣 / 满减</span>
@@ -235,7 +392,7 @@
       <div class="ct-result-box" id="ds-res"></div>
     </div>
 
-    <!-- 14. 日期天数差 -->
+    <!-- 22. 日期天数差 -->
     <div class="ct-card" data-cat="daily" data-search="日期 天数 相差 工作日 周 月 date diff days">
       <h2>
         <span>📅 日期天数差</span>
@@ -247,7 +404,26 @@
       <div class="ct-result-box" id="date-res"></div>
     </div>
 
-    <!-- 15. 分页偏移 -->
+    <!-- 23. 日期推算（新） -->
+    <div class="ct-card" data-cat="daily" data-search="日期 推算 天数 工作日 周末 前后 add day">
+      <h2>
+        <span>📆 日期推算</span>
+        <button class="ct-copy-btn" type="button" title="复制结果">📋</button>
+      </h2>
+      <div class="ct-row"><label>起始日期</label><input type="date" id="days-from"></div>
+      <div class="ct-row"><label>天数（负数为前）</label><input type="number" id="days-count" value="30" step="1"></div>
+      <div class="ct-row">
+        <label>模式</label>
+        <select id="days-mode" class="ct-select">
+          <option value="normal">自然日</option>
+          <option value="workday">工作日（排除周末）</option>
+        </select>
+      </div>
+      <button id="btn-days" class="ct-btn" type="button">推算</button>
+      <div class="ct-result-box" id="days-res"></div>
+    </div>
+
+    <!-- 24. 分页偏移 -->
     <div class="ct-card" data-cat="daily" data-search="分页 offset limit page sql 页码">
       <h2>
         <span>📄 分页偏移计算</span>
@@ -257,6 +433,18 @@
       <div class="ct-row"><label>每页条数</label><input type="number" id="pg-size" value="10" min="1"></div>
       <button id="btn-pg" class="ct-btn" type="button">计算 OFFSET</button>
       <div class="ct-result-box" id="pg-res"></div>
+    </div>
+
+    <!-- 25. BMI（新） -->
+    <div class="ct-card" data-cat="daily" data-search="bmi 体重 身高 健康 体质指数 减肥 肥胖">
+      <h2>
+        <span>💪 BMI 体质指数</span>
+        <button class="ct-copy-btn" type="button" title="复制结果">📋</button>
+      </h2>
+      <div class="ct-row"><label>身高 (cm)</label><input type="number" id="bmi-h" value="170" step="0.1"></div>
+      <div class="ct-row"><label>体重 (kg)</label><input type="number" id="bmi-w" value="65" step="0.1"></div>
+      <button id="btn-bmi" class="ct-btn" type="button">计算 BMI</button>
+      <div class="ct-result-box" id="bmi-res"></div>
     </div>
 
   </div>
@@ -269,7 +457,11 @@
 
 <div class="ct-toast" id="ct-toast"></div>
 
-<script src="../../js/calc-toolbox.js" defer></script>
+<!-- math.js 增强计算引擎（本地已下载） -->
+<script src="../../js/libs/math.js"></script>
+<!-- decimal.js 高精度金融计算（本地已下载） -->
+<script src="../../js/libs/decimal.min.js"></script>
+<script src="../../js/calc-toolbox.js"></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>
 </html>

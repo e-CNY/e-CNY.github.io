@@ -23,11 +23,16 @@
 </div>
 
 <main class="tt-layout">
+  <!-- 顶栏 -->
   <div class="tt-topbar">
+    <div class="tt-header-clock">
+      <div class="tt-clock-text" id="tt-header-time">--:--:--</div>
+      <div class="tt-day-bar-wrap" title="今日进度"><div class="tt-day-bar" id="tt-day-progress"></div></div>
+    </div>
     <div class="tt-top-actions">
       <button id="btn-notify" class="tt-icon-btn" type="button" title="桌面通知">🔔</button>
       <button id="btn-wake" class="tt-icon-btn" type="button" title="屏幕常亮">💡</button>
-</div>
+    </div>
   </div>
 
   <div class="tt-tabs">
@@ -125,6 +130,11 @@
 
     <!-- ============ 3. 倒计时 ============ -->
     <div id="panel-countdown" class="tt-panel">
+      <div class="cd-mode-tabs">
+        <button id="cd-mode-normal" class="cd-mode-btn active" type="button">普通计时</button>
+        <button id="cd-mode-target" class="cd-mode-btn" type="button">目标倒计时</button>
+      </div>
+
       <div class="cd-ring-wrap">
         <svg class="sr-ring" viewBox="0 0 100 100">
           <circle class="sr-ring-track" cx="50" cy="50" r="45"/>
@@ -134,19 +144,30 @@
           <span id="cd-display">00:00</span>
         </div>
       </div>
-      <div class="timer-inputs">
-        <input type="number" id="cd-min" placeholder="分" min="0" max="999" style="width:70px">
-        <span>:</span>
-        <input type="number" id="cd-sec" placeholder="秒" min="0" max="59" style="width:70px">
+      
+      <div id="cd-normal-wrap">
+        <div class="timer-inputs">
+          <input type="number" id="cd-min" placeholder="分" min="0" max="999" style="width:70px">
+          <span>:</span>
+          <input type="number" id="cd-sec" placeholder="秒" min="0" max="59" style="width:70px">
+        </div>
+        <div class="cd-presets">
+          <button data-preset="60" type="button">1分</button>
+          <button data-preset="180" type="button">3分</button>
+          <button data-preset="300" type="button">5分</button>
+          <button data-preset="600" type="button">10分</button>
+          <button data-preset="900" type="button">15分</button>
+          <button data-preset="1800" type="button">30分</button>
+        </div>
       </div>
-      <div class="cd-presets">
-        <button data-preset="60" type="button">1分</button>
-        <button data-preset="180" type="button">3分</button>
-        <button data-preset="300" type="button">5分</button>
-        <button data-preset="600" type="button">10分</button>
-        <button data-preset="900" type="button">15分</button>
-        <button data-preset="1800" type="button">30分</button>
+
+      <div id="cd-target-wrap" hidden style="text-align:center; margin-bottom:20px;">
+        <div class="cd-target-row">
+          <input type="datetime-local" id="cd-target-time" style="width:100%; max-width:260px;">
+        </div>
+        <p style="font-size:.8rem; color:var(--tt-text-muted); margin-top:8px;">常用于：计算距离下班、周末、发工资等具体时间的倒计时。</p>
       </div>
+
       <div class="timer-controls">
         <button id="cd-start" class="btn-primary" type="button">开始</button>
         <button id="cd-pause" type="button" disabled>暂停</button>
@@ -178,10 +199,23 @@
         <button id="pm-reset" type="button">重置</button>
       </div>
       <p class="pm-today">今日已专注 <b id="pm-today-count">0</b> 个番茄 · 累计 <b id="pm-today-min">0</b> 分钟</p>
+      
+      <div class="pm-logs-wrap">
+        <div class="pm-logs-title">今日专注记录</div>
+        <div class="pm-logs" id="pm-logs"></div>
+      </div>
     </div>
 
     <!-- ============ 5. 统计 ============ -->
     <div id="panel-stats" class="tt-panel">
+      <div class="stat-header">
+        <div style="font-size:1rem; font-weight:700; color:var(--tt-text);">📊 数据统计</div>
+        <select id="stat-filter" class="stat-filter-select">
+          <option value="today">今日</option>
+          <option value="week">本周</option>
+          <option value="month">本月</option>
+        </select>
+      </div>
       <div class="stat-summary" id="stat-summary"></div>
       <div class="stat-chart-wrap">
         <h3>最近 7 天番茄数</h3>
@@ -225,6 +259,8 @@
   <div class="tt-toast" id="tt-toast"></div>
 </main>
 
+<!-- Day.js 轻量时间库（本地已下载） -->
+<script src="../../js/libs/dayjs.min.js"></script>
 <script src="../../js/sitting-reminder.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>
