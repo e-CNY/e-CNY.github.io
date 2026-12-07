@@ -5,7 +5,7 @@
 
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CSS动画生成器 · 工具站</title>
+<title>动画生成器 · 工具站</title>
 <link rel="stylesheet" href="../../css/global.css">
 <link rel="stylesheet" href="../../css/css-animation.css">
 </head>
@@ -23,24 +23,27 @@
 </div>
 
 <main class="ca-app">
-  <!-- 顶栏 -->
+  <!-- 顶栏与 Tabs -->
   <div class="ca-topbar">
+    <div class="ca-tabs">
+      <button class="ca-tab active" data-target="panel-css" type="button">原生 CSS 动画</button>
+      <button class="ca-tab" data-target="panel-gsap" type="button">GSAP 动效</button>
+      <button class="ca-tab" data-target="panel-anime" type="button">Anime.js 动效</button>
+    </div>
     <div class="ca-top-actions">
-      <button class="ca-icon-btn" id="btn-random" type="button" title="随机动画">🎲 随机</button>
-      <button class="ca-icon-btn" id="btn-fav" type="button" title="收藏当前动画">⭐ 收藏</button>
+      <button class="ca-icon-btn" id="btn-fav-css" type="button" title="收藏当前动画">⭐ 收藏</button>
       <button class="ca-icon-btn" id="btn-history" type="button" title="收藏与最近使用">
         📜 历史 <span id="history-count">0</span>
       </button>
       <button class="ca-icon-btn" id="btn-share" type="button" title="复制分享链接">🔗 分享</button>
-      <button class="ca-icon-btn" id="btn-export" type="button" title="导出为独立 HTML">📥 导出 HTML</button>
-</div>
+    </div>
   </div>
 
   <div class="ca-layout">
-    <!-- 左侧：预设 -->
-    <aside class="ca-sidebar">
+    <!-- 左侧：预设 (仅对原生 CSS 面板生效) -->
+    <aside class="ca-sidebar" id="ca-sidebar">
       <div class="ca-search-wrap">
-        <input type="search" id="ca-search" placeholder="搜索动画 (如 bounce, 淡入...)" autocomplete="off">
+        <input type="search" id="ca-search" placeholder="搜索 CSS 动画 (如 bounce)" autocomplete="off">
       </div>
       <div class="ca-filter-bar" id="ca-filter-bar">
         <button data-filter="all" class="active" type="button">全部</button>
@@ -52,107 +55,220 @@
 
     <!-- 右侧：预览与配置 -->
     <section class="ca-main">
-      <!-- 预览区 -->
-      <div class="ca-preview-area">
-        <div class="ca-grid-bg" id="ca-grid-bg">
-          <div class="ca-preview-box" id="ca-preview-box">
-            <span class="ca-preview-text" id="ca-preview-text">🎁</span>
-          </div>
-        </div>
-        <div class="ca-preview-actions">
-          <button class="ca-btn ca-btn-primary" id="ca-btn-replay" type="button">▶️ 重播</button>
-          <button class="ca-btn" id="ca-btn-pause" type="button" title="暂停/继续">⏸</button>
-          <select class="ca-shape-select" id="ca-shape" title="预览形状">
-            <option value="rect">矩形</option>
-            <option value="rounded">圆角</option>
-            <option value="circle">圆形</option>
-            <option value="text">仅文字</option>
-            <option value="img">图片</option>
-          </select>
-          <div class="ca-preview-input">
-            <input type="text" id="ca-text-input" placeholder="自定义内容" maxlength="20" value="🎁">
-          </div>
-          <button class="ca-icon-btn" id="ca-toggle-grid" type="button" title="切换网格背景">🔲</button>
-        </div>
-      </div>
-
-      <!-- 配置区 -->
-      <div class="ca-config-area">
-        <h3 class="ca-config-title">动画参数配置</h3>
-
-        <div class="ca-controls-grid">
-          <div class="ca-control">
-            <label>动画时长 <span id="val-duration">1s</span></label>
-            <input type="range" id="ctrl-duration" min="0.1" max="5" step="0.1" value="1">
-          </div>
-
-          <div class="ca-control">
-            <label>延迟时间 <span id="val-delay">0s</span></label>
-            <input type="range" id="ctrl-delay" min="0" max="3" step="0.1" value="0">
-          </div>
-
-          <div class="ca-control">
-            <label>缓动函数</label>
-            <select id="ctrl-timing">
-              <option value="ease">ease（默认）</option>
-              <option value="linear">linear（匀速）</option>
-              <option value="ease-in">ease-in（渐快）</option>
-              <option value="ease-out">ease-out（渐慢）</option>
-              <option value="ease-in-out">ease-in-out（两头慢）</option>
-              <option value="cubic-bezier(0.68, -0.55, 0.265, 1.55)">夸张回弹</option>
-              <option value="cubic-bezier(0.175, 0.885, 0.32, 1.275)">平滑回弹</option>
-            </select>
-          </div>
-
-          <div class="ca-control">
-            <label>播放次数</label>
-            <select id="ctrl-iteration">
-              <option value="1">1 次</option>
-              <option value="2">2 次</option>
-              <option value="3">3 次</option>
-              <option value="5">5 次</option>
-              <option value="infinite" selected>无限循环</option>
-            </select>
-          </div>
-
-          <div class="ca-control">
-            <label>播放方向</label>
-            <select id="ctrl-direction">
-              <option value="normal">normal</option>
-              <option value="reverse">reverse</option>
-              <option value="alternate">alternate</option>
-              <option value="alternate-reverse">alternate-reverse</option>
-            </select>
-          </div>
-
-          <div class="ca-control">
-            <label>填充模式</label>
-            <select id="ctrl-fill-mode">
-              <option value="none">none</option>
-              <option value="forwards">forwards</option>
-              <option value="backwards">backwards</option>
-              <option value="both">both</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- 代码区 -->
-        <div class="ca-code-wrap">
-          <div class="ca-code-header">
-            <span>生成的 CSS 代码</span>
-            <div class="ca-code-actions">
-              <button class="ca-btn ca-btn-small" id="ca-btn-copy" type="button">📋 复制</button>
-              <button class="ca-btn ca-btn-small" id="ca-btn-download-css" type="button" title="下载 .css 文件">💾 .css</button>
+      
+      <!-- ==================== CSS 面板 ==================== -->
+      <div class="ca-panel active" id="panel-css">
+        <div class="ca-preview-area">
+          <div class="ca-grid-bg" id="ca-grid-bg">
+            <div class="ca-preview-box" id="ca-preview-box">
+              <span class="ca-preview-text" id="ca-preview-text">🎁</span>
             </div>
           </div>
-          <pre id="ca-code-output"><code></code></pre>
+          <div class="ca-preview-actions">
+            <button class="ca-btn ca-btn-primary" id="ca-btn-replay" type="button">▶️ 重播</button>
+            <button class="ca-btn" id="ca-btn-pause" type="button" title="暂停/继续">⏸</button>
+            <button class="ca-icon-btn" id="btn-fav" type="button" title="收藏当前动画">⭐</button>
+            <select class="ca-shape-select" id="ca-shape" title="预览形状">
+              <option value="rect">矩形</option>
+              <option value="rounded">圆角</option>
+              <option value="circle">圆形</option>
+              <option value="text">仅文字</option>
+              <option value="img">图片</option>
+            </select>
+            <div class="ca-preview-input">
+              <input type="text" id="ca-text-input" placeholder="自定义内容" maxlength="20" value="🎁">
+            </div>
+            <button class="ca-icon-btn" id="ca-toggle-grid" type="button" title="切换网格背景">🔲</button>
+          </div>
+        </div>
+
+        <div class="ca-config-area">
+          <h3 class="ca-config-title">CSS 参数配置</h3>
+          <div class="ca-controls-grid">
+            <div class="ca-control">
+              <label>动画时长 <span id="val-duration">1s</span></label>
+              <input type="range" id="ctrl-duration" min="0.1" max="5" step="0.1" value="1">
+            </div>
+            <div class="ca-control">
+              <label>延迟时间 <span id="val-delay">0s</span></label>
+              <input type="range" id="ctrl-delay" min="0" max="3" step="0.1" value="0">
+            </div>
+            <div class="ca-control">
+              <label>缓动函数</label>
+              <select id="ctrl-timing">
+                <option value="ease">ease</option>
+                <option value="linear">linear</option>
+                <option value="ease-in">ease-in</option>
+                <option value="ease-out">ease-out</option>
+                <option value="ease-in-out">ease-in-out</option>
+                <option value="cubic-bezier(0.68, -0.55, 0.265, 1.55)">夸张回弹</option>
+              </select>
+            </div>
+            <div class="ca-control">
+              <label>播放次数</label>
+              <select id="ctrl-iteration">
+                <option value="1">1 次</option>
+                <option value="3">3 次</option>
+                <option value="infinite" selected>无限循环</option>
+              </select>
+            </div>
+          </div>
+          <div class="ca-code-wrap">
+            <div class="ca-code-header">
+              <span>生成的 CSS 代码</span>
+              <div class="ca-code-actions">
+                <button class="ca-btn ca-btn-small" id="ca-btn-copy" type="button">📋 复制</button>
+                <button class="ca-btn ca-btn-small" id="ca-btn-download-css" type="button" title="下载 .css 文件">💾 .css</button>
+              </div>
+            </div>
+            <pre id="ca-code-output"><code></code></pre>
+          </div>
         </div>
       </div>
+
+      <!-- ==================== GSAP 面板 ==================== -->
+      <div class="ca-panel" id="panel-gsap">
+        <div class="ca-preview-area">
+          <div class="ca-grid-bg">
+            <div class="ca-js-grid" id="gsap-preview-grid">
+              <div class="ca-js-box">1</div>
+              <div class="ca-js-box">2</div>
+              <div class="ca-js-box">3</div>
+              <div class="ca-js-box">4</div>
+              <div class="ca-js-box">5</div>
+              <div class="ca-js-box">6</div>
+            </div>
+          </div>
+          <div class="ca-preview-actions">
+            <button class="ca-btn ca-btn-primary" id="gsap-btn-play" type="button">▶️ 播放动画</button>
+          </div>
+        </div>
+
+        <div class="ca-config-area">
+          <h3 class="ca-config-title">GSAP 参数配置</h3>
+          <div class="ca-controls-grid">
+            <div class="ca-control">
+              <label>X 轴移动 (px) <span id="val-gsap-x">100</span></label>
+              <input type="range" id="gsap-x" min="-200" max="200" value="100">
+            </div>
+            <div class="ca-control">
+              <label>Y 轴移动 (px) <span id="val-gsap-y">0</span></label>
+              <input type="range" id="gsap-y" min="-200" max="200" value="0">
+            </div>
+            <div class="ca-control">
+              <label>缩放倍数 <span id="val-gsap-scale">1.5</span></label>
+              <input type="range" id="gsap-scale" min="0.1" max="3" step="0.1" value="1.5">
+            </div>
+            <div class="ca-control">
+              <label>旋转角度 (°) <span id="val-gsap-rotate">45</span></label>
+              <input type="range" id="gsap-rotate" min="0" max="360" value="45">
+            </div>
+            <div class="ca-control">
+              <label>缓动曲线</label>
+              <select id="gsap-ease">
+                <option value="power2.out">power2.out (平滑)</option>
+                <option value="back.out(1.7)">back.out (回弹)</option>
+                <option value="elastic.out(1, 0.3)">elastic.out (弹性)</option>
+                <option value="bounce.out">bounce.out (弹跳)</option>
+              </select>
+            </div>
+            <div class="ca-control">
+              <label>交错延迟 (stagger) <span id="val-gsap-stagger">0.1</span>s</label>
+              <input type="range" id="gsap-stagger" min="0" max="0.5" step="0.05" value="0.1">
+            </div>
+            <div class="ca-control">
+              <label>持续时间 <span id="val-gsap-duration">1</span>s</label>
+              <input type="range" id="gsap-duration" min="0.2" max="3" step="0.1" value="1">
+            </div>
+          </div>
+          <div class="ca-code-wrap">
+            <div class="ca-code-header">
+              <span>生成的 GSAP 代码</span>
+              <div class="ca-code-actions">
+                <button class="ca-btn ca-btn-small" id="gsap-btn-copy" type="button">📋 复制</button>
+              </div>
+            </div>
+            <pre id="gsap-code-output"><code></code></pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== Anime.js 面板 ==================== -->
+      <div class="ca-panel" id="panel-anime">
+        <div class="ca-preview-area">
+          <div class="ca-grid-bg">
+            <div class="ca-js-grid" id="anime-preview-grid">
+              <div class="ca-js-box">A</div>
+              <div class="ca-js-box">B</div>
+              <div class="ca-js-box">C</div>
+              <div class="ca-js-box">D</div>
+              <div class="ca-js-box">E</div>
+              <div class="ca-js-box">F</div>
+            </div>
+          </div>
+          <div class="ca-preview-actions">
+            <button class="ca-btn ca-btn-primary" id="anime-btn-play" type="button">▶️ 播放动画</button>
+          </div>
+        </div>
+
+        <div class="ca-config-area">
+          <h3 class="ca-config-title">Anime.js 参数配置</h3>
+          <div class="ca-controls-grid">
+            <div class="ca-control">
+              <label>TranslateX (px) <span id="val-anime-tx">100</span></label>
+              <input type="range" id="anime-tx" min="-200" max="200" value="100">
+            </div>
+            <div class="ca-control">
+              <label>TranslateY (px) <span id="val-anime-ty">0</span></label>
+              <input type="range" id="anime-ty" min="-200" max="200" value="0">
+            </div>
+            <div class="ca-control">
+              <label>Scale <span id="val-anime-scale">1.5</span></label>
+              <input type="range" id="anime-scale" min="0.1" max="3" step="0.1" value="1.5">
+            </div>
+            <div class="ca-control">
+              <label>Rotate (°) <span id="val-anime-rotate">45</span></label>
+              <input type="range" id="anime-rotate" min="0" max="360" value="45">
+            </div>
+            <div class="ca-control">
+              <label>透明度 (0-1) <span id="val-anime-opacity">1</span></label>
+              <input type="range" id="anime-opacity" min="0" max="1" step="0.1" value="1">
+            </div>
+            <div class="ca-control">
+              <label>缓动曲线 (Easing)</label>
+              <select id="anime-ease">
+                <option value="easeOutElastic(1, .5)">easeOutElastic (弹性)</option>
+                <option value="easeOutBounce">easeOutBounce (弹跳)</option>
+                <option value="easeInOutQuad">easeInOutQuad (平滑)</option>
+                <option value="easeInOutBack">easeInOutBack (回拉)</option>
+              </select>
+            </div>
+            <div class="ca-control">
+              <label>交错延迟 (stagger) <span id="val-anime-stagger">100</span>ms</label>
+              <input type="range" id="anime-stagger" min="0" max="500" step="10" value="100">
+            </div>
+            <div class="ca-control">
+              <label>持续时间 <span id="val-anime-duration">1000</span>ms</label>
+              <input type="range" id="anime-duration" min="200" max="3000" step="100" value="1000">
+            </div>
+          </div>
+          <div class="ca-code-wrap">
+            <div class="ca-code-header">
+              <span>生成的 Anime.js 代码</span>
+              <div class="ca-code-actions">
+                <button class="ca-btn ca-btn-small" id="anime-btn-copy" type="button">📋 复制</button>
+              </div>
+            </div>
+            <pre id="anime-code-output"><code></code></pre>
+          </div>
+        </div>
+      </div>
+
     </section>
   </div>
 </main>
 
-<!-- 收藏 / 历史抽屉 -->
+<!-- 收藏 / 历史抽屉 (仅用于 CSS) -->
 <div class="ca-drawer-backdrop" id="ca-drawer-backdrop" hidden></div>
 <aside class="ca-drawer" id="ca-drawer">
   <div class="ca-drawer-head">
@@ -174,6 +290,9 @@
 
 <div class="ca-toast" id="ca-toast"></div>
 
+<!-- Anime.js 与 GSAP 库 (本地已下载) -->
+<script src="../../js/libs/anime.min.js"></script>
+<script src="../../js/libs/gsap.min.js"></script>
 <script src="../../js/css-animation.js"></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

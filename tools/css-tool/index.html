@@ -36,12 +36,14 @@
       <button class="cs-tab" data-target="panel-text-grad" type="button">文本渐变</button>
       <button class="cs-tab" data-target="panel-flex" type="button">Flex</button>
       <button class="cs-tab" data-target="panel-grid" type="button">Grid</button>
+      <button class="cs-tab" data-target="panel-button" type="button">按钮</button>
+      <button class="cs-tab" data-target="panel-scrollbar" type="button">滚动条</button>
     </div>
     <div class="cs-top-actions">
       <button class="cs-icon-btn" id="btn-random" type="button" title="随机">🎲</button>
       <button class="cs-icon-btn" id="btn-fav" type="button" title="收藏当前 CSS">⭐</button>
       <button class="cs-icon-btn" id="btn-history" type="button" title="收藏与历史">📜 <span id="history-count">0</span></button>
-</div>
+    </div>
   </div>
 
   <div class="cs-content">
@@ -248,7 +250,7 @@
         </div>
         <div class="cs-preview-wrap">
           <div class="cs-preview">
-            <img id="preview-filter" class="cs-img-preview" src="https://picsum.photos/200/200?random=1" alt="filter preview">
+            <img id="preview-filter" class="cs-img-preview" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><rect width='200' height='200' fill='%23e0b04a'/><circle cx='100' cy='100' r='60' fill='%23a8452a'/><path d='M50 150 L150 50' stroke='%23fff' stroke-width='10'/></svg>" alt="filter preview">
           </div>
           <div class="cs-code-wrap">
             <textarea class="cs-code" id="code-filter" readonly rows="2"></textarea>
@@ -451,6 +453,80 @@
       </div>
     </div>
 
+    <!-- ==================== 11. 按钮 ==================== -->
+    <div class="cs-panel" id="panel-button">
+      <div class="cs-preset-bar" data-preset-target="button">
+        <span class="cs-preset-label">预设</span>
+        <button data-preset="btn-primary" type="button">主按钮</button>
+        <button data-preset="btn-ghost" type="button">幽灵按钮</button>
+        <button data-preset="btn-gradient" type="button">渐变按钮</button>
+        <button data-preset="btn-3d" type="button">3D 按钮</button>
+        <button data-preset="btn-pill" type="button">胶囊</button>
+      </div>
+      <div class="cs-grid">
+        <div class="cs-controls">
+          <div class="cs-row"><label>文字</label><input type="text" id="btn-text" class="cs-input-sm" value="Click Me" maxlength="15"></div>
+          <div class="cs-row"><label>文字颜色</label><input type="color" id="btn-color" value="#ffffff"></div>
+          <div class="cs-row"><label>背景颜色</label><input type="color" id="btn-bg" value="#8a5a2b"></div>
+          <div class="cs-row"><label>悬浮颜色</label><input type="color" id="btn-hover-bg" value="#6b4420"></div>
+          <div class="cs-row"><label>内边距 Y</label><input type="range" id="btn-py" min="0" max="30" value="10"><span id="val-btn-py">10px</span></div>
+          <div class="cs-row"><label>内边距 X</label><input type="range" id="btn-px" min="0" max="60" value="24"><span id="val-btn-px">24px</span></div>
+          <div class="cs-row"><label>圆角</label><input type="range" id="btn-radius" min="0" max="50" value="6"><span id="val-btn-radius">6px</span></div>
+          <div class="cs-row"><label>边框宽度</label><input type="range" id="btn-border-w" min="0" max="5" value="0"><span id="val-btn-border-w">0px</span></div>
+          <div class="cs-row"><label>边框颜色</label><input type="color" id="btn-border-c" value="#000000"></div>
+          <div class="cs-row"><label>字号</label><input type="range" id="btn-fs" min="12" max="24" value="16"><span id="val-btn-fs">16px</span></div>
+          <div class="cs-row"><label>过渡时长</label><input type="range" id="btn-trans" min="0" max="1" step="0.1" value="0.3"><span id="val-btn-trans">0.3s</span></div>
+          <div class="cs-row"><label>阴影</label><input type="checkbox" id="btn-shadow-chk"></div>
+        </div>
+        <div class="cs-preview-wrap">
+          <div class="cs-preview cs-btn-wrap">
+            <button class="cs-btn-preview" id="preview-button">Click Me</button>
+          </div>
+          <div class="cs-code-wrap">
+            <textarea class="cs-code" id="code-button" readonly rows="9"></textarea>
+            <button class="cs-copy-btn" data-target="code-button" type="button">📋</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 12. 滚动条 ==================== -->
+    <div class="cs-panel" id="panel-scrollbar">
+      <div class="cs-preset-bar" data-preset-target="scrollbar">
+        <span class="cs-preset-label">预设</span>
+        <button data-preset="sb-thin" type="button">细滚动条</button>
+        <button data-preset="sb-dark" type="button">深色模式</button>
+        <button data-preset="sb-colorful" type="button">彩色</button>
+      </div>
+      <div class="cs-grid">
+        <div class="cs-controls">
+          <div class="cs-row"><label>宽度</label><input type="range" id="sb-width" min="4" max="24" value="8"><span id="val-sb-width">8px</span></div>
+          <div class="cs-row"><label>圆角</label><input type="range" id="sb-radius" min="0" max="12" value="4"><span id="val-sb-radius">4px</span></div>
+          <div class="cs-row"><label>滑块颜色</label><input type="color" id="sb-thumb" value="#8a5a2b"></div>
+          <div class="cs-row"><label>滑块悬浮</label><input type="color" id="sb-thumb-hover" value="#6b4420"></div>
+          <div class="cs-row"><label>轨道颜色</label><input type="color" id="sb-track" value="#f0f0f0"></div>
+        </div>
+        <div class="cs-preview-wrap">
+          <div class="cs-scroll-preview-wrap" id="preview-scrollbar">
+            <h4 style="margin-top:0">滚动区域</h4>
+            <p>请将鼠标移动到此处并滚动，查看滚动条效果。</p>
+            <p>CSS 滚动条定制使用 Webkit 伪元素实现：</p>
+            <ul>
+              <li><code>::-webkit-scrollbar</code>：滚动条整体部分</li>
+              <li><code>::-webkit-scrollbar-thumb</code>：滚动条里面的小方块，能向上向下移动（或往左往右移动，取决于是垂直滚动条还是水平滚动条）</li>
+              <li><code>::-webkit-scrollbar-track</code>：滚动条的轨道（里面装有 Thumb）</li>
+            </ul>
+            <p>此效果仅在 Webkit 内核浏览器 (Chrome, Edge, Safari) 中可见。Firefox 需要使用 `scrollbar-width` 和 `scrollbar-color`。</p>
+            <p style="margin-bottom: 50px;">（继续滚动...）</p>
+          </div>
+          <div class="cs-code-wrap">
+            <textarea class="cs-code" id="code-scrollbar" readonly rows="8"></textarea>
+            <button class="cs-copy-btn" data-target="code-scrollbar" type="button">📋</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
   </div>
 </main>
 
@@ -476,6 +552,8 @@
 
 <div class="cs-toast" id="cs-toast"></div>
 
+<!-- Clipboard.js 剪贴板库（本地已下载） -->
+<script src="../../js/libs/clipboard.min.js"></script>
 <script src="../../js/css-tool.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

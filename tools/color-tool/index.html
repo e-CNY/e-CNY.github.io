@@ -31,7 +31,7 @@
       <button class="cl-icon-btn" id="btn-history" type="button" title="收藏与历史">
         📜 历史 <span id="history-count">0</span>
       </button>
-</div>
+    </div>
   </div>
 
   <!-- 颜色转换 -->
@@ -55,67 +55,107 @@
     </div>
   </div>
 
-  <!-- WCAG 对比度 -->
-  <div class="cl-card">
-    <h2>
-      <span>♿ WCAG 对比度</span>
-      <span class="cl-hint-tag">WCAG 2.1</span>
-    </h2>
-    <div class="cl-wcag-config">
-      <div class="cl-wcag-picker">
-        <label>前景</label>
-        <input type="color" id="fg-color" value="#333333">
-        <span id="fg-hex" class="cl-hex-mini">#333333</span>
+  <div class="cl-grid">
+    <!-- WCAG 对比度 -->
+    <div class="cl-card">
+      <h2><span>♿ WCAG 对比度</span><span class="cl-hint-tag">WCAG 2.1</span></h2>
+      <div class="cl-wcag-config">
+        <div class="cl-wcag-picker">
+          <label>前景</label>
+          <input type="color" id="fg-color" value="#333333">
+          <span id="fg-hex" class="cl-hex-mini">#333333</span>
+        </div>
+        <button class="cl-swap-btn" id="btn-swap" type="button" title="交换">⇄</button>
+        <div class="cl-wcag-picker">
+          <label>背景</label>
+          <input type="color" id="bg-color" value="#ffffff">
+          <span id="bg-hex" class="cl-hex-mini">#ffffff</span>
+        </div>
       </div>
-      <button class="cl-swap-btn" id="btn-swap" type="button" title="交换">⇄</button>
-      <div class="cl-wcag-picker">
-        <label>背景</label>
-        <input type="color" id="bg-color" value="#ffffff">
-        <span id="bg-hex" class="cl-hex-mini">#ffffff</span>
+      <div class="cl-wcag-demo" id="wcag-demo">
+        <div class="cl-wcag-sample-large">大文本 (24px) Sample</div>
+        <div class="cl-wcag-sample-normal">正常文本 (14px) Sample text 123</div>
       </div>
+      <div class="cl-wcag-result" id="wcag-result"></div>
     </div>
 
-    <div class="cl-wcag-demo" id="wcag-demo">
-      <div class="cl-wcag-sample-large">大文本 (24px) Sample</div>
-      <div class="cl-wcag-sample-normal">正常文本 (14px) Sample text 123</div>
+    <!-- 色盲模拟 -->
+    <div class="cl-card">
+      <h2><span>👁️ 色盲模拟</span><span class="cl-hint-tag">Brettel 近似</span></h2>
+      <div class="cl-blind-list" id="blind-list"></div>
     </div>
-
-    <div class="cl-wcag-result" id="wcag-result"></div>
   </div>
 
-  <!-- 色盲模拟 -->
-  <div class="cl-card">
-    <h2>
-      <span>👁️ 色盲模拟</span>
-      <span class="cl-hint-tag">Brettel 近似</span>
-    </h2>
-    <div class="cl-blind-list" id="blind-list"></div>
+  <!-- 新增：颜色混合器 & 渐变生成器 -->
+  <div class="cl-grid">
+    <!-- 颜色混合器 -->
+    <div class="cl-card">
+      <h2><span>🧪 双色混合器</span><span class="cl-hint-tag">Lodash</span></h2>
+      <div class="cl-mixer">
+        <div class="cl-mixer-row">
+          <div class="cl-mixer-picker">
+            <input type="color" id="mix-color-a" value="#ff0000">
+            <span id="mix-color-a-hex">#FF0000</span>
+          </div>
+          <div class="cl-mixer-picker">
+            <input type="color" id="mix-color-b" value="#0000ff">
+            <span id="mix-color-b-hex">#0000FF</span>
+          </div>
+        </div>
+        <div class="cl-mixer-slider-wrap">
+          <label><span>混合比例</span> <span id="mix-ratio-val">50%</span></label>
+          <input type="range" id="mix-ratio" min="0" max="100" value="50">
+        </div>
+        <div class="cl-mixer-result">
+          <div class="cl-mixer-swatch" id="mix-result-swatch" style="background:#800080"></div>
+          <div class="cl-mixer-result-info">
+            <div class="hex" id="mix-result-hex">#800080</div>
+            <button class="cl-copy-btn" data-copy="#800080" type="button" style="width:auto; padding:4px 10px; border:1px solid var(--cl-border-2)">📋 复制颜色</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 渐变色生成器 -->
+    <div class="cl-card">
+      <h2><span>🌈 渐变色生成</span><span class="cl-hint-tag">Lodash</span></h2>
+      <div class="cl-grad-controls">
+        <div class="cl-grad-picker">
+          <input type="color" id="grad-start" value="#ff7e5f">
+          <span id="grad-start-hex">#FF7E5F</span>
+        </div>
+        <div class="cl-grad-picker">
+          <input type="color" id="grad-end" value="#feb47b">
+          <span id="grad-end-hex">#FEB47B</span>
+        </div>
+        <div class="cl-grad-step-input">
+          <span>步数</span>
+          <input type="number" id="grad-steps" value="5" min="2" max="20">
+        </div>
+      </div>
+      <div class="cl-grad-preview" id="grad-preview"></div>
+      <div class="cl-grad-code-wrap">
+        <div class="cl-grad-code" id="grad-css">background: linear-gradient(...);</div>
+        <button class="cl-copy-btn" id="grad-copy" type="button" title="复制 CSS">📋</button>
+      </div>
+    </div>
   </div>
 
   <!-- 配色方案 -->
   <div class="cl-card cl-card-full">
-    <h2>
-      <span>🌈 配色方案</span>
-      <span class="cl-hint-tag">点击色块可应用</span>
-    </h2>
+    <h2><span>🎨 配色方案</span><span class="cl-hint-tag">点击色块可应用</span></h2>
     <div class="cl-scheme-list" id="scheme-list"></div>
   </div>
 
   <!-- 色阶 -->
   <div class="cl-card cl-card-full">
-    <h2>
-      <span>📊 深浅色阶</span>
-      <span class="cl-hint-tag">11 级 · 点击应用</span>
-    </h2>
+    <h2><span>📊 深浅色阶</span><span class="cl-hint-tag">11 级 · 点击应用</span></h2>
     <div class="cl-shades" id="shades"></div>
   </div>
 
   <!-- 图片取色 -->
   <div class="cl-card cl-card-full">
-    <h2>
-      <span>🖼️ 图片取色</span>
-      <span class="cl-hint-tag">上传图片 · 鼠标悬浮取色</span>
-    </h2>
+    <h2><span>🖼️ 图片取色 & 主色提取</span><span class="cl-hint-tag">Lodash 颜色聚类</span></h2>
     <div class="cl-img-controls">
       <label class="cl-upload-btn">
         📁 上传图片
@@ -123,6 +163,12 @@
       </label>
       <span class="cl-img-pick-info" id="img-pick-info">未上传图片</span>
     </div>
+    
+    <div id="img-palette-wrap" hidden>
+      <div style="font-size:.85rem; font-weight:600; color:var(--cl-text-muted); margin-top:12px; margin-bottom:4px;">🌟 自动提取的主色调：</div>
+      <div class="cl-palette-list" id="img-palette-list"></div>
+    </div>
+
     <div class="cl-img-canvas-wrap" id="img-canvas-wrap" hidden>
       <canvas id="img-canvas"></canvas>
       <div class="cl-img-cursor" id="img-cursor" hidden></div>
@@ -152,6 +198,8 @@
 
 <div class="cl-toast" id="cl-toast"></div>
 
+<!-- Lodash 工具库（本地已下载） -->
+<script src="../../js/libs/lodash.min.js"></script>
 <script src="../../js/color-tool.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>
