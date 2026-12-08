@@ -26,13 +26,15 @@
   <div class="mk-topbar">
     <div class="mk-top-actions">
       <button class="mk-icon-btn" id="btn-history" type="button" title="历史记录">📜 历史 <span id="history-count">0</span></button>
-</div>
+    </div>
   </div>
 
   <div class="mk-tabs" id="mk-tabs">
     <button class="mk-tab active" data-target="panel-mock" type="button">🆔 随机数据</button>
     <button class="mk-tab" data-target="panel-lottery" type="button">🎰 抽奖</button>
     <button class="mk-tab" data-target="panel-dice" type="button">🎲 骰子</button>
+    <button class="mk-tab" data-target="panel-text" type="button">📝 文本占位</button>
+    <button class="mk-tab" data-target="panel-hash" type="button">🔐 哈希编码</button>
     <button class="mk-tab" data-target="panel-random" type="button">🔢 随机值</button>
   </div>
 
@@ -77,6 +79,7 @@
               <button data-format="ts" type="button">TypeScript</button>
               <button data-format="yaml" type="button">YAML</button>
               <button data-format="markdown" type="button">Markdown</button>
+              <button data-format="html" type="button">HTML</button>
             </div>
           </div>
 
@@ -96,8 +99,7 @@
               <button class="mk-mini-btn" id="btn-mock-download" type="button" hidden>📥 下载</button>
             </div>
           </div>
-          <textarea id="mock-output" class="mk-textarea" spellcheck="false" readonly
-                    placeholder="生成的数据将显示在此"></textarea>
+          <textarea id="mock-output" class="mk-textarea" spellcheck="false" readonly placeholder="生成的数据将显示在此"></textarea>
         </div>
       </div>
     </div>
@@ -156,7 +158,7 @@
           </div>
 
           <div class="mk-field">
-            <label>自定义组合（格式 NdM，如 2d6 = 掷 2 个 6 面骰）</label>
+            <label>自定义组合（格式 NdM）</label>
             <div class="mk-inline">
               <input type="number" id="dice-n" class="mk-input mk-input-sm" value="2" min="1" max="20">
               <span class="mk-unit-text">d</span>
@@ -172,13 +174,19 @@
               <span class="mk-hint">最终结果 = 骰子总和 + 修正值</span>
             </div>
           </div>
+          
+          <div class="mk-field" style="margin-top:8px; padding:12px; background:var(--mk-surface-2); border:1px solid var(--mk-border-2); border-radius:10px;">
+            <label>D&D 属性生成</label>
+            <p class="mk-hint" style="margin:0 0 8px;">4d6 去掉最小值，生成 6 项属性。</p>
+            <button class="mk-btn mk-btn-block" id="btn-dd-stats" type="button">⚔️ 生成 6 项属性</button>
+          </div>
 
-          <button class="mk-btn mk-btn-block" id="btn-clear-dice" type="button">🗑 清空历史</button>
+          <button class="mk-btn mk-btn-block" id="btn-clear-dice" type="button" style="margin-top:8px;">🗑 清空历史</button>
         </div>
 
         <div class="mk-dice-right">
           <div class="mk-dice-display" id="dice-display">
-            <div class="mk-winner-hint">🎲 点击上方骰子开始投掷</div>
+            <div class="mk-winner-hint">🎲 点击左侧开始投掷</div>
           </div>
           <div class="mk-dice-history-head">
             <span>投掷历史</span>
@@ -189,7 +197,52 @@
       </div>
     </div>
 
-    <!-- ============ 4. 随机值 ============ -->
+    <!-- ============ 4. 文本占位 ============ -->
+    <div id="panel-text" class="mk-panel">
+      <div class="mk-text-layout">
+        <div class="mk-text-left">
+          <div class="mk-field">
+            <label>文本类型</label>
+            <select id="text-type" class="mk-select">
+              <option value="lorem-en">英文 Lorem Ipsum</option>
+              <option value="lorem-cn">中文乱数假文</option>
+              <option value="news">新闻标题/内容</option>
+              <option value="tech">技术文档描述</option>
+            </select>
+          </div>
+          <div class="mk-field">
+            <label>段落数</label>
+            <input type="number" id="text-count" class="mk-input" value="3" min="1" max="50">
+          </div>
+          <div class="mk-field">
+            <label>每段字数/句数</label>
+            <input type="number" id="text-len" class="mk-input" value="5" min="1" max="100">
+          </div>
+          <button id="btn-gen-text" class="mk-btn primary mk-btn-block" type="button">📝 生成文本</button>
+          <button id="btn-copy-text" class="mk-btn mk-btn-block" type="button" style="margin-top:8px;">📋 复制文本</button>
+        </div>
+        <div class="mk-text-right">
+          <textarea id="text-output" class="mk-textarea" readonly placeholder="点击生成..."></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 5. 哈希编码 ============ -->
+    <div id="panel-hash" class="mk-panel">
+      <div class="mk-hash-layout">
+        <div class="mk-field">
+          <label>输入文本（用于生成哈希或编解码）</label>
+          <textarea id="hash-input" class="mk-textarea" placeholder="输入要哈希或编码的内容..."></textarea>
+        </div>
+        <button id="btn-gen-hash" class="mk-btn primary mk-btn-block" type="button" style="margin-bottom:16px;">🔐 生成哈希 & 编码</button>
+        
+        <div class="mk-hash-results" id="hash-results">
+          <!-- 结果由 JS 动态生成 -->
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 6. 随机值 ============ -->
     <div id="panel-random" class="mk-panel">
       <div class="mk-random-grid">
         <div class="mk-card">
@@ -290,7 +343,9 @@
 
 <div class="mk-toast" id="mk-toast"></div>
 
-<script src="../../js/mock-tool.js" defer></script>
+<!-- Chance.js 增强数据生成库 -->
+<script src="../../js/libs/chance.min.js"></script>
+<script src="../../js/mock-tool.js"></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>
 </html>

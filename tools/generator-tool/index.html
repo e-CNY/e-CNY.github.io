@@ -5,7 +5,7 @@
 
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>数据密码生成器 · 工具站</title>
+<title>数据与密码生成器 · 工具站</title>
 <link rel="stylesheet" href="../../css/global.css">
 <link rel="stylesheet" href="../../css/generator-tool.css">
 </head>
@@ -27,111 +27,163 @@
   <div class="gn-topbar">
     <div class="gn-top-actions">
       <button class="gn-icon-btn" id="btn-history" type="button" title="生成历史">📜 历史 <span id="history-count">0</span></button>
-</div>
+    </div>
   </div>
 
-  <div class="gn-grid">
+  <!-- 选项卡 -->
+  <div class="gn-tabs">
+    <button class="gn-tab active" data-target="panel-id" type="button">🆔 ID & 密钥</button>
+    <button class="gn-tab" data-target="panel-mock" type="button">🧪 Mock 数据</button>
+    <button class="gn-tab" data-target="panel-batch" type="button">📦 批量生成</button>
+    <button class="gn-tab" data-target="panel-pwd" type="button">🔑 安全密码</button>
+  </div>
 
-    <!-- ============ 1. 高级 ID ============ -->
-    <div class="gn-card">
-      <h2>
-        <span>🆔 高级 ID 生成</span>
-        <span class="gn-hint-tag">加密安全随机</span>
-      </h2>
-      <div class="gn-id-list" id="id-list"></div>
-    </div>
+  <div class="gn-content">
 
-    <!-- ============ 2. 随机 Mock ============ -->
-    <div class="gn-card">
-      <h2>
-        <span>🧪 随机测试数据</span>
-        <span class="gn-hint-tag">点击即复制</span>
-      </h2>
-      <div class="gn-mock-filters" id="mock-filters"></div>
-      <div class="gn-mock-list" id="mock-list"></div>
-    </div>
-
-    <!-- ============ 3. 密码 ============ -->
-    <div class="gn-card gn-card-full">
-      <h2>
-        <span>🔑 安全密码生成</span>
-        <span class="gn-hint-tag">Shannon 熵计算</span>
-      </h2>
-      <div class="gn-pwd-grid">
-        <div class="gn-pwd-left">
-          <div class="gn-row">
-            <label>长度</label>
-            <input type="range" id="pwd-len" min="4" max="128" value="16">
-            <span class="gn-pwd-len-val" id="pwd-len-val">16</span>
-          </div>
-          <div class="gn-checkboxes">
-            <label><input type="checkbox" id="pwd-upper" checked> 大写 <code>A-Z</code></label>
-            <label><input type="checkbox" id="pwd-lower" checked> 小写 <code>a-z</code></label>
-            <label><input type="checkbox" id="pwd-num" checked> 数字 <code>0-9</code></label>
-            <label><input type="checkbox" id="pwd-sym" checked> 符号 <code>!@#$</code></label>
-          </div>
-          <div class="gn-checkboxes">
-            <label><input type="checkbox" id="pwd-no-ambiguous" checked> 排除易混 <code>O0lI1</code></label>
-            <label><input type="checkbox" id="pwd-no-similar"> 排除常见符号 <code>`'"|</code></label>
-            <label><input type="checkbox" id="pwd-require-all" checked> 强制各类型至少 1 个</label>
-          </div>
-          <div class="gn-row">
-            <label>排除字符</label>
-            <input type="text" id="pwd-exclude" class="gn-input gn-input-sm" placeholder="额外排除的字符">
-          </div>
-          <div class="gn-row">
-            <label>批量生成</label>
-            <div class="gn-seg" id="pwd-batch-seg">
-              <button data-count="1" class="active" type="button">1 个</button>
-              <button data-count="5" type="button">5 个</button>
-              <button data-count="10" type="button">10 个</button>
-            </div>
-          </div>
-          <button id="btn-gen-pwd" class="gn-btn primary gn-btn-block" type="button">🎲 生成密码</button>
+    <!-- ============ 1. ID & 密码生成 ============ -->
+    <div id="panel-id" class="gn-panel active">
+      <div class="gn-grid">
+        <div class="gn-card">
+          <h2><span>🆔 高级 ID 生成</span><span class="gn-hint-tag">加密安全随机</span></h2>
+          <div class="gn-id-list" id="id-list"></div>
         </div>
-        <div class="gn-pwd-right">
-          <div class="gn-pwd-outputs" id="pwd-outputs"></div>
+        <div class="gn-card">
+          <h2><span>🎨 随机调色板</span><span class="gn-hint-tag">Chance.js</span></h2>
+          <div class="gn-palette" id="palette-container"></div>
+          <button id="btn-gen-palette" class="gn-btn primary" type="button" style="margin-top:10px;">🎲 换一组颜色</button>
         </div>
       </div>
     </div>
 
-    <!-- ============ 4. Diceware 短语 ============ -->
-    <div class="gn-card gn-card-full">
-      <h2>
-        <span>🔐 Diceware 密码短语</span>
-        <span class="gn-hint-tag">1200+ 词库</span>
-      </h2>
-      <div class="gn-pwd-grid">
-        <div class="gn-pwd-left">
+    <!-- ============ 2. Mock 数据 ============ -->
+    <div id="panel-mock" class="gn-panel">
+      <div class="gn-card">
+        <h2>
+          <span>🧪 随机测试数据</span>
+          <span class="gn-hint-tag">点击即复制</span>
+        </h2>
+        <div class="gn-mock-filters" id="mock-filters"></div>
+        <div class="gn-mock-list" id="mock-list"></div>
+      </div>
+    </div>
+
+    <!-- ============ 3. 批量生成 ============ -->
+    <div id="panel-batch" class="gn-panel">
+      <div class="gn-card">
+        <h2><span>📦 批量数据生成器</span><span class="gn-hint-tag">JSON / CSV</span></h2>
+        <div class="gn-batch-config">
           <div class="gn-row">
-            <label>单词数</label>
-            <select id="phrase-words" class="gn-select">
-              <option value="3">3 词 · 40 bits</option>
-              <option value="4" selected>4 词 · 53 bits</option>
-              <option value="5">5 词 · 66 bits</option>
-              <option value="6">6 词 · 79 bits</option>
-              <option value="7">7 词 · 92 bits</option>
+            <label>生成条数</label>
+            <input type="number" id="batch-count" class="gn-input" value="10" min="1" max="1000" style="max-width:100px;">
+            <label style="margin-left:20px;">数据格式</label>
+            <select id="batch-format" class="gn-select">
+              <option value="json">JSON</option>
+              <option value="csv">CSV</option>
             </select>
           </div>
-          <div class="gn-row">
-            <label>分隔符</label>
-            <select id="phrase-sep" class="gn-select">
-              <option value="-">连字符 -</option>
-              <option value=".">点号 .</option>
-              <option value="_">下划线 _</option>
-              <option value=" ">空格</option>
-              <option value="">无分隔</option>
-            </select>
+          <div class="gn-row" style="margin-top: 12px;">
+            <label style="flex-shrink:0;">包含字段：</label>
+            <div class="gn-checkboxes" id="batch-fields">
+              <label><input type="checkbox" value="name" checked> 姓名</label>
+              <label><input type="checkbox" value="email" checked> 邮箱</label>
+              <label><input type="checkbox" value="phone" checked> 手机号</label>
+              <label><input type="checkbox" value="company"> 公司</label>
+              <label><input type="checkbox" value="address"> 地址</label>
+              <label><input type="checkbox" value="date" checked> 日期</label>
+            </div>
           </div>
-          <div class="gn-checkboxes">
-            <label><input type="checkbox" id="phrase-cap" checked> 首字母大写</label>
-            <label><input type="checkbox" id="phrase-number"> 末尾加数字</label>
-            <label><input type="checkbox" id="phrase-symbol"> 末尾加符号</label>
+          <div class="gn-row" style="margin-top: 16px; justify-content: flex-end;">
+            <button id="btn-batch-gen" class="gn-btn primary" type="button">🚀 生成数据</button>
+            <button id="btn-batch-copy" class="gn-btn" type="button" disabled>📋 复制</button>
+            <button id="btn-batch-download" class="gn-btn" type="button" disabled>💾 下载</button>
           </div>
-          <button id="btn-gen-phrase" class="gn-btn primary gn-btn-block" type="button">🎲 生成短语</button>
         </div>
-        <div class="gn-pwd-right">
-          <div class="gn-pwd-outputs" id="phrase-outputs"></div>
+        <textarea id="batch-output" class="gn-input" style="min-height: 200px; margin-top: 16px; font-family: var(--gn-mono); font-size: 0.84rem;" readonly placeholder="生成的数据将在此显示..."></textarea>
+      </div>
+    </div>
+
+    <!-- ============ 4. 安全密码 ============ -->
+    <div id="panel-pwd" class="gn-panel">
+      <div class="gn-grid">
+        <!-- 密码生成器 -->
+        <div class="gn-card">
+          <h2><span>🔑 安全密码生成</span><span class="gn-hint-tag">Shannon 熵计算</span></h2>
+          <div class="gn-pwd-left">
+            <div class="gn-row">
+              <label>长度</label>
+              <input type="range" id="pwd-len" min="4" max="128" value="16">
+              <span class="gn-pwd-len-val" id="pwd-len-val">16</span>
+            </div>
+            <div class="gn-checkboxes">
+              <label><input type="checkbox" id="pwd-upper" checked> 大写 <code>A-Z</code></label>
+              <label><input type="checkbox" id="pwd-lower" checked> 小写 <code>a-z</code></label>
+              <label><input type="checkbox" id="pwd-num" checked> 数字 <code>0-9</code></label>
+              <label><input type="checkbox" id="pwd-sym" checked> 符号 <code>!@#$</code></label>
+            </div>
+            <div class="gn-checkboxes">
+              <label><input type="checkbox" id="pwd-no-ambiguous" checked> 排除易混 <code>O0lI1</code></label>
+              <label><input type="checkbox" id="pwd-no-similar"> 排除常见符号 <code>`'"|</code></label>
+              <label><input type="checkbox" id="pwd-require-all" checked> 强制各类型</label>
+            </div>
+            <div class="gn-row">
+              <label>额外排除</label>
+              <input type="text" id="pwd-exclude" class="gn-input gn-input-sm" placeholder="要排除的字符">
+            </div>
+            <div class="gn-row">
+              <label>批量生成</label>
+              <div class="gn-seg" id="pwd-batch-seg">
+                <button data-count="1" class="active" type="button">1 个</button>
+                <button data-count="5" type="button">5 个</button>
+                <button data-count="10" type="button">10 个</button>
+              </div>
+            </div>
+            <button id="btn-gen-pwd" class="gn-btn primary gn-btn-block" type="button" style="margin-top:8px;">🎲 生成密码</button>
+          </div>
+        </div>
+
+        <div class="gn-card">
+          <h2><span>📋 生成结果</span></h2>
+          <div class="gn-pwd-right">
+            <div class="gn-pwd-outputs" id="pwd-outputs"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Diceware 短语 -->
+      <div class="gn-card" style="margin-top: 16px;">
+        <h2><span>🔐 Diceware 密码短语</span><span class="gn-hint-tag">1200+ 词库</span></h2>
+        <div class="gn-pwd-grid">
+          <div class="gn-pwd-left">
+            <div class="gn-row">
+              <label>单词数</label>
+              <select id="phrase-words" class="gn-select">
+                <option value="3">3 词 · 40 bits</option>
+                <option value="4" selected>4 词 · 53 bits</option>
+                <option value="5">5 词 · 66 bits</option>
+                <option value="6">6 词 · 79 bits</option>
+                <option value="7">7 词 · 92 bits</option>
+              </select>
+            </div>
+            <div class="gn-row">
+              <label>分隔符</label>
+              <select id="phrase-sep" class="gn-select">
+                <option value="-">连字符 -</option>
+                <option value=".">点号 .</option>
+                <option value="_">下划线 _</option>
+                <option value=" ">空格</option>
+                <option value="">无</option>
+              </select>
+            </div>
+            <div class="gn-checkboxes">
+              <label><input type="checkbox" id="phrase-cap" checked> 首字母大写</label>
+              <label><input type="checkbox" id="phrase-number"> 末尾加数字</label>
+              <label><input type="checkbox" id="phrase-symbol"> 末尾加符号</label>
+            </div>
+            <button id="btn-gen-phrase" class="gn-btn primary gn-btn-block" type="button" style="margin-top:8px;">🎲 生成短语</button>
+          </div>
+          <div class="gn-pwd-right">
+            <div class="gn-pwd-outputs" id="phrase-outputs"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -154,6 +206,8 @@
 
 <div class="gn-toast" id="gn-toast"></div>
 
+<!-- Chance.js 随机数据生成库 -->
+<script src="../../js/libs/chance.min.js"></script>
 <script src="../../js/generator-tool.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

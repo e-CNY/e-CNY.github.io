@@ -22,7 +22,8 @@
 <!-- __THEME_INJECT_END__ -->
 </div>
 
-<main class="np-layout">
+<main class="np-layout" id="np-main-layout">
+  <!-- 解锁屏幕 -->
   <div id="np-lock" class="np-lock-screen">
     <div class="np-lock-card">
       <div class="np-lock-icon">🔒</div>
@@ -30,8 +31,7 @@
       <p id="np-lock-subtitle" class="np-lock-subtitle"></p>
 
       <div class="np-pwd-wrap">
-        <input type="password" id="np-password" class="np-pwd-input"
-               placeholder="主密码" autocomplete="new-password">
+        <input type="password" id="np-password" class="np-pwd-input" placeholder="主密码" autocomplete="new-password">
         <button class="np-pwd-toggle" id="btn-pwd-toggle" type="button" title="显示/隐藏">👁</button>
       </div>
 
@@ -45,25 +45,34 @@
     </div>
   </div>
 
+  <!-- 主应用 -->
   <div id="np-app" class="np-app" hidden>
-    <div class="np-topbar">
+    <div class="np-topbar" id="np-topbar">
       <div class="np-topbar-left">
         <button class="np-icon-btn" id="btn-sidebar-toggle" type="button" title="切换笔记列表">☰</button>
-        <span class="np-topbar-title">🔒 加密记事本</span>
+        <span class="np-topbar-title" id="np-topbar-title" style="cursor:pointer;" title="双击进入专注模式">🔒 加密记事本</span>
       </div>
       <div class="np-topbar-right">
         <button class="np-icon-btn" id="btn-settings" type="button" title="设置">⚙️</button>
-<button class="np-icon-btn" id="btn-lock" type="button" title="锁定（Ctrl+L）">🔒</button>
+        <button class="np-icon-btn" id="btn-lock" type="button" title="锁定（Ctrl+L）">🔒</button>
       </div>
     </div>
 
-    <div class="np-body">
+    <div class="np-body" id="np-body">
       <aside class="np-sidebar" id="np-sidebar">
+        <div class="np-sidebar-tabs">
+          <button class="np-sidebar-tab active" data-tab="notes" type="button">📝 笔记</button>
+          <button class="np-sidebar-tab" data-tab="trash" type="button">🗑 回收站</button>
+        </div>
         <div class="np-sidebar-top">
-          <input type="search" id="np-search" class="np-search" placeholder="🔍 搜索笔记…" autocomplete="off">
+          <input type="search" id="np-search" class="np-search" placeholder="🔍 搜索笔记或标签…" autocomplete="off">
           <button class="np-btn np-btn-primary np-btn-sm" id="btn-new-note" type="button" title="新建（Ctrl+N）">＋</button>
         </div>
+        <!-- 标签云 -->
+        <div class="np-tags-cloud" id="np-tags-cloud"></div>
+        
         <div class="np-note-list" id="np-note-list"></div>
+        
         <div class="np-sidebar-bottom">
           <span id="np-note-count">0 条笔记</span>
         </div>
@@ -86,11 +95,29 @@
               <button class="np-btn np-btn-primary np-btn-sm" id="btn-save-note" type="button" title="保存（Ctrl+S）">💾 保存</button>
             </div>
           </div>
-          <div class="np-editor-main">
-            <textarea id="np-content" class="np-textarea" spellcheck="false"
-                      placeholder="在此输入秘密内容…支持 Markdown 语法"></textarea>
-            <div id="np-preview" class="np-preview" hidden></div>
+          
+          <!-- Markdown 工具栏 -->
+          <div class="np-md-toolbar" id="np-md-toolbar">
+            <button class="np-md-btn" data-md="bold" title="加粗 (Ctrl+B)"><b>B</b></button>
+            <button class="np-md-btn" data-md="italic" title="斜体 (Ctrl+I)"><i>I</i></button>
+            <button class="np-md-btn" data-md="strikethrough" title="删除线"><s>S</s></button>
+            <span class="np-md-divider"></span>
+            <button class="np-md-btn" data-md="h1" title="一级标题">H1</button>
+            <button class="np-md-btn" data-md="h2" title="二级标题">H2</button>
+            <button class="np-md-btn" data-md="h3" title="三级标题">H3</button>
+            <span class="np-md-divider"></span>
+            <button class="np-md-btn" data-md="code" title="行内代码">&lt;/&gt;</button>
+            <button class="np-md-btn" data-md="codeblock" title="代码块">```</button>
+            <button class="np-md-btn" data-md="link" title="链接">🔗</button>
+            <button class="np-md-btn" data-md="check" title="任务列表">☑</button>
           </div>
+
+          <div class="np-editor-main" id="np-editor-main">
+            <textarea id="np-content" class="np-textarea" spellcheck="false" placeholder="在此输入秘密内容…支持 Markdown 语法（输入 #标签 可分类）"></textarea>
+            <div id="np-preview" class="np-preview" hidden></div>
+            <div id="np-toc" class="np-toc" hidden></div>
+          </div>
+          
           <div class="np-editor-bottom">
             <span id="np-status">🔒 已解锁</span>
             <span id="np-stats">0 字符 · 0 行</span>
@@ -100,6 +127,7 @@
     </div>
   </div>
 
+  <!-- 设置抽屉 -->
   <div class="np-drawer-backdrop" id="np-settings-backdrop" hidden></div>
   <aside class="np-drawer" id="np-settings-drawer">
     <div class="np-drawer-head">
@@ -147,6 +175,7 @@
     </div>
   </aside>
 
+  <!-- 修改密码 Modal -->
   <div class="np-modal-mask" id="np-chpwd-modal" hidden>
     <div class="np-modal">
       <h3>修改主密码</h3>
@@ -164,7 +193,10 @@
   <div class="np-toast" id="np-toast"></div>
 </main>
 
+<!-- CryptoJS 加密库 -->
 <script src="../../js/libs/crypto-js.min.js"></script>
+<!-- DOMPurify XSS 清洗库 -->
+<script src="../../js/libs/purify.min.js"></script>
 <script src="../../js/notepad-tool.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>
