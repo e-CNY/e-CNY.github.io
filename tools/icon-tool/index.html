@@ -28,7 +28,7 @@
   <div class="ic-toolbar">
     <div class="ic-search-wrap">
       <input type="text" id="ic-search" class="ic-search"
-             placeholder="搜索名称 / 关键词 / Unicode 码点，或直接粘贴字符…">
+             placeholder="搜索名称 / 拼音 / 关键词 / 码点，或直接粘贴字符…">
       <button type="button" class="ic-search-clear" id="ic-search-clear" title="清空">×</button>
     </div>
 
@@ -42,6 +42,8 @@
           <option value="htmlH">HTML 十六进制</option>
           <option value="css">CSS 转义</option>
           <option value="js">JS 转义</option>
+          <option value="py">Python 转义</option>
+          <option value="json">JSON 转义</option>
           <option value="url">URL 编码</option>
         </select>
       </div>
@@ -86,6 +88,8 @@
   </div>
 </div>
 
+<!-- Clipboard.js 剪贴板库 -->
+<script src="../../js/libs/clipboard.min.js"></script>
 <script src="../../js/icon-tool.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

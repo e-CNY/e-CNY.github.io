@@ -1,12 +1,13 @@
+/* js/icon-tool.js - Clipboard.js 增强版 */
 (function () {
   'use strict';
 
   // ============================================================
-  // 1. 数据：紧凑数组 [char, 中文名, 英文关键词]
+  // 1. 数据：紧凑数组 [char, 中文名, 英文关键词/拼音]
   // ============================================================
   var RAW = {
     smileys: [
-      ['😀','咧嘴笑','grinning face smile happy'], ['😃','开心','smiley happy face'],
+      ['😀','咧嘴笑','grinning face smile happy xiao'], ['😃','开心','smiley happy face'],
       ['😄','大笑','smile grin happy'], ['😁','露齿笑','beaming grin'],
       ['😆','眯眼笑','laughing squinting'], ['😅','流汗笑','sweat smile'],
       ['🤣','笑翻','rofl rolling laughing'], ['😂','笑哭','tears joy laugh'],
@@ -375,6 +376,64 @@
       ['💯','100分','hundred perfect score'], ['🎉','派对礼花','tada celebrate release'],
       ['🔥','火','fire hot trending'], ['⚡','闪电','lightning zap fast'],
       ['✨','闪亮','sparkles shiny new'], ['⚠️','警告','warning']
+    ],
+    kaomoji: [
+      ['(╯°□°）╯︵ ┻━┻','掀桌子','flip table angry'], ['┬─┬ノ( º _ ºノ)','扶桌子','put table back'],
+      ['( ﾟдﾟ)','震惊','shock face'], ['( ͡° ͜ʖ ͡°)','滑稽','lenny face'],
+      ['¯\\_(ツ)_/¯','耸肩','shrug dunno'], ['(づ｡◕‿‿◕｡)づ','抱抱','hug'],
+      ['(╥﹏╥)','大哭','cry tears'], ['(*/ω＼*)','害羞','shy blush'],
+      ['( •̀ ω •́ )✧','自信','confident'], ['ʕ•ᴥ•ʔ','小熊','bear'],
+      ['(✿◡‿◡)','开心','happy flower'], ['눈_눈','无语','deadpan'],
+      ['(｡･ω･｡)ﾉ♡','比心','love heart'], ['( ˘ ³˘)♥','亲亲','kiss'],
+      ['(⊙_⊙;)','流汗','sweat'], ['(╬ Ò﹏Ó)','愤怒','angry'],
+      ['(¬‿¬)','坏笑','smirk'], ['(´･ω･`)','失落','sad'],
+      ['(☞ﾟヮﾟ)☞','指','point'], ['(•_•) ( •_•)>⌐■-■ (⌐■_■)','戴墨镜','deal with it sunglasses'],
+      ['ᕕ( ᐛ )ᕗ','跑步','run fast'], ['( ͡ʘ ͜ʖ ͡ʘ)','圆眼','wide eyes'],
+      ['༼ つ ◕_◕ ༽つ','给','give'], ['(☝ ՞ਊ ՞)☝','举手指','point up'],
+      ['(｡◕‿◕｡)','可爱','cute'], ['(๑•̀ㅂ•́)و✧','加油','cheer'],
+      ['(＃￣0￣)','哼','hmph'], ['(￣▽￣)ノ','再见','bye'],
+      ['(＠_＠)','晕','dizzy'], ['(・∀・)','开心','happy'],
+      ['(・◇・)','呆','dull'], ['(・へ・)','不满','displeased'],
+      ['(；一_一)','汗','sweat drop'], ['(´▽`ʃ♡ƪ)','温柔','gentle'],
+      ['(ノಠ益ಠ)ノ彡┻━┻','狂掀桌','flip table angry mad'],
+      ['٩(◕‿◕)۶','开心举手','happy hands up'], ['(´・ω・`)','委屈','wronged'],
+      ['(◔_◔)','怀疑','skeptical'], ['(°ロ°)☝','发现','found'],
+      ['(ง •_•)ง','战斗','fight'], ['(⁄ ⁄•⁄ω⁄•⁄ ⁄)','害羞脸红','blush shy'],
+      ['♪(^∇^*)','唱歌开心','sing happy'], ['(´∀｀)♡','喜欢','like'],
+      ['(´,,•ω•,,)♡','可爱喜欢','cute love'], ['(*≧ω≦)','激动','excited'],
+      ['(＾▽＾)','大笑','laugh'], ['(^_^)/','欢迎','welcome'],
+      ['(￣ω￣;)','无语流汗','speechless sweat'], ['(Q_Q)','流泪','tears'],
+      ['(ToT)','大哭','cry'], ['(+_+)','晕乎','dizzy'],
+      ['(>_<)','痛苦','pain'], ['(O_O)','惊讶','surprised'],
+      ['(*^_^*)','笑脸','smile']
+    ],
+    ascii_symbols: [
+      ['♥','心形','heart suit'], ['☺','笑脸','smiling face'],
+      ['☹','哭脸','frowning face'], ['☠','骷髅','skull'],
+      ['⚑','旗帜','flag'], ['⚐','白旗','white flag'],
+      ['✎','铅笔','pencil'], ['✉','信封','envelope mail'],
+      ['✈','飞机','airplane'], ['✂','剪刀','scissors'],
+      ['✆','电话','telephone'], ['✇','磁带','tape'],
+      ['✌','胜利','victory'], ['✍','写字','writing'],
+      ['✏','铅笔','pencil'], ['✒','钢笔','pen'],
+      ['✓','对勾','check mark'], ['✔','重对勾','heavy check'],
+      ['✕','乘','multiplication x'], ['✖','重乘','heavy multiply'],
+      ['✗','叉','ballot x'], ['✘','重叉','heavy ballot x'],
+      ['✙','十字','cross'], ['✚','重十字','heavy cross'],
+      ['✛','开十字','open cross'], ['✜','重开十字','heavy open cross'],
+      ['✝','拉丁十字','latin cross'], ['✞','东正十字','orthodox cross'],
+      ['✟','空心十字','outlined cross'], ['✠','马耳他十字','maltese cross'],
+      ['✡','大卫星','star david'], ['✢','四角星','four teardrop star'],
+      ['✣','四角星2','four balloon star'], ['✤','四角星3','heavy four balloon star'],
+      ['✥','四角星4','four club star'], ['✦','黑四角星','black four pointed star'],
+      ['✧','白四角星','white four pointed star'], ['★','黑星','black star'],
+      ['☆','白星','white star'], ['✩','空心星','stress outlined star'],
+      ['✪','圆圈星','circled star'], ['✫','星星','open centre star'],
+      ['✬','黑心星','black centre star'], ['✭','星星2','outlined black star'],
+      ['✮','黑星2','heavy black star'], ['✯','风车星','pinwheel star'],
+      ['✰','阴影星','shadowed white star'], ['✱','重星号','heavy asterisk'],
+      ['✲','开放星号','open centre asterisk'], ['✳','八角星号','eight spoked asterisk'],
+      ['✴','八角星','eight pointed star'], ['✵','十二角星','twelve pointed star']
     ]
   };
 
@@ -398,10 +457,10 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
   function normalize(str) {
-    // 去掉变体选择符 (VS16)
     return String(str || '').replace(/\uFE0F/g, '');
   }
 
+  // 核心：获取格式
   function getFormats(item) {
     var ch = item.char;
     var cps = toCodePoints(ch);
@@ -423,6 +482,12 @@
       { key: 'js',    label: 'JS 转义',       value: chars.map(function (c) {
         return '\\u{' + c.codePointAt(0).toString(16).toUpperCase() + '}';
       }).join('') },
+      { key: 'py',    label: 'Python 转义',   value: chars.map(function (c) {
+        return '\\U' + c.codePointAt(0).toString(16).toUpperCase().padStart(8, '0');
+      }).join('') },
+      { key: 'json',  label: 'JSON 转义',     value: chars.map(function (c) {
+        return '\\u' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0');
+      }).join('') },
       { key: 'url',   label: 'URL 编码',      value: encodeURIComponent(ch) }
     ];
   }
@@ -435,35 +500,11 @@
     return item.char;
   }
   function fmtLabel(key) {
-    switch (key) {
-      case 'char':  return '字符';
-      case 'cp':    return 'Unicode 码点';
-      case 'htmlD': return 'HTML 十进制';
-      case 'htmlH': return 'HTML 十六进制';
-      case 'css':   return 'CSS 转义';
-      case 'js':    return 'JS 转义';
-      case 'url':   return 'URL 编码';
-      default:      return key;
-    }
-  }
-
-  function copyText(text) {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      return navigator.clipboard.writeText(text).catch(function () { fallbackCopy(text); });
-    }
-    fallbackCopy(text);
-    return Promise.resolve();
-  }
-  function fallbackCopy(text) {
-    var ta = document.createElement('textarea');
-    ta.value = text;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    ta.style.left = '-9999px';
-    document.body.appendChild(ta);
-    ta.select();
-    try { document.execCommand('copy'); } catch (e) { /* ignore */ }
-    document.body.removeChild(ta);
+    var map = {
+      char: '字符', cp: 'Unicode 码点', htmlD: 'HTML 十进制', htmlH: 'HTML 十六进制',
+      css: 'CSS 转义', js: 'JS 转义', py: 'Python 转义', json: 'JSON 转义', url: 'URL 编码'
+    };
+    return map[key] || key;
   }
 
   function exportPng(item) {
@@ -496,9 +537,9 @@
   // ============================================================
   // 3. 状态 & 存储
   // ============================================================
-  var LS_FAV = 'ic-favs-v1';
-  var LS_RECENT = 'ic-recent-v1';
-  var LS_OPTS = 'ic-opts-v1';
+  var LS_FAV = 'ic-favs-v2';
+  var LS_RECENT = 'ic-recent-v2';
+  var LS_OPTS = 'ic-opts-v2';
 
   var state = {
     cat: 'all',
@@ -581,12 +622,14 @@
     { key: 'symbols',   label: '✔️ 符号' },
     { key: 'flags',     label: '🏁 旗帜' },
     { key: 'tech',      label: '💻 开发' },
+    { key: 'kaomoji',   label: '🎭 颜文字' },
+    { key: 'ascii_symbols', label: '✏️ ASCII' },
     { key: 'fav',       label: '⭐ 收藏' },
     { key: 'recent',    label: '🕘 最近' }
   ];
 
   // ============================================================
-  // 6. DOM
+  // 6. DOM 引用
   // ============================================================
   var grid = $('#ic-grid');
   var searchInput = $('#ic-search');
@@ -606,7 +649,6 @@
   var modalPngBtn = $('#ic-modal-png');
   var modalFmtList = $('#ic-fmt-list');
 
-  // Toast
   var toast = document.createElement('div');
   toast.className = 'ic-toast';
   document.body.appendChild(toast);
@@ -619,7 +661,35 @@
   }
 
   // ============================================================
-  // 7. 渲染
+  // 7. 集成 Clipboard.js
+  // ============================================================
+  if (window.ClipboardJS) {
+    var clipboard = new ClipboardJS('[data-clipboard-text]');
+    clipboard.on('success', function(e) {
+      showToast('✅ 已复制：' + e.text);
+      e.clearSelection();
+      var char = e.trigger.closest('.ic-card') ? e.trigger.closest('.ic-card').dataset.char : modal.dataset.char;
+      if (char) addRecent(char);
+    });
+    clipboard.on('error', function(e) {
+      showToast('❌ 复制失败，请手动选择');
+    });
+  } else {
+    // 降级处理
+    document.addEventListener('click', function(e) {
+      var btn = e.target.closest('[data-clipboard-text]');
+      if (!btn) return;
+      var text = btn.getAttribute('data-clipboard-text');
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); showToast('✅ 已复制'); } catch(ex) {}
+      document.body.removeChild(ta);
+    });
+  }
+
+  // ============================================================
+  // 8. 渲染
   // ============================================================
   function renderCats() {
     catsWrap.innerHTML = '';
@@ -675,8 +745,12 @@
       card.className = 'ic-card';
       card.dataset.char = e.char;
       card.title = e.name + ' · ' + e.cpStr;
+      
+      // 使用 Clipboard.js 的 data-clipboard-text 接管点击复制
+      var copyVal = fmtValue(e, state.copyFormat);
+      
       card.innerHTML =
-        '<div class="ic-char">' + e.char + '</div>' +
+        '<div class="ic-char" data-clipboard-text="' + escapeHtml(copyVal) + '" style="cursor:pointer;">' + e.char + '</div>' +
         '<div class="ic-name">' + escapeHtml(e.name) + '</div>' +
         '<button type="button" class="ic-more" title="更多格式">⋯</button>';
       frag.appendChild(card);
@@ -686,7 +760,7 @@
   }
 
   // ============================================================
-  // 8. 弹窗
+  // 9. 弹窗
   // ============================================================
   function openModal(char) {
     var item = MAP[char];
@@ -707,7 +781,7 @@
         '<div class="ic-fmt-label">' + escapeHtml(f.label) + '</div>' +
         '<code class="ic-fmt-val" title="' + escapeHtml(f.value) + '">' +
           escapeHtml(f.value) + '</code>' +
-        '<button type="button" class="ic-fmt-copy" data-fmt="' + f.key + '">复制</button>' +
+        '<button type="button" class="ic-fmt-copy" data-clipboard-text="' + escapeHtml(f.value) + '">复制</button>' +
         '</div>';
     }).join('');
 
@@ -720,7 +794,7 @@
   }
 
   // ============================================================
-  // 9. 事件绑定
+  // 10. 事件绑定
   // ============================================================
   function bindEvents() {
     // 搜索
@@ -758,6 +832,7 @@
     copyFormatSelect.addEventListener('change', function () {
       state.copyFormat = this.value;
       saveLS();
+      render(); // 重新渲染以更新 data-clipboard-text
     });
 
     // 视图切换
@@ -793,49 +868,20 @@
       openModal(item.char);
     });
 
-    // 网格点击（委托）
+    // 网格点击（处理弹窗触发）
     grid.addEventListener('click', function (e) {
-      var card = e.target.closest('.ic-card');
-      if (!card) return;
-      var char = card.dataset.char;
-      var item = MAP[char];
-      if (!item) return;
-
-      // 点击 "⋯" 打开详情
-      if (e.target.closest('.ic-more')) {
+      var moreBtn = e.target.closest('.ic-more');
+      if (moreBtn) {
         e.preventDefault();
-        openModal(char);
-        return;
+        var card = e.target.closest('.ic-card');
+        if (card) openModal(card.dataset.char);
       }
-
-      // 点击卡片 = 按当前格式复制
-      var key = state.copyFormat;
-      var val = fmtValue(item, key);
-      copyText(val).then(function () {
-        showToast('已复制' + fmtLabel(key) + '：' + val);
-      });
-      addRecent(char);
     });
 
     // 弹窗
     modalCloseBtn.addEventListener('click', closeModal);
     modal.addEventListener('click', function (e) {
       if (e.target === modal) closeModal();
-    });
-
-    // 弹窗内各格式复制
-    modalFmtList.addEventListener('click', function (e) {
-      var btn = e.target.closest('.ic-fmt-copy');
-      if (!btn) return;
-      var char = modal.dataset.char;
-      var item = MAP[char];
-      if (!item) return;
-      var key = btn.dataset.fmt;
-      var val = fmtValue(item, key);
-      copyText(val).then(function () {
-        showToast('已复制' + fmtLabel(key));
-      });
-      addRecent(char);
     });
 
     // 收藏切换
@@ -846,7 +892,6 @@
       modalFavBtn.textContent = added ? '⭐ 已收藏' : '☆ 收藏';
       modalFavBtn.classList.toggle('active', added);
       showToast(added ? '已加入收藏' : '已取消收藏');
-      // 如果当前在收藏分类，刷新
       if (state.cat === 'fav') render();
     });
 
@@ -863,22 +908,17 @@
         if (modal.classList.contains('open')) { closeModal(); return; }
         if (document.activeElement === searchInput) { searchInput.blur(); return; }
       }
-      // / 聚焦搜索
       if (e.key === '/' && document.activeElement !== searchInput) {
-        e.preventDefault();
-        searchInput.focus();
+        e.preventDefault(); searchInput.focus();
       }
-      // Ctrl+K / Cmd+K 聚焦搜索
       if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
-        e.preventDefault();
-        searchInput.focus();
-        searchInput.select();
+        e.preventDefault(); searchInput.focus(); searchInput.select();
       }
     });
   }
 
   // ============================================================
-  // 10. 启动
+  // 11. 启动
   // ============================================================
   loadLS();
   renderCats();

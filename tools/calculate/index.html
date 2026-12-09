@@ -26,9 +26,11 @@
   <div class="bz-tabs">
     <button class="bz-tab active" data-target="panel-bazi">☯️ 八字排盘</button>
     <button class="bz-tab" data-target="panel-meihua">🌸 梅花易数</button>
+    <button class="bz-tab" data-target="panel-almanac">📅 黄历宜忌</button>
     <button class="bz-tab" data-target="panel-tarot">🃏 塔罗抽牌</button>
     <button class="bz-tab" data-target="panel-fengshui">🏠 八宅风水</button>
     <button class="bz-tab" data-target="panel-zodiac">♈ 星座本命</button>
+    <button class="bz-tab" data-target="panel-age">🎂 生肖年龄</button>
   </div>
 
   <div class="bz-content">
@@ -38,15 +40,19 @@
       <div class="bz-input-group">
         <input type="date" id="bz-date" class="bz-input">
         <input type="time" id="bz-time" class="bz-input">
+        <select id="bz-gender" class="bz-input">
+          <option value="1">男</option>
+          <option value="0">女</option>
+        </select>
         <button id="btn-bazi" class="bz-btn primary">开始排盘</button>
       </div>
       <div id="bazi-result" class="bz-result-area"></div>
+      <div id="bazi-dayun" class="bz-dayun-area" style="margin-top:20px;"></div>
     </div>
 
     <!-- 2. 梅花易数 -->
     <div id="panel-meihua" class="bz-panel">
       <div class="bz-input-group">
-        <!-- 新增时间选择 -->
         <input type="datetime-local" id="mh-date" class="bz-input">
         <button id="btn-meihua" class="bz-btn primary">🔮 起卦</button>
       </div>
@@ -55,20 +61,34 @@
       </div>
     </div>
 
-    <!-- 3. 塔罗抽牌 -->
-    <div id="panel-tarot" class="bz-panel">
+    <!-- 3. 黄历宜忌 -->
+    <div id="panel-almanac" class="bz-panel">
       <div class="bz-input-group">
-        <button id="btn-tarot" class="bz-btn primary" style="width: 100%;">🎴 抽取三张塔罗牌 (过去/现在/未来)</button>
+        <input type="date" id="almanac-date" class="bz-input">
+        <button id="btn-almanac" class="bz-btn primary">📅 查黄历</button>
       </div>
-      <div id="tarot-result" class="bz-result-area" style="grid-template-columns: repeat(3, 1fr);">
-        <!-- 渲染卡片 -->
+      <div id="almanac-result" class="bz-result-area" style="grid-template-columns: 1fr;">
+        <div class="bz-pillar" id="almanac-content">请选择日期...</div>
       </div>
     </div>
 
-    <!-- 4. 八宅风水 -->
+    <!-- 4. 塔罗抽牌 -->
+    <div id="panel-tarot" class="bz-panel">
+      <div class="bz-input-group">
+        <select id="tarot-spread" class="bz-input">
+          <option value="3">三张牌 (过去/现在/未来)</option>
+          <option value="1">单张牌 (每日指引)</option>
+          <option value="2">二选一 (选项A/选项B)</option>
+        </select>
+        <button id="btn-tarot" class="bz-btn primary" style="flex:1;">🎴 开始抽牌</button>
+      </div>
+      <div id="tarot-result" class="bz-result-area"></div>
+    </div>
+
+    <!-- 5. 八宅风水 -->
     <div id="panel-fengshui" class="bz-panel">
       <div class="bz-input-group">
-        <input type="number" id="fs-year" class="bz-input" placeholder="输入任意出生年份 (如 1890)">
+        <input type="number" id="fs-year" class="bz-input" placeholder="出生年份 (如 1990)">
         <select id="fs-gender" class="bz-input">
           <option value="1">男</option>
           <option value="0">女</option>
@@ -80,7 +100,7 @@
       </div>
     </div>
 
-    <!-- 5. 星座本命 -->
+    <!-- 6. 星座本命 -->
     <div id="panel-zodiac" class="bz-panel">
       <div class="bz-input-group">
         <input type="date" id="zodiac-date" class="bz-input">
@@ -91,9 +111,22 @@
       </div>
     </div>
 
+    <!-- 7. 生肖年龄 -->
+    <div id="panel-age" class="bz-panel">
+      <div class="bz-input-group">
+        <input type="date" id="age-date" class="bz-input">
+        <button id="btn-age" class="bz-btn primary">计算年龄</button>
+      </div>
+      <div id="age-result" class="bz-result-area" style="grid-template-columns: 1fr;">
+        <div class="bz-pillar" id="age-content">请选择出生日期...</div>
+      </div>
+    </div>
+
   </div>
 </main>
+
 <script src="../../js/libs/lunar.min.js"></script>
+<script src="../../js/libs/dayjs.min.js"></script>
 <script src="../../js/bazi.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

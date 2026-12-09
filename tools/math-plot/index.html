@@ -25,15 +25,20 @@
 <main class="mp-layout" style="padding-top: 0;">
   <div class="mp-card">
     <div class="mp-toolbar">
+      <select id="mp-engine" class="mp-select" style="border-color:#7ba05b; color:#7ba05b;">
+        <option value="plotly">Plotly (静态/3D)</option>
+        <option value="function-plot">Function-plot (交互式 2D)</option>
+      </select>
       <select id="mp-type" class="mp-select">
         <option value="explicit">2D 显函数 (y = f(x))</option>
-        <option value="parametric">2D 参数方程 (x(t), y(t))</option>
-        <option value="polar">2D 极坐标 (r = f(θ))</option>
+        <option value="derivative">2D 导数对比</option>
+        <option value="parametric">2D 参数方程</option>
+        <option value="polar">2D 极坐标</option>
         <option value="implicit">2D 隐函数 (f(x,y) = 0)</option>
-        <option value="vector">2D 向量场 (F(x,y))</option>
-        <option value="surface">3D 曲面 (z = f(x,y))</option>
+        <option value="vector">2D 向量场</option>
+        <option value="surface">3D 曲面</option>
       </select>
-      <button id="btn-plot" class="mp-btn primary" type="button">绘图</button>
+      <button id="btn-plot" class="mp-btn primary" type="button">📈 绘图</button>
       <button id="btn-add" class="mp-btn" type="button">＋ 添加</button>
       <button id="btn-reset" class="mp-btn" type="button">重置</button>
       <button id="btn-export" class="mp-btn" type="button">导出 PNG</button>
@@ -44,10 +49,23 @@
     </div>
 
     <div id="plot-area" class="mp-plot-area"></div>
+    
+    <!-- Math.js 计算器 -->
+    <div class="mp-calc-panel">
+      <div class="mp-calc-header">
+        <span>🧮 Math.js 表达式求值与化简</span>
+        <button id="btn-calc" class="mp-btn primary" type="button" style="padding:4px 12px; font-size:0.85rem;">计算</button>
+      </div>
+      <textarea id="mp-calc-input" class="mp-calc-input" placeholder="输入表达式，例如：simplify(2x + 3x) 或 derivative('x^2', 'x') 或 [1,2;3,4] * [5;6]"></textarea>
+      <div id="mp-calc-result" class="mp-calc-result">等待计算...</div>
+    </div>
   </div>
 </main>
 
+<!-- 引入所需库 -->
 <script src="../../js/libs/plotly.min.js"></script>
+<script src="../../js/libs/math.js"></script>
+<script src="../../js/libs/function-plot.js"></script>
 <script src="../../js/math-plot.js" defer></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

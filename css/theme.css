@@ -1,5 +1,5 @@
 /* ============================================================
-   theme.css —— 全站通用暗色主题（所有工具共用一份）
+   theme.css —— 全站通用暗色主题与设计系统（所有工具共用）
    用法：在工具 index.html 的 <head> 里引用（务必放在工具自己的 css 之后）：
         <link rel="stylesheet" href="../../css/theme.css">
 
@@ -9,73 +9,162 @@
      · 语义：浅色显示 🌙（点它进深色），深色显示 ☀️（点它回浅色）。
    ============================================================ */
 
-/* ---- 过渡：切换时颜色和背景平滑变化（可选，不想要可删这段）---- */
+/* ============================================================
+   1. 全局设计系统色板 (Design System Variables)
+   把之前各个工具里写的 --bz-*, --mp-*, --mk-*, --ic-* 等
+   全部收编到统一的 --theme-* 变量下。
+   ============================================================ */
+
+:root {
+  /* ---- 浅色模式（默认，温暖纸张质感） ---- */
+  --theme-bg: #fdf8ec;
+  --theme-surface: #f9f3e3;
+  --theme-surface-2: #ffffff;
+  --theme-surface-3: #fdf8ec;
+  --theme-border: #ddcfb3;
+  --theme-border-2: #d5c7a8;
+  --theme-text: #3d3226;
+  --theme-text-muted: #6b5d47;
+  --theme-text-faint: #a0947c;
+  --theme-accent: #8a5a2b;
+  --theme-accent-hover: #b08a5a;
+  --theme-danger: #b3261e;
+  --theme-success: #2e7d32;
+
+  /* ---- 兼容旧版各工具自定义变量（自动指向全局） ---- */
+  /* bazi */
+  --bz-bg: var(--theme-bg);
+  --bz-surface: var(--theme-surface);
+  --bz-surface-2: var(--theme-surface-2);
+  --bz-surface-3: var(--theme-surface-3);
+  --bz-border: var(--theme-border);
+  --bz-border-2: var(--theme-border-2);
+  --bz-text: var(--theme-text);
+  --bz-text-muted: var(--theme-text-muted);
+  --bz-text-faint: var(--theme-text-faint);
+  --bz-accent: var(--theme-accent);
+  --bz-red: #a8452a;
+  --bz-blue: #2563eb;
+  --bz-green: #7ba05b;
+
+  /* math-plot */
+  --mp-bg: var(--theme-bg);
+  --mp-surface: var(--theme-surface);
+  --mp-surface-2: var(--theme-surface-2);
+  --mp-border: var(--theme-border);
+  --mp-border-2: var(--theme-border-2);
+  --mp-text: var(--theme-text);
+  --mp-accent: var(--theme-accent);
+
+  /* mock-tool */
+  --mk-bg: var(--theme-bg);
+  --mk-surface: var(--theme-surface);
+  --mk-surface-2: var(--theme-surface-2);
+  --mk-surface-3: var(--theme-surface-3);
+  --mk-border: var(--theme-border);
+  --mk-border-2: var(--theme-border-2);
+  --mk-text: var(--theme-text);
+  --mk-text-muted: var(--theme-text-muted);
+  --mk-text-faint: var(--theme-text-faint);
+  --mk-accent: var(--theme-accent);
+  --mk-primary: var(--theme-accent-hover);
+  --mk-danger: var(--theme-danger);
+
+  /* icon-tool */
+  --ic-bg: var(--theme-bg);
+  --ic-surface: var(--theme-surface);
+  --ic-surface-2: var(--theme-surface-2);
+  --ic-surface-3: var(--theme-surface-3);
+  --ic-border: var(--theme-border);
+  --ic-border-2: var(--theme-border-2);
+  --ic-text: var(--theme-text);
+  --ic-text-muted: var(--theme-text-muted);
+  --ic-text-faint: var(--theme-text-faint);
+  --ic-accent: var(--theme-accent);
+  --ic-primary: var(--theme-accent-hover);
+}
+
+/* ---- 暗色模式（高级护眼深灰） ---- */
+body.theme-dark {
+  --theme-bg: #15110c;
+  --theme-surface: #201a12;
+  --theme-surface-2: #2a2418;
+  --theme-surface-3: #33291a;
+  --theme-border: #3d362c;
+  --theme-border-2: #4a4030;
+  --theme-text: #f0e6d2;
+  --theme-text-muted: #c4b8a0;
+  --theme-text-faint: #8a7a5f;
+  --theme-accent: #d4a05f;
+  --theme-accent-hover: #e0b04a;
+  --theme-danger: #e0705c;
+  --theme-success: #7fe39f;
+
+  /* 特殊高亮色 */
+  --bz-red: #e08a70;
+  --bz-blue: #60a5fa;
+  --bz-green: #8fbd68;
+
+  background: var(--theme-bg);
+  color: var(--theme-text);
+}
+
+/* ============================================================
+   2. 全局平滑过渡与基础重置
+   ============================================================ */
 body,
 body *:not(svg):not(svg *) {
   transition: background-color .25s ease, border-color .25s ease, color .25s ease;
 }
 
-/* ---- 暗色主题变量覆盖（护眼：暖深灰底 + 柔白字，非纯黑纯白）---- */
-body.theme-dark {
-  --cs-bg: #1a1815;
-  --cs-surface: #24211c;
-  --cs-surface-2: #2e2a23;
-  --cs-surface-3: #26231d;
-  --cs-surface-4: #38332a;
-  --cs-border: #3a352c;
-  --cs-border-2: #484136;
-  --cs-border-3: #484136;
-  --cs-text: #dcd6c9;
-  --cs-text-muted: #b3ab99;
-  --cs-text-faint: #8a8172;
-  --cs-accent: #c99a5b;
-  --cs-accent-2: #86b06a;
-  --cs-danger: #d4705c;
-
-  background: var(--cs-bg);
-  color: var(--cs-text);
-}
-
-/* ---- 暗色下把工具里写死的浅色拉回暗色（元素选择器兜底）---- */
-body.theme-dark .tool-page-header,
-body.theme-dark .tool-page-header h1,
-body.theme-dark .tool-page-header p { color: var(--cs-text); }
-body.theme-dark .tool-page-header a { color: var(--cs-accent); }
-
-body.theme-dark input,
-body.theme-dark textarea,
-body.theme-dark select,
-body.theme-dark .tt-input,
-body.theme-dark .tt-table,
-body.theme-dark .tt-sidebar,
-body.theme-dark .tt-toolbar,
-body.theme-dark .tt-preview-wrap,
-body.theme-dark .tt-empty-state,
-body.theme-dark .tt-drop-zone {
-  background-color: var(--cs-surface);
-  color: var(--cs-text);
-  border-color: var(--cs-border);
-}
-
-body.theme-dark .tt-btn,
-body.theme-dark .tt-mini-btn,
-body.theme-dark .tt-badge,
-body.theme-dark .tt-context-menu,
-body.theme-dark .ctx-item {
-  background-color: var(--cs-surface-2);
-  color: var(--cs-text);
-  border-color: var(--cs-border);
-}
-
-body.theme-dark .tt-context-menu .ctx-divider { border-color: var(--cs-border); }
-body.theme-dark .tt-context-menu .ctx-item.danger { color: var(--cs-danger); }
-body.theme-dark input:disabled,
-body.theme-dark button:disabled { opacity: .55; }
+/* 暗色下全局滚动条适配 */
+body.theme-dark ::-webkit-scrollbar { width: 8px; height: 8px; }
+body.theme-dark ::-webkit-scrollbar-track { background: var(--theme-surface); }
+body.theme-dark ::-webkit-scrollbar-thumb { background: var(--theme-border-2); border-radius: 4px; }
+body.theme-dark ::-webkit-scrollbar-thumb:hover { background: var(--theme-accent); }
+body.theme-dark { scrollbar-color: var(--theme-border-2) var(--theme-surface); }
 
 /* ============================================================
-   右上角按钮区（全站位置统一）
-   给 header 加 theme-header 类后，.theme-actions 绝对定位到右上角，
-   脱离文档流，不影响标题、返回链接等原有布局。
+   3. 全站底层兜底：防止没写变量的工具在暗黑下出现白块
+   ============================================================ */
+body.theme-dark .tool-page-header,
+body.theme-dark .tool-page-header h1,
+body.theme-dark .tool-page-header p { color: var(--theme-text); }
+body.theme-dark .tool-page-header a { color: var(--theme-accent); }
+
+/* 表单控件全局接管 */
+body.theme-dark input:not([type="color"]),
+body.theme-dark textarea,
+body.theme-dark select {
+  background-color: var(--theme-surface-3);
+  color: var(--theme-text);
+  border-color: var(--theme-border-2);
+}
+body.theme-dark input::placeholder,
+body.theme-dark textarea::placeholder {
+  color: var(--theme-text-faint);
+}
+body.theme-dark input:focus,
+body.theme-dark textarea:focus,
+body.theme-dark select:focus {
+  border-color: var(--theme-accent);
+  outline: none;
+}
+
+/* 未指定类的原生按钮 */
+body.theme-dark button:not(.cs-icon-btn):not([class*="primary"]):not([class*="active"]):not(.ic-more) {
+  background-color: var(--theme-surface-2);
+  color: var(--theme-text);
+  border-color: var(--theme-border-2);
+}
+body.theme-dark button:disabled,
+body.theme-dark input:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+/* ============================================================
+   4. 顶栏与主题切换按钮（位置布局绝对固定，不受暗黑影响）
    ============================================================ */
 .theme-header { position: relative; }
 
@@ -86,31 +175,38 @@ body.theme-dark button:disabled { opacity: .55; }
   z-index: 10;
   display: flex;
   align-items: center;
-  gap: 8px;         /* 以后加中英切换等按钮会自动横向排列 */
+  gap: 8px;
 }
 
-/* 通用图标按钮基础样式 */
 .cs-icon-btn {
   cursor: pointer;
   line-height: 1;
   user-select: none;
-  border: 1px solid var(--cs-border, #ccc);
-  background: var(--cs-surface, #fff);
-  color: var(--cs-text, #333);
+  border: 1px solid var(--theme-border);
+  background: var(--theme-surface-2);
+  color: var(--theme-text);
   border-radius: 8px;
   padding: 6px 10px;
   font-size: 15px;
+  transition: all .15s;
 }
-.cs-icon-btn:hover { border-color: var(--cs-accent, #d4a05f); }
+.cs-icon-btn:hover {
+  border-color: var(--theme-accent);
+  color: var(--theme-accent);
+}
 
-/* ============================================================
-   主题图标（唯一规则，避免新旧两套并存导致显示反了/显示两个）
-   浅色 → 🌙（点击进深色）；深色 → ☀️（点击回浅色）
-   ============================================================ */
-/* 按钮内文本一律压成 0，彻底藏掉旧按钮里残留的文本 emoji（<button>🌙</button>） */
+/* 主题图标控制（浅色=🌙，深色=☀️） */
 #btn-theme { font-size: 0; }
 #btn-theme::before { content: '🌙'; font-size: 15px; }
 body.theme-dark #btn-theme::before { content: '☀️'; }
-
-/* 兜底：万一旧按钮里残留的是元素节点（<span>🌙</span>），一并隐藏 */
 #btn-theme > * { display: none !important; }
+
+/* ============================================================
+   5. Header 统一注入样式（勿改）
+   ============================================================ */
+.tool-page-header{position:static!important;display:block!important;padding:8px 16px!important;margin:0 0 8px 0!important;min-height:0!important;text-align:left!important;}
+.tool-page-header .theme-actions{position:static!important;top:auto!important;left:auto!important;right:auto!important;z-index:auto!important;width:100%!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:8px 16px!important;margin:0!important;min-height:32px!important;}
+.tool-page-header .theme-actions #btn-back-home,.tool-page-header .theme-actions #btn-theme{display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;}
+.tool-page-header .theme-actions #btn-back-home{font-size:15px!important; margin: -30px;}
+.tool-page-header .theme-actions #btn-theme{font-size:0!important; margin: -30px;}
+.tool-page-header .theme-actions #btn-theme>*{display:none!important;}

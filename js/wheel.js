@@ -1,10 +1,10 @@
-/* js/wheel.js */
+/* js/wheel.js - Anime.js + GSAP + Canvas-Confetti 增强版 */
 (function () {
   'use strict';
 
   /* ================= 常量 ================= */
-  var THEME_KEY = 'wheel_theme_v1';
-  var SETTINGS_KEY = 'wheel_settings_v1';
+  var THEME_KEY = 'wheel_theme_v2';
+  var SETTINGS_KEY = 'wheel_settings_v2';
   var HISTORY_KEY = 'wheel_history_v1';
   var MAX_HISTORY = 100;
 
@@ -34,6 +34,7 @@
     els.warnEl = $('warn');
     els.canvas = $('wheel');
     els.ctx = els.canvas.getContext('2d');
+    els.wheelGlow = $('wheelGlow');
     els.spinBtn = $('spinBtn');
     els.resultEl = $('result');
     els.resultText = els.resultEl.querySelector('.result-text');
@@ -56,38 +57,41 @@
     els.drawer = $('settingsDrawer');
     els.drawerBackdrop = $('drawerBackdrop');
     els.btnSettingsClose = $('btn-settings-close');
+    els.segEngine = $('seg-engine');
     els.segSpeed = $('seg-speed');
     els.segSound = $('seg-sound');
     els.segMulti = $('seg-multi');
+    els.segConfetti = $('seg-confetti');
     els.optHideLabels = $('opt-hide-labels');
-    els.optConfetti = $('opt-confetti');
+    els.optGlow = $('opt-glow');
 
     els.winnerModal = $('winnerModal');
+    els.winnerModalBody = $('winnerModalBody');
     els.winnerIcon = $('winnerIcon');
     els.winnerTitle = $('winnerTitle');
     els.winnerListEl = $('winnerList');
     els.btnWinnerCopy = $('btn-winner-copy');
     els.btnWinnerClose = $('btn-winner-close');
 
-    els.confettiCanvas = $('confettiCanvas');
     els.toast = $('wheelToast');
-
     els.quickPickBtns = document.querySelectorAll('.quick-pick-btn');
   }
 
   /* ================= 状态 ================= */
   var state = {
     items: [],
-    rotation: 0,          // 归一化到 [0, 2π)
+    rotation: 0,
     spinning: false,
     cssSize: 400,
     theme: 'light',
     settings: {
+      engine: 'anime',
       speed: 'normal',
       soundType: 'tick',
       multiCount: 1,
       hideLabels: false,
-      confetti: true
+      confetti: 'stars',
+      glow: true
     },
     history: []
   };
@@ -96,7 +100,7 @@
   var lastTickTime = 0;
   var audioCtx = null;
   var toastTimer = null;
-  var confettiRaf = null;
+  var animeAnim = null;
 
   /* ================= 工具 ================= */
   function normalizeAngle(a) {
@@ -176,7 +180,6 @@
 
   /* ================= 颜色 ================= */
   function colorFor(i, n) {
-    // 黄金角分布色相，避免相邻太接近
     var hue = (i * 137.508) % 360;
     var sat = 60 + (i % 3) * 8;
     var lig = 48 + (i % 2) * 6;
@@ -194,7 +197,6 @@
 
     ctx.clearRect(0, 0, size, size);
 
-    // 外圈底色
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     var isDark = state.theme === 'dark';
@@ -295,14 +297,10 @@
     ctx.fillText('GO', cx, cy);
   }
 
-  /* ================= 指针当前扇区 ================= */
   function indexAtPointer() {
     var n = state.items.length;
     if (!n) return -1;
     var seg = Math.PI * 2 / n;
-    // 指针在 -π/2（正上方），归一化到 [0, 2π)
-    // 扇形 i 的角度范围是 [rotation + i*seg, rotation + (i+1)*seg]
-    // 求使 -π/2 落在其中的 i
     var pointerNorm = normalizeAngle(-Math.PI / 2 - state.rotation);
     var idx = Math.floor(pointerNorm / seg) % n;
     if (idx < 0) idx += n;
@@ -343,7 +341,6 @@
         osc2.connect(gain2); gain2.connect(audioCtx.destination);
         osc2.start(now); osc2.stop(now + 0.1);
       } else if (type === 'chime') {
-        // 三音阶 C5-E5-G5
         var freqs = [523.25, 659.25, 783.99];
         freqs.forEach(function (f, i) {
           var o = audioCtx.createOscillator();
@@ -372,25 +369,25 @@
     if (locked) {
       els.entries.classList.add('readonly');
       els.entries.readOnly = true;
-      els.pointer.classList.add('spinning');
+      els.pointer.classList.remove('win');
+      if (state.settings.glow && window.gsap) {
+        els.wheelGlow.classList.add('active');
+      }
     } else {
       els.entries.classList.remove('readonly');
       els.entries.readOnly = false;
-      els.pointer.classList.remove('spinning');
+      els.wheelGlow.classList.remove('active');
     }
   }
 
-  /* ================= 单人旋转（Promise） ================= */
+  /* ================= 动画引擎封装 ================= */
   function spinOne(idx) {
     return new Promise(function (resolve) {
       var n = state.items.length;
       var seg = Math.PI * 2 / n;
       var pointer = -Math.PI / 2;
 
-      // 落点微随机，不能跨过扇形边界
-      var offset = (Math.random() - 0.5) * seg * 0.5;
-
-      // 目标：让第 idx 个扇形的中心对准指针
+      var offset = (Math.random() - 0.5) * seg * 0.6;
       var targetNorm = normalizeAngle(pointer - (idx + 0.5) * seg + offset);
       var currentNorm = normalizeAngle(state.rotation);
 
@@ -402,33 +399,61 @@
       var total = delta + spins * Math.PI * 2;
       var duration = cfg.duration;
       var start = state.rotation;
-      var t0 = performance.now();
 
       lastTickIdx = -1;
       lastTickTime = 0;
 
-      function frame(now) {
-        var t = Math.min(1, (now - t0) / duration);
-        var e = 1 - Math.pow(1 - t, 4); // easeOutQuart
-        state.rotation = start + total * e;
-        draw();
-
-        var cur = indexAtPointer();
-        if (cur !== lastTickIdx && now - lastTickTime > 45 && t < 0.985) {
-          lastTickIdx = cur;
-          lastTickTime = now;
-          playSound();
-        }
-
-        if (t < 1) {
-          requestAnimationFrame(frame);
-        } else {
-          state.rotation = normalizeAngle(state.rotation);
+      if (state.settings.engine === 'anime' && window.anime) {
+        // 使用 Anime.js 驱动
+        var obj = { val: start };
+        animeAnim = anime({
+          targets: obj,
+          val: start + total,
+          duration: duration,
+          easing: 'easeOutExpo', // 平滑减速
+          update: function () {
+            state.rotation = obj.val;
+            draw();
+            var cur = indexAtPointer();
+            var now = performance.now();
+            if (cur !== lastTickIdx && now - lastTickTime > 45) {
+              lastTickIdx = cur;
+              lastTickTime = now;
+              playSound();
+            }
+          },
+          complete: function () {
+            state.rotation = normalizeAngle(state.rotation);
+            draw();
+            resolve();
+          }
+        });
+      } else {
+        // 原生 requestAnimationFrame 降级
+        var t0 = performance.now();
+        function frame(now) {
+          var t = Math.min(1, (now - t0) / duration);
+          var e = 1 - Math.pow(1 - t, 4); // easeOutQuart
+          state.rotation = start + total * e;
           draw();
-          resolve();
+
+          var cur = indexAtPointer();
+          if (cur !== lastTickIdx && now - lastTickTime > 45 && t < 0.985) {
+            lastTickIdx = cur;
+            lastTickTime = now;
+            playSound();
+          }
+
+          if (t < 1) {
+            requestAnimationFrame(frame);
+          } else {
+            state.rotation = normalizeAngle(state.rotation);
+            draw();
+            resolve();
+          }
         }
+        requestAnimationFrame(frame);
       }
-      requestAnimationFrame(frame);
     });
   }
 
@@ -456,7 +481,6 @@
         var idx = Math.floor(Math.random() * pool.length);
         var winner = pool[idx];
 
-        // 显示"抽奖中"
         els.resultEl.classList.remove('has-winner', 'pop');
         if (multiCount > 1) {
           els.resultText.textContent = '抽取中… (' + (round + 1) + '/' + multiCount + ')';
@@ -464,12 +488,15 @@
           els.resultText.textContent = '抽奖中…';
         }
 
+        if (window.gsap) {
+          gsap.fromTo(els.resultText, { y: 10, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3 });
+        }
+
         await spinOne(idx);
 
         winners.push(winner);
         addHistory(winner);
 
-        // 移除中奖者
         if (removeWinner) {
           var realIdx = state.items.indexOf(winner);
           if (realIdx >= 0) {
@@ -479,18 +506,22 @@
           }
         }
 
-        // 显示本轮中奖
         els.resultText.textContent = multiCount > 1
           ? '第 ' + (round + 1) + ' 位：' + winner
           : winner;
+          
+        if (window.gsap) {
+          gsap.fromTo(els.resultText, { scale: 0.8 }, { scale: 1, duration: 0.4, ease: 'back.out(1.5)' });
+        }
       }
 
-      // 最终显示
       if (winners.length > 0) {
         els.resultEl.classList.add('has-winner');
-        els.resultEl.classList.remove('pop');
-        void els.resultEl.offsetWidth;
-        els.resultEl.classList.add('pop');
+        
+        if (window.gsap) {
+          gsap.fromTo(els.resultEl, { scale: 0.95 }, { scale: 1, duration: 0.5, ease: 'elastic.out(1, 0.5)' });
+        }
+
         els.pointer.classList.add('win');
         setTimeout(function () { els.pointer.classList.remove('win'); }, 800);
 
@@ -500,7 +531,8 @@
           els.resultText.textContent = '🏆 抽中 ' + winners.length + ' 位';
         }
 
-        if (state.settings.confetti) {
+        // 触发彩带
+        if (state.settings.confetti !== 'none') {
           fireConfetti();
         }
 
@@ -518,7 +550,7 @@
     }
   }
 
-  /* ================= 中奖弹窗 ================= */
+  /* ================= 弹窗 & 特效 ================= */
   function showWinnerModal(winners) {
     if (winners.length === 0) return;
     els.winnerIcon.textContent = winners.length === 1 ? '🎉' : '🏆';
@@ -535,10 +567,90 @@
     });
     els.winnerListEl.innerHTML = html;
     els.winnerModal.hidden = false;
+
+    if (window.gsap) {
+      // GSAP 弹窗入场
+      gsap.fromTo(els.winnerModal, { opacity: 0 }, { opacity: 1, duration: 0.3 });
+      gsap.fromTo(els.winnerModalBody, 
+        { scale: 0.7, y: 30, opacity: 0 },
+        { scale: 1, y: 0, opacity: 1, duration: 0.5, ease: 'back.out(1.7)' }
+      );
+      gsap.fromTo('.winner-list-item', 
+        { x: -20, opacity: 0 },
+        { x: 0, opacity: 1, duration: 0.4, stagger: 0.08, delay: 0.2 }
+      );
+      gsap.fromTo('.winner-modal-icon',
+        { scale: 0, rotation: -45 },
+        { scale: 1, rotation: 0, duration: 0.6, ease: 'elastic.out(1, 0.4)' }
+      );
+    }
   }
 
   function closeWinnerModal() {
-    els.winnerModal.hidden = true;
+    if (window.gsap) {
+      gsap.to(els.winnerModalBody, { scale: 0.8, opacity: 0, duration: 0.25 });
+      gsap.to(els.winnerModal, { opacity: 0, duration: 0.25, onComplete: function() {
+        els.winnerModal.hidden = true;
+      }});
+    } else {
+      els.winnerModal.hidden = true;
+    }
+  }
+
+  function fireConfetti() {
+    if (!window.confetti) return;
+    
+    var type = state.settings.confetti;
+    var defaults = { origin: { y: 0.6 } };
+    
+    if (type === 'stars') {
+      var defaults = {
+        spread: 360,
+        ticks: 100,
+        gravity: 0,
+        decay: 0.94,
+        startVelocity: 30,
+        shapes: ['star'],
+        colors: ['FFE400', 'FFBD00', 'E89400', 'FFCA6C', 'FDFFB8']
+      };
+      
+      function shoot() {
+        confetti({ ...defaults, particleCount: 40, scalar: 1.2, shapes: ['star'] });
+        confetti({ ...defaults, particleCount: 10, scalar: 0.75, shapes: ['circle'] });
+      }
+      setTimeout(shoot, 0);
+      setTimeout(shoot, 100);
+      setTimeout(shoot, 200);
+    } else if (type === 'snow') {
+      var end = Date.now() + (2 * 1000);
+      (function frame() {
+        confetti({
+          particleCount: 5,
+          angle: 60,
+          spread: 55,
+          origin: { x: 0 },
+          colors: ['#bb0000', '#ffffff']
+        });
+        confetti({
+          particleCount: 5,
+          angle: 120,
+          spread: 55,
+          origin: { x: 1 },
+          colors: ['#bb0000', '#ffffff']
+        });
+        if (Date.now() < end) requestAnimationFrame(frame);
+      }());
+    } else {
+      // Basic burst
+      confetti({
+        particleCount: 150,
+        spread: 80,
+        origin: { y: 0.6 }
+      });
+      setTimeout(function() {
+        confetti({ particleCount: 100, spread: 100, origin: { y: 0.5 } });
+      }, 200);
+    }
   }
 
   /* ================= 历史 ================= */
@@ -550,23 +662,15 @@
     if (!Array.isArray(state.history)) state.history = [];
     renderHistory();
   }
-
   function saveHistory() {
-    try {
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(state.history.slice(0, MAX_HISTORY)));
-    } catch (e) {}
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(state.history.slice(0, MAX_HISTORY))); } catch (e) {}
   }
-
   function addHistory(name) {
-    state.history.unshift({
-      name: name,
-      ts: Date.now()
-    });
+    state.history.unshift({ name: name, ts: Date.now() });
     if (state.history.length > MAX_HISTORY) state.history.length = MAX_HISTORY;
     saveHistory();
     renderHistory();
   }
-
   function renderHistory() {
     if (state.history.length === 0) {
       els.historyEmpty.style.display = '';
@@ -591,12 +695,8 @@
     });
     els.historyList.innerHTML = html;
   }
-
   function exportHistory() {
-    if (state.history.length === 0) {
-      showToast('没有历史可导出');
-      return;
-    }
+    if (state.history.length === 0) { showToast('没有历史可导出'); return; }
     var lines = ['# 抽奖历史记录', '# 导出时间: ' + new Date().toLocaleString('zh-CN'), ''];
     state.history.slice().reverse().forEach(function (h, i) {
       var d = new Date(h.ts);
@@ -607,81 +707,14 @@
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     var ts = new Date();
-    var tsStr = ts.getFullYear() + String(ts.getMonth() + 1).padStart(2, '0') +
-      String(ts.getDate()).padStart(2, '0') + '-' +
-      String(ts.getHours()).padStart(2, '0') + String(ts.getMinutes()).padStart(2, '0');
-    a.href = url;
-    a.download = 'wheel-history-' + tsStr + '.txt';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+    var tsStr = ts.getFullYear() + String(ts.getMonth() + 1).padStart(2, '0') + String(ts.getDate()).padStart(2, '0');
+    a.href = url; a.download = 'wheel-history-' + tsStr + '.txt';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
     setTimeout(function () { URL.revokeObjectURL(url); }, 800);
     showToast('📥 已导出');
   }
 
-  /* ================= 彩带 ================= */
-  var confettiPieces = [];
-  function fireConfetti() {
-    var canvas = els.confettiCanvas;
-    var dpr = window.devicePixelRatio || 1;
-    canvas.width = window.innerWidth * dpr;
-    canvas.height = window.innerHeight * dpr;
-    var ctx = canvas.getContext('2d');
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    canvas.classList.add('active');
-
-    var colors = ['#e0b04a', '#d9794a', '#7fae6a', '#4f95c2', '#8e63c0', '#c95572', '#d4a020'];
-    confettiPieces = [];
-    for (var i = 0; i < 150; i++) {
-      confettiPieces.push({
-        x: window.innerWidth / 2 + (Math.random() - 0.5) * 250,
-        y: window.innerHeight / 2 - 50 + Math.random() * 80,
-        vx: (Math.random() - 0.5) * 12,
-        vy: -4 - Math.random() * 6,
-        w: 6 + Math.random() * 8,
-        h: 4 + Math.random() * 6,
-        color: colors[Math.floor(Math.random() * colors.length)],
-        rot: Math.random() * Math.PI * 2,
-        vrot: (Math.random() - 0.5) * 0.4,
-        life: 1
-      });
-    }
-
-    var startTime = Date.now();
-    if (confettiRaf) cancelAnimationFrame(confettiRaf);
-    function tick() {
-      var elapsed = Date.now() - startTime;
-      if (elapsed > 2800) {
-        canvas.classList.remove('active');
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        return;
-      }
-      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-      var gravity = 0.28;
-      var alive = false;
-      confettiPieces.forEach(function (p) {
-        p.vy += gravity;
-        p.x += p.vx;
-        p.y += p.vy;
-        p.vx *= 0.995;
-        p.rot += p.vrot;
-        if (p.y > window.innerHeight + 50) return;
-        alive = true;
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.rot);
-        ctx.fillStyle = p.color;
-        ctx.globalAlpha = Math.max(0, 1 - elapsed / 2800);
-        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-        ctx.restore();
-      });
-      if (alive) confettiRaf = requestAnimationFrame(tick);
-      else canvas.classList.remove('active');
-    }
-    tick();
-  }
-
-  /* ================= 主题 ================= */
+  /* ================= 主题与设置 ================= */
   function loadTheme() {
     try {
       var t = localStorage.getItem(THEME_KEY);
@@ -695,7 +728,6 @@
     if (!state.spinning) draw();
   }
 
-  /* ================= 设置 ================= */
   function loadSettings() {
     try {
       var raw = localStorage.getItem(SETTINGS_KEY);
@@ -710,88 +742,67 @@
     } catch (e) {}
     applySettingsUI();
   }
-
   function saveSettings() {
-    try {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings));
-    } catch (e) {}
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings)); } catch (e) {}
   }
-
   function applySettingsUI() {
-    // 速度
-    Array.prototype.forEach.call(els.segSpeed.children, function (b) {
-      b.classList.toggle('active', b.dataset.value === state.settings.speed);
-    });
-    // 音效
-    Array.prototype.forEach.call(els.segSound.children, function (b) {
-      b.classList.toggle('active', b.dataset.value === state.settings.soundType);
-    });
-    // 人数
-    Array.prototype.forEach.call(els.segMulti.children, function (b) {
-      b.classList.toggle('active', parseInt(b.dataset.value, 10) === state.settings.multiCount);
-    });
-    // 隐藏文字
+    Array.prototype.forEach.call(els.segEngine.children, function (b) { b.classList.toggle('active', b.dataset.value === state.settings.engine); });
+    Array.prototype.forEach.call(els.segSpeed.children, function (b) { b.classList.toggle('active', b.dataset.value === state.settings.speed); });
+    Array.prototype.forEach.call(els.segSound.children, function (b) { b.classList.toggle('active', b.dataset.value === state.settings.soundType); });
+    Array.prototype.forEach.call(els.segMulti.children, function (b) { b.classList.toggle('active', parseInt(b.dataset.value, 10) === state.settings.multiCount); });
+    Array.prototype.forEach.call(els.segConfetti.children, function (b) { b.classList.toggle('active', b.dataset.value === state.settings.confetti); });
     els.optHideLabels.checked = state.settings.hideLabels;
-    // 彩带
-    els.optConfetti.checked = state.settings.confetti;
+    els.optGlow.checked = state.settings.glow;
   }
 
-  /* ================= 抽屉 ================= */
   function openDrawer() {
     els.drawerBackdrop.hidden = false;
     els.drawer.classList.add('open');
+    if (window.gsap) {
+      gsap.fromTo(els.drawer, { x: '100%' }, { x: '0%', duration: 0.35, ease: 'power2.out' });
+      gsap.fromTo(els.drawerBackdrop, { opacity: 0 }, { opacity: 1, duration: 0.3 });
+    }
   }
   function closeDrawer() {
-    els.drawerBackdrop.hidden = true;
-    els.drawer.classList.remove('open');
+    if (window.gsap) {
+      gsap.to(els.drawer, { x: '100%', duration: 0.3, ease: 'power2.in', onComplete: function() {
+        els.drawerBackdrop.hidden = true;
+        els.drawer.classList.remove('open');
+        gsap.set(els.drawer, { clearProps: 'x' });
+      }});
+      gsap.to(els.drawerBackdrop, { opacity: 0, duration: 0.3 });
+    } else {
+      els.drawerBackdrop.hidden = true;
+      els.drawer.classList.remove('open');
+    }
   }
 
   /* ================= 快速抽取 ================= */
   function quickPick(count) {
     if (state.spinning) return;
-    state.settings.multiCount = Math.min(count, state.items.length);
-    // 临时改人数并触发抽奖
-    var originalMulti = state.settings.multiCount;
-    // 直接调用抽奖（用临时人数）
     var multi = Math.min(count, state.items.length);
     if (multi < 2) { showToast('⚠️ 至少需要 2 个选项'); return; }
     if (count > state.items.length) {
       showToast('选项不足，将抽取 ' + state.items.length + ' 位');
     }
-    // 手动实现一次抽多人，不改设置
-    runQuickMulti(multi);
-  }
-
-  async function runQuickMulti(count) {
-    // 暂存 multiCount，抽完恢复
     var savedMulti = state.settings.multiCount;
-    state.settings.multiCount = count;
-    try {
-      await spin();
-    } finally {
+    state.settings.multiCount = multi;
+    spin().finally(function() {
       state.settings.multiCount = savedMulti;
-    }
+    });
   }
 
   /* ================= 事件绑定 ================= */
   function bindEvents() {
-    // 名单输入
     els.entries.addEventListener('input', syncItems);
-
-    // 抽奖
     els.spinBtn.addEventListener('click', spin);
-    els.canvas.addEventListener('click', function () {
-      if (!state.spinning) spin();
-    });
+    els.canvas.addEventListener('click', function () { if (!state.spinning) spin(); });
 
-    // 快捷按钮
     els.shuffleBtn.addEventListener('click', function () {
       if (state.spinning) return;
       for (var i = state.items.length - 1; i > 0; i--) {
         var j = Math.floor(Math.random() * (i + 1));
-        var t = state.items[i];
-        state.items[i] = state.items[j];
-        state.items[j] = t;
+        var t = state.items[i]; state.items[i] = state.items[j]; state.items[j] = t;
       }
       els.entries.value = state.items.join('\n');
       syncItems();
@@ -799,136 +810,91 @@
 
     els.dedupeBtn.addEventListener('click', function () {
       if (state.spinning) return;
-      var seen = {};
-      var arr = [];
+      var seen = {}, arr = [], dups = 0;
       state.items.forEach(function (it) {
-        if (!seen[it]) {
-          seen[it] = true;
-          arr.push(it);
-        }
+        if (!seen[it]) { seen[it] = true; arr.push(it); }
+        else { dups++; }
       });
-      if (arr.length === state.items.length) {
-        showToast('没有重复项');
-        return;
-      }
+      if (dups === 0) { showToast('没有重复项'); return; }
       state.items = arr;
       els.entries.value = arr.join('\n');
       syncItems();
-      showToast('🧹 已去除 ' + (Object.keys(seen).length - arr.length + (state.items.length - arr.length)) + ' 个重复');
+      showToast('🧹 已去除 ' + dups + ' 个重复');
     });
 
     els.resetBtn.addEventListener('click', function () {
       if (state.spinning) return;
-      els.entries.value = DEFAULT_TEXT;
-      syncItems();
-      showToast('已恢复默认名单');
+      els.entries.value = DEFAULT_TEXT; syncItems(); showToast('已恢复默认名单');
     });
 
     els.clearAllBtn.addEventListener('click', function () {
       if (state.spinning) return;
       if (!confirm('清空名单？')) return;
-      els.entries.value = '';
-      syncItems();
+      els.entries.value = ''; syncItems();
     });
 
-    // 历史
     els.clearHistoryBtn.addEventListener('click', function () {
       if (state.history.length === 0) return;
       if (!confirm('清空历史记录？')) return;
-      state.history = [];
-      saveHistory();
-      renderHistory();
-      showToast('已清空历史');
+      state.history = []; saveHistory(); renderHistory(); showToast('已清空历史');
     });
 
     els.exportHistoryBtn.addEventListener('click', exportHistory);
 
     els.historyList.addEventListener('click', function (e) {
-      var li = e.target.closest('li');
-      if (!li) return;
+      var li = e.target.closest('li'); if (!li) return;
       var idx = parseInt(li.dataset.idx, 10);
-      if (!isNaN(idx) && state.history[idx]) {
-        copyText(state.history[idx].name);
-      }
+      if (!isNaN(idx) && state.history[idx]) copyText(state.history[idx].name);
     });
 
-    // 主题
     els.btnTheme.addEventListener('click', function () {
       state.theme = state.theme === 'dark' ? 'light' : 'dark';
       try { localStorage.setItem(THEME_KEY, state.theme); } catch (e) {}
       applyTheme();
     });
 
-    // 抽屉
     els.btnSettings.addEventListener('click', openDrawer);
     els.btnSettingsClose.addEventListener('click', closeDrawer);
     els.drawerBackdrop.addEventListener('click', closeDrawer);
 
-    // 设置 - 速度
-    els.segSpeed.addEventListener('click', function (e) {
-      var btn = e.target.closest('button');
-      if (!btn) return;
-      Array.prototype.forEach.call(els.segSpeed.children, function (b) {
-        b.classList.toggle('active', b === btn);
+    // 设置面板事件
+    function bindSeg(el, key, isInt) {
+      el.addEventListener('click', function (e) {
+        var btn = e.target.closest('button'); if (!btn) return;
+        Array.prototype.forEach.call(el.children, function (b) { b.classList.toggle('active', b === btn); });
+        state.settings[key] = isInt ? parseInt(btn.dataset.value, 10) : btn.dataset.value;
+        saveSettings();
+        if (key === 'soundType') playSound(); // 试听
+        if (key === 'hideLabels') draw();
       });
-      state.settings.speed = btn.dataset.value;
-      saveSettings();
-    });
+    }
+    bindSeg(els.segEngine, 'engine');
+    bindSeg(els.segSpeed, 'speed');
+    bindSeg(els.segSound, 'soundType');
+    bindSeg(els.segMulti, 'multiCount', true);
+    bindSeg(els.segConfetti, 'confetti');
 
-    // 设置 - 音效
-    els.segSound.addEventListener('click', function (e) {
-      var btn = e.target.closest('button');
-      if (!btn) return;
-      Array.prototype.forEach.call(els.segSound.children, function (b) {
-        b.classList.toggle('active', b === btn);
-      });
-      state.settings.soundType = btn.dataset.value;
-      saveSettings();
-      // 试听
-      playSound();
-    });
-
-    // 设置 - 人数
-    els.segMulti.addEventListener('click', function (e) {
-      var btn = e.target.closest('button');
-      if (!btn) return;
-      Array.prototype.forEach.call(els.segMulti.children, function (b) {
-        b.classList.toggle('active', b === btn);
-      });
-      state.settings.multiCount = parseInt(btn.dataset.value, 10);
-      saveSettings();
-    });
-
-    // 设置 - 隐藏文字
     els.optHideLabels.addEventListener('change', function () {
-      state.settings.hideLabels = this.checked;
-      saveSettings();
-      if (!state.spinning) draw();
+      state.settings.hideLabels = this.checked; saveSettings(); if (!state.spinning) draw();
+    });
+    els.optGlow.addEventListener('change', function () {
+      state.settings.glow = this.checked; saveSettings();
     });
 
-    // 设置 - 彩带
-    els.optConfetti.addEventListener('change', function () {
-      state.settings.confetti = this.checked;
-      saveSettings();
-    });
-
-    // 中奖弹窗
+    // 弹窗
     els.btnWinnerClose.addEventListener('click', closeWinnerModal);
     els.winnerModal.addEventListener('click', function (e) {
       if (e.target === els.winnerModal) closeWinnerModal();
     });
     els.btnWinnerCopy.addEventListener('click', function () {
       var items = els.winnerListEl.querySelectorAll('.winner-name');
-      var names = [];
-      items.forEach(function (el) { names.push(el.textContent); });
+      var names = []; items.forEach(function (el) { names.push(el.textContent); });
       copyText(names.join('\n'));
     });
 
     // 快速抽取
     els.quickPickBtns.forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        quickPick(parseInt(btn.dataset.count, 10));
-      });
+      btn.addEventListener('click', function () { quickPick(parseInt(btn.dataset.count, 10)); });
     });
 
     // 快捷键
@@ -937,24 +903,15 @@
         if (!els.winnerModal.hidden) closeWinnerModal();
         else if (els.drawer.classList.contains('open')) closeDrawer();
       }
-      // 空格抽奖（不在输入框时）
-      if (e.code === 'Space' && !state.spinning &&
-          document.activeElement !== els.entries &&
-          els.winnerModal.hidden) {
-        e.preventDefault();
-        spin();
+      if (e.code === 'Space' && !state.spinning && document.activeElement !== els.entries && els.winnerModal.hidden) {
+        e.preventDefault(); spin();
       }
     });
 
-    // 窗口大小
-    if (window.ResizeObserver) {
-      new ResizeObserver(resizeCanvas).observe(els.canvas);
-    } else {
-      window.addEventListener('resize', resizeCanvas);
-    }
+    if (window.ResizeObserver) new ResizeObserver(resizeCanvas).observe(els.canvas);
+    else window.addEventListener('resize', resizeCanvas);
   }
 
-  /* ================= 初始化 ================= */
   function init() {
     cacheEls();
     loadTheme();
@@ -965,11 +922,15 @@
     els.entries.value = DEFAULT_TEXT;
     syncItems();
     resizeCanvas();
+    
+    // 入场 GSAP 动画
+    if (window.gsap) {
+      gsap.fromTo('.wheel-wrap', { scale: 0.8, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.8, ease: 'back.out(1.2)' });
+      gsap.fromTo('.panel', { x: -20, opacity: 0 }, { x: 0, opacity: 1, duration: 0.6, delay: 0.2 });
+      gsap.fromTo('.spin-btn', { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, delay: 0.4, ease: 'back.out(1.5)' });
+    }
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
 })();

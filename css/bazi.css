@@ -1,31 +1,128 @@
-.bz-layout { max-width: 900px; margin: 0 auto; padding: 28px 16px 56px; }
-.bz-tabs { display: flex; justify-content: center; gap: 8px; margin-bottom: 24px; flex-wrap: wrap; }
-.bz-tab { padding: 8px 16px; border-radius: 20px; border: 1px solid #d5c7a8; background: #fdf8ec; color: #6b5d47; font-size: .9rem; cursor: pointer; transition: all .15s; }
-.bz-tab.active { background: #8a5a2b; color: #fff; border-color: #8a5a2b; font-weight: bold; }
+/* css/bazi.css */
 
-.bz-content { background: #f9f3e3; border: 1px solid #ddcfb3; border-radius: 14px; padding: 24px; }
+:root {
+  --bz-bg: transparent;
+  --bz-surface: #f9f3e3;
+  --bz-surface-2: #fdf8ec;
+  --bz-surface-3: #fff;
+  --bz-border: #ddcfb3;
+  --bz-border-2: #d5c7a8;
+  --bz-text: #3d3226;
+  --bz-text-muted: #6b5d47;
+  --bz-text-faint: #8a7a5f;
+  --bz-accent: #8a5a2b;
+  --bz-red: #a8452a;
+  --bz-blue: #2563eb;
+  --bz-green: #7ba05b;
+}
+
+body.theme-dark {
+  --bz-bg: #15110c;
+  --bz-surface: #201a12;
+  --bz-surface-2: #221c15;
+  --bz-surface-3: #2a2418;
+  --bz-border: #3d362c;
+  --bz-border-2: #4a4030;
+  --bz-text: #f0e6d2;
+  --bz-text-muted: #c4b8a0;
+  --bz-text-faint: #8a7a5f;
+  --bz-accent: #d4a05f;
+  --bz-red: #e08a70;
+  --bz-blue: #60a5fa;
+  --bz-green: #8fbd68;
+}
+
+body.theme-dark { background: var(--bz-bg); }
+body.theme-dark .tool-page-header h1, body.theme-dark .tool-page-header p { color: var(--bz-text); }
+body.theme-dark .tool-page-header a { color: var(--bz-accent); }
+
+.bz-layout { max-width: 1000px; margin: 0 auto; padding: 28px 16px 56px; }
+
+/* Tab 切换 */
+.bz-tabs { display: flex; justify-content: center; gap: 8px; margin-bottom: 24px; flex-wrap: wrap; }
+.bz-tab {
+  padding: 8px 16px; border-radius: 20px; border: 1px solid var(--bz-border-2);
+  background: var(--bz-surface-2); color: var(--bz-text-muted);
+  font-size: .9rem; cursor: pointer; transition: all .15s; font-family: inherit;
+}
+.bz-tab:hover { border-color: var(--bz-accent); color: var(--bz-accent); }
+.bz-tab.active { background: var(--bz-accent); color: #fff; border-color: var(--bz-accent); font-weight: bold; }
+
+/* 内容区 */
+.bz-content { background: var(--bz-surface); border: 1px solid var(--bz-border); border-radius: 14px; padding: 24px; }
 .bz-panel { display: none; animation: fadeIn .2s; }
 .bz-panel.active { display: block; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 
+/* 输入组 */
 .bz-input-group { display: flex; gap: 12px; justify-content: center; margin-bottom: 24px; flex-wrap: wrap; }
-.bz-input { padding: 10px; border: 1px solid #d5c7a8; border-radius: 8px; font-size: 1rem; background: #fff; outline: none; }
-.bz-btn { padding: 10px 24px; border-radius: 8px; border: 1px solid #d5c7a8; background: #fdf8ec; color: #3d3226; cursor: pointer; font-size: 1rem; font-weight: bold; }
-.bz-btn.primary { background: #8a5a2b; color: #fff; border-color: #8a5a2b; }
-.bz-btn:hover { opacity: 0.9; }
+.bz-input {
+  padding: 10px 14px; border: 1px solid var(--bz-border-2); border-radius: 8px;
+  font-size: 1rem; background: var(--bz-surface-3); color: var(--bz-text);
+  outline: none; font-family: inherit; transition: border-color .15s;
+}
+.bz-input:focus { border-color: var(--bz-accent); }
+.bz-btn {
+  padding: 10px 24px; border-radius: 8px; border: 1px solid var(--bz-border-2);
+  background: var(--bz-surface-3); color: var(--bz-text); cursor: pointer;
+  font-size: 1rem; font-weight: bold; font-family: inherit; transition: all .15s;
+}
+.bz-btn.primary { background: var(--bz-accent); color: #fff; border-color: var(--bz-accent); }
+.bz-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+.bz-btn:active { transform: translateY(0); }
 
+/* 结果区域 */
 .bz-result-area { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 20px; }
-@media (max-width: 600px) { .bz-result-area { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 768px) { .bz-result-area { grid-template-columns: repeat(2, 1fr); } }
 
-.bz-pillar { background: #fff; border: 1px solid #d5c7a8; border-radius: 10px; padding: 16px; text-align: center; display: flex; flex-direction: column; gap: 8px; line-height: 1.6; font-size: .95rem; color: #3d3226; }
-.bz-pillar .name { font-size: .85rem; color: #8a7a5f; font-weight: bold; }
-.bz-pillar .gan { font-size: 1.8rem; color: #a8452a; font-weight: bold; }
-.bz-pillar .zhi { font-size: 1.8rem; color: #8a5a2b; font-weight: bold; }
-.bz-pillar .shishen { font-size: .75rem; color: #2563eb; margin-top: 8px; }
+/* 八字卡片 */
+.bz-pillar {
+  background: var(--bz-surface-2); border: 1px solid var(--bz-border-2); border-radius: 10px;
+  padding: 16px; text-align: center; display: flex; flex-direction: column; gap: 8px;
+  line-height: 1.6; font-size: .95rem; color: var(--bz-text); box-shadow: 0 2px 8px rgba(0,0,0,.02);
+}
+.bz-pillar .name { font-size: .85rem; color: var(--bz-text-faint); font-weight: bold; }
+.bz-pillar .gan { font-size: 1.8rem; color: var(--bz-red); font-weight: bold; }
+.bz-pillar .zhi { font-size: 1.8rem; color: var(--bz-accent); font-weight: bold; }
+.bz-pillar .shishen { font-size: .75rem; color: var(--bz-blue); margin-top: 4px; }
+.bz-pillar .canggan { font-size: .72rem; color: var(--bz-text-muted); margin-top: 4px; background: var(--bz-surface-3); padding: 2px 6px; border-radius: 4px; display: inline-block; }
+.bz-pillar .nayin { font-size: .72rem; color: var(--bz-text-faint); font-style: italic; }
 
-/* 塔罗专用卡片 */
-.tarot-card { background: #fff; border: 1px solid #d5c7a8; border-radius: 10px; padding: 20px; text-align: center; display: flex; flex-direction: column; gap: 12px; align-items: center; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
-.tarot-card .icon { font-size: 3rem; line-height: 1; }
-.tarot-card .pos { font-size: .85rem; color: #8a7a5f; font-weight: bold; }
-.tarot-card .t-name { font-size: 1.1rem; font-weight: bold; color: #8a5a2b; }
-.tarot-card .t-state { font-size: .85rem; padding: 2px 8px; border-radius: 4px; background: #f5ecd5; color: #a8452a; }
-.tarot-card .t-desc { font-size: .8rem; color: #6b5d47; line-height: 1.5; text-align: left; }
+/* 大运区域 */
+.bz-dayun-area { display: flex; gap: 10px; overflow-x: auto; padding: 10px 0; scrollbar-width: thin; }
+.bz-dayun-item {
+  flex: 0 0 auto; padding: 10px 16px; background: var(--bz-surface-2);
+  border: 1px solid var(--bz-border); border-radius: 8px; text-align: center;
+}
+.bz-dayun-item.active { border-color: var(--bz-accent); background: rgba(138, 90, 43, 0.1); }
+.bz-dayun-item .age { font-size: .75rem; color: var(--bz-text-faint); margin-bottom: 4px; }
+.bz-dayun-item .gz { font-size: 1.1rem; font-weight: bold; color: var(--bz-accent); }
+
+/* 塔罗卡片 */
+.tarot-card {
+  background: var(--bz-surface-2); border: 1px solid var(--bz-border-2); border-radius: 12px;
+  padding: 20px; text-align: center; display: flex; flex-direction: column; gap: 12px;
+  align-items: center; box-shadow: 0 4px 16px rgba(0,0,0,.04); transition: transform .2s;
+}
+.tarot-card:hover { transform: translateY(-4px); }
+.tarot-card .icon { font-size: 3.5rem; line-height: 1; margin-bottom: 4px; transition: transform .5s; }
+.tarot-card .pos { font-size: .85rem; color: var(--bz-text-faint); font-weight: bold; }
+.tarot-card .t-name { font-size: 1.1rem; font-weight: bold; color: var(--bz-accent); }
+.tarot-card .t-state { font-size: .78rem; padding: 2px 10px; border-radius: 999px; background: #fdead0; color: var(--bz-red); font-weight: bold; }
+body.theme-dark .tarot-card .t-state { background: #4a2020; }
+.tarot-card .t-desc { font-size: .82rem; color: var(--bz-text-muted); line-height: 1.6; text-align: left; }
+
+/* 详情展示列表 */
+.bz-detail-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.bz-detail-row { display: flex; justify-content: space-between; border-bottom: 1px dashed var(--bz-border-2); padding-bottom: 6px; font-size: .9rem; }
+.bz-detail-row span:first-child { color: var(--bz-text-muted); }
+.bz-detail-row span:last-child { color: var(--bz-text); font-weight: bold; }
+.bz-detail-row .badge { padding: 2px 8px; border-radius: 4px; background: var(--bz-surface-3); color: var(--bz-red); font-size: .78rem; }
+
+/* 黄历宜忌标签 */
+.bz-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.bz-tag { padding: 2px 10px; border-radius: 999px; font-size: .78rem; font-weight: bold; }
+.bz-tag.yi { background: #dcf3dc; color: #1f6a29; }
+.bz-tag.ji { background: #fce0e0; color: #a32222; }
+body.theme-dark .bz-tag.yi { background: #1f3a24; color: #8fd49c; }
+body.theme-dark .bz-tag.ji { background: #4a2020; color: #e08a70; }
