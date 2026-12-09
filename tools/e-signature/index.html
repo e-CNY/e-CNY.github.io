@@ -17,11 +17,6 @@
   </div>
 <script src="../../js/theme.js"></script>
 <!-- __THEME_INJECT_END__ -->
-
-
-  
-  
-  
 </div>
 
 <main class="es-wrap">
@@ -94,26 +89,26 @@
       <p class="hint">支持 PNG / JPG / WebP / GIF / BMP，单张 ≤ <b>10MB</b>。也可直接把图片<b>拖拽</b>到画板。</p>
     </div>
 
-    <!-- 3. 图片调整 -->
-    <div class="panel-section" id="image-panel" hidden>
+    <!-- 3. 图片调整（默认显示，无图时禁用） -->
+    <div class="panel-section" id="image-panel">
       <label class="section-title">🔍 3. 图片调整</label>
       <div class="setting-row">
         <label>缩放：</label>
-        <input type="range" id="image-zoom" min="0.2" max="3" step="0.01" value="1">
+        <input type="range" id="image-zoom" min="0.2" max="3" step="0.01" value="1" disabled>
         <span id="image-zoom-val">100%</span>
       </div>
-      <button id="btn-move-image" class="secondary-btn">✋ 拖动图片</button>
+      <button id="btn-move-image" class="secondary-btn" disabled>✋ 拖动图片</button>
       <div class="btn-grid">
-        <button id="btn-fit-image" class="secondary-btn">⤢ 适应画板</button>
-        <button id="btn-fill-image" class="secondary-btn">⤥ 填充画板</button>
-        <button id="btn-rotate-ccw" class="secondary-btn">↺ 左转 90°</button>
-        <button id="btn-rotate-cw" class="secondary-btn">↻ 右转 90°</button>
-        <button id="btn-flip-h" class="secondary-btn">⇋ 水平翻转</button>
-        <button id="btn-flip-v" class="secondary-btn">⇅ 垂直翻转</button>
+        <button id="btn-fit-image" class="secondary-btn" disabled>⤢ 适应画板</button>
+        <button id="btn-fill-image" class="secondary-btn" disabled>⤥ 填充画板</button>
+        <button id="btn-rotate-ccw" class="secondary-btn" disabled>↺ 左转 90°</button>
+        <button id="btn-rotate-cw" class="secondary-btn" disabled>↻ 右转 90°</button>
+        <button id="btn-flip-h" class="secondary-btn" disabled>⇋ 水平翻转</button>
+        <button id="btn-flip-v" class="secondary-btn" disabled>⇅ 垂直翻转</button>
       </div>
-      <button id="btn-reset-image" class="secondary-btn">↺ 重置</button>
-      <button id="btn-remove-image" class="secondary-btn">✖ 移除底图</button>
-      <p class="hint">开启「拖动图片」后可在画板上拖动底图；画板上滚动滚轮也可缩放。</p>
+      <button id="btn-reset-image" class="secondary-btn" disabled>↺ 重置</button>
+      <button id="btn-remove-image" class="secondary-btn" disabled>✖ 移除底图</button>
+      <p class="hint">上传底图后，此处按钮将解锁。开启「拖动图片」后可在画板上拖动底图；画板上滚动滚轮也可缩放。</p>
     </div>
 
     <!-- 4. 画板 / 草稿 -->
