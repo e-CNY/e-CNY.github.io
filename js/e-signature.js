@@ -37,6 +37,21 @@
   var btnUpload = document.getElementById('btn-upload');
   var imageInput = document.getElementById('image-input');
   var imagePanel = document.getElementById('image-panel');
+  
+  // 获取“图片调整”面板内部的所有交互元素，以便控制禁用状态
+  var imgControls = [
+    document.getElementById('image-zoom'),
+    document.getElementById('btn-move-image'),
+    document.getElementById('btn-fit-image'),
+    document.getElementById('btn-fill-image'),
+    document.getElementById('btn-rotate-ccw'),
+    document.getElementById('btn-rotate-cw'),
+    document.getElementById('btn-flip-h'),
+    document.getElementById('btn-flip-v'),
+    document.getElementById('btn-reset-image'),
+    document.getElementById('btn-remove-image')
+  ];
+
   var imageZoomInput = document.getElementById('image-zoom');
   var imageZoomVal = document.getElementById('image-zoom-val');
   var btnMoveImage = document.getElementById('btn-move-image');
@@ -72,11 +87,11 @@
   var brushType = 'pen'; // pen | marker | eraser
 
   var isDrawing = false;
-  var currentStroke = [];        // 当前笔画：{x, y, w}
+  var currentStroke = [];
   var lastPoint = null;
   var lastTime = 0;
 
-  var strokes = [];              // 原生引擎：{type,color,size,opacity,points:[{x,y,w}]}
+  var strokes = [];
   var redoStack = [];
 
   /* ============================================================
@@ -87,7 +102,7 @@
     scale: 1,
     offsetX: 0,
     offsetY: 0,
-    rotation: 0,   // 0/90/180/270
+    rotation: 0,
     flipH: false,
     flipV: false,
     mime: 'image/png'
@@ -108,7 +123,23 @@
   var hasFileSaver = typeof window.saveAs === 'function';
   var hasSigPad = typeof window.SignaturePad === 'function';
   var signaturePad = null;
-  var engineMode = 'native';     // native | signaturepad
+  var engineMode = 'native';
+
+  /* ============================================================
+   * 切换图片面板的可用状态
+   * ============================================================ */
+  function toggleImagePanel(enable) {
+    if (enable) {
+      imagePanel.style.opacity = '1';
+      imagePanel.style.pointerEvents = 'auto';
+      imgControls.forEach(function(el) { if (el) el.disabled = false; });
+    } else {
+      imagePanel.style.opacity = '0.5';
+      imagePanel.style.pointerEvents = 'none';
+      imgControls.forEach(function(el) { if (el) el.disabled = true; });
+      setMovingMode(false);
+    }
+  }
 
   /* ============================================================
    * 1. 画布初始化
@@ -150,7 +181,7 @@
   bgModeSelect.addEventListener('change', applyBackground);
 
   /* ============================================================
-   * 3. 底图绘制（含旋转 / 翻转）
+   * 3. 底图绘制
    * ============================================================ */
   function drawBgImage() {
     bgCtx.clearRect(0, 0, boardW, boardH);
@@ -216,7 +247,9 @@
 
         imageZoomInput.value = 1;
         imageZoomVal.textContent = '100%';
-        imagePanel.hidden = false;
+        
+        // 启用图片调整面板
+        toggleImagePanel(true);
         container.classList.add('has-image');
         if (autoCropCheckbox) autoCropCheckbox.disabled = true;
 
@@ -308,12 +341,15 @@
   btnRemoveImage.addEventListener('click', function () {
     if (!imageState.img) return;
     if (!confirm('确定移除底图吗？已写的签名会保留。')) return;
-    setMovingMode(false);
+    
+    // 禁用图片调整面板
+    toggleImagePanel(false);
+    
     imageState.img = null;
     imageState.mime = 'image/png';
     imageState.scale = 1; imageState.offsetX = 0; imageState.offsetY = 0;
     imageState.rotation = 0; imageState.flipH = false; imageState.flipV = false;
-    imagePanel.hidden = true;
+    
     container.classList.remove('has-image');
     if (autoCropCheckbox) autoCropCheckbox.disabled = false;
     bgCtx.clearRect(0, 0, boardW, boardH);
@@ -363,7 +399,7 @@
   container.addEventListener('pointercancel', endImageDrag);
 
   /* ============================================================
-   * 5. 签名引擎 A：原生 Canvas（速度/压感线宽 + 二次贝塞尔平滑）
+   * 5. 签名引擎逻辑
    * ============================================================ */
   function getPos(e) {
     var rect = sigCanvas.getBoundingClientRect();
@@ -526,9 +562,6 @@
     lastPoint = null;
   }
 
-  /* ============================================================
-   * 5b. 签名引擎 B：signature_pad（贝塞尔速度笔锋）
-   * ============================================================ */
   function initSignaturePad() {
     if (!hasSigPad) return;
     if (signaturePad) signaturePad.off();
@@ -568,9 +601,6 @@
     redrawAll();
   }
 
-  /* ============================================================
-   * 指针事件分发
-   * ============================================================ */
   sigCanvas.addEventListener('pointerdown', function (e) {
     if (isMovingImage) return;
     e.preventDefault();
@@ -597,7 +627,7 @@
   });
 
   /* ============================================================
-   * 6. 画笔设置
+   * 6. 画笔设置与画板控制
    * ============================================================ */
   colorBtns.forEach(function (btn) {
     btn.addEventListener('click', function () {
@@ -644,9 +674,6 @@
     });
   }
 
-  /* ============================================================
-   * 6b. 画板方向 / 全屏 / 居中
-   * ============================================================ */
   if (orientationSelect) orientationSelect.addEventListener('change', function () {
     var v = this.value;
     if (v === 'portrait') setupCanvasSize(800, 1200);
@@ -707,9 +734,6 @@
     redrawAll();
   });
 
-  /* ============================================================
-   * 6c. 草稿保存 / 恢复（localStorage）
-   * ============================================================ */
   if (btnSaveDraft) btnSaveDraft.addEventListener('click', function () {
     try {
       var payload = {
@@ -743,11 +767,14 @@
         imageState.flipH = !!st.flipH;
         imageState.flipV = !!st.flipV;
         imageState.mime = st.mime || 'image/png';
+        
         if (imageZoomInput) imageZoomInput.value = imageState.scale;
         if (imageZoomVal) imageZoomVal.textContent = Math.round(imageState.scale * 100) + '%';
-        imagePanel.hidden = false;
+        
+        toggleImagePanel(true);
         container.classList.add('has-image');
         if (autoCropCheckbox) autoCropCheckbox.disabled = true;
+        
         drawBgImage();
         applyBackground();
         restoreStrokes(d);
@@ -755,7 +782,7 @@
       img.src = d.image;
     } else {
       imageState.img = null;
-      imagePanel.hidden = true;
+      toggleImagePanel(false);
       container.classList.remove('has-image');
       if (autoCropCheckbox) autoCropCheckbox.disabled = false;
       bgCtx.clearRect(0, 0, boardW, boardH);
@@ -811,7 +838,6 @@
     if (engineMode === 'signaturepad' && hasSigPad) rebuildPadFromStrokes();
   });
 
-  // 原生引擎笔画转存为 signature_pad 数据（用于撤销后同步）
   function rebuildPadFromStrokes() {
     if (!signaturePad) return;
     signaturePad.clear();
@@ -1004,6 +1030,10 @@
   setupCanvasSize(CANVAS_W, CANVAS_H);
   applyBackground();
   updateButtons();
+  
+  // 初始状态下禁用图片调整
+  toggleImagePanel(false);
+
   if (!hasSigPad && engineModeSelect) {
     engineModeSelect.disabled = true;
     engineModeSelect.title = '未加载 signature_pad 库，仅可用原生引擎';
