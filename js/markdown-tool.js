@@ -23,6 +23,27 @@
     setTimeout(function() { URL.revokeObjectURL(url); }, 1500);
   }
 
+  // 等待某容器内所有图片（含 data URL）加载完成
+  function waitForImages(root, cb) {
+    if (!root) { cb(); return; }
+    var imgs = root.querySelectorAll('img');
+    if (imgs.length === 0) { setTimeout(cb, 60); return; }
+    var pending = 0;
+    for (var i = 0; i < imgs.length; i++) {
+      if (!imgs[i].complete || imgs[i].naturalWidth === 0) pending++;
+    }
+    if (pending === 0) { setTimeout(cb, 60); return; }
+    var done = 0;
+    for (var j = 0; j < imgs.length; j++) {
+      (function(img) {
+        if (img.complete && img.naturalWidth > 0) { done++; return; }
+        var finish = function() { done++; if (done >= pending) setTimeout(cb, 80); };
+        img.addEventListener('load', finish, { once: true });
+        img.addEventListener('error', finish, { once: true });
+      })(imgs[j]);
+    }
+  }
+
   // ================= DOM 元素 =================
   var input = document.getElementById('md-input');
   var preview = document.getElementById('md-preview');
@@ -84,7 +105,7 @@ function greet(name) {
 
   // ================= 核心渲染与字数统计 =================
   var renderTimer = null;
-  
+
   function updateStats() {
     var text = input.value;
     var lines = text.split('\n').length;
@@ -92,22 +113,19 @@ function greet(name) {
     var charsNoSpace = text.replace(/\s/g, '').length;
     mdStats.textContent = '字数: ' + charsNoSpace + ' | 字符: ' + chars + ' | 行数: ' + lines;
   }
-  
+
   function updatePreview() {
     var text = input.value;
-    
-    // 1. 提取公式防止被 Markdown 解析器破坏格式
+
     var mathBlocks = [];
     text = text.replace(/(\$\$[\s\S]+?\$\$|\$[^\$\n]+?\$)/g, function(match) {
       mathBlocks.push(match);
       return `%%MATH_BLOCK_${mathBlocks.length - 1}%%`;
     });
 
-    // 2. 解析 Markdown
     marked.setOptions({ gfm: true, breaks: true });
     var html = marked.parse(text);
 
-    // 3. 还原公式为 KaTeX
     html = html.replace(/%%MATH_BLOCK_(\d+)%%/g, function(match, index) {
       var formula = mathBlocks[index];
       if (typeof katex !== 'undefined') {
@@ -117,25 +135,18 @@ function greet(name) {
           } else {
             return katex.renderToString(formula.slice(1, -1), { displayMode: false, throwOnError: false });
           }
-        } catch(e) {
-          return formula;
-        }
+        } catch(e) { return formula; }
       }
       return formula;
     });
 
-    // 4. XSS 安全净化 (DOMPurify)
     if (typeof DOMPurify !== 'undefined') {
       html = DOMPurify.sanitize(html);
     }
 
-    // 5. 渲染到预览区
     preview.innerHTML = html;
-    
-    // 6. 更新统计
     updateStats();
 
-    // 7. 为标题生成 ID
     var headers = preview.querySelectorAll('h1, h2, h3, h4, h5, h6');
     headers.forEach(function(h, i) {
       if (!h.id) h.id = 'heading-' + i;
@@ -154,20 +165,16 @@ function greet(name) {
   input.addEventListener('scroll', function() {
     if (isSyncingScroll || container.classList.contains('full-preview')) return;
     isSyncingScroll = true;
-    
     var percent = input.scrollTop / (input.scrollHeight - input.clientHeight);
     preview.scrollTop = percent * (preview.scrollHeight - preview.clientHeight);
-    
     setTimeout(function() { isSyncingScroll = false; }, 50);
   });
 
   preview.addEventListener('scroll', function() {
     if (isSyncingScroll || container.classList.contains('full-preview')) return;
     isSyncingScroll = true;
-    
     var percent = preview.scrollTop / (preview.scrollHeight - preview.clientHeight);
     input.scrollTop = percent * (input.scrollHeight - input.clientHeight);
-    
     setTimeout(function() { isSyncingScroll = false; }, 50);
   });
 
@@ -176,14 +183,11 @@ function greet(name) {
     var start = input.selectionStart;
     var end = input.selectionEnd;
     var selected = input.value.substring(start, end) || defaultText;
-    
     var newText = prefix + selected + suffix;
     input.value = input.value.substring(0, start) + newText + input.value.substring(end);
-    
     input.focus();
     input.selectionStart = start + prefix.length;
     input.selectionEnd = start + prefix.length + selected.length;
-    
     updatePreview();
   }
 
@@ -191,11 +195,9 @@ function greet(name) {
     var start = input.selectionStart;
     var lastNewline = input.value.lastIndexOf('\n', start - 1);
     var insertPos = lastNewline === -1 ? 0 : lastNewline + 1;
-    
     input.value = input.value.substring(0, insertPos) + text + input.value.substring(insertPos);
     input.focus();
     input.selectionStart = input.selectionEnd = insertPos + text.length;
-    
     updatePreview();
   }
 
@@ -238,7 +240,6 @@ function greet(name) {
     var lines = input.value.split('\n');
     var toc = [];
     var headerCount = 0;
-    
     lines.forEach(function(line) {
       if (/^#{1,4}\s/.test(line)) {
         var level = line.match(/^#+/)[0].length;
@@ -249,7 +250,6 @@ function greet(name) {
         headerCount++;
       }
     });
-    
     if (toc.length === 0) return showToast('没有找到任何标题', true);
     insertLineBlock('\n## 目录\n\n' + toc.join('\n') + '\n\n');
     showToast('目录已插入');
@@ -274,7 +274,7 @@ function greet(name) {
   });
 
   // ================= 导出功能 =================
-  
+
   // 1. 导出 Markdown
   document.getElementById('btn-export-md').addEventListener('click', function() {
     var blob = new Blob([input.value], { type: 'text/markdown;charset=utf-8' });
@@ -283,37 +283,16 @@ function greet(name) {
 
   // 2. 导出 HTML
   document.getElementById('btn-export-html').addEventListener('click', function() {
-    var htmlContent = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <meta charset="UTF-8">
-        <title>Markdown Export</title>
-        <style>
-          body { font-family: system-ui, sans-serif; line-height: 1.7; max-width: 800px; margin: 0 auto; padding: 40px 20px; color: #3d3226; }
-          pre { background: #282c34; color: #abb2bf; padding: 16px; border-radius: 8px; overflow-x: auto; }
-          code { font-family: monospace; background: #f5ecd5; padding: 2px 4px; border-radius: 4px; color: #a8452a; }
-          pre code { background: none; color: inherit; padding: 0; }
-          table { border-collapse: collapse; width: 100%; margin-bottom: 16px; }
-          th, td { border: 1px solid #ddd; padding: 8px 12px; }
-          th { background: #fdf8ec; }
-          blockquote { border-left: 4px solid #8a5a2b; margin: 0 0 16px; padding-left: 16px; color: #6b5d47; background: #f9f3e3; padding: 10px; }
-          img { max-width: 100%; border-radius: 8px; }
-        </style>
-      </head>
-      <body>${preview.innerHTML}</body>
-      </html>
-    `;
+    var htmlContent = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Markdown Export</title><style>body { font-family: system-ui, sans-serif; line-height: 1.7; max-width: 800px; margin: 0 auto; padding: 40px 20px; color: #3d3226; } pre { background: #282c34; color: #abb2bf; padding: 16px; border-radius: 8px; overflow-x: auto; } code { font-family: monospace; background: #f5ecd5; padding: 2px 4px; border-radius: 4px; color: #a8452a; } pre code { background: none; color: inherit; padding: 0; } table { border-collapse: collapse; width: 100%; margin-bottom: 16px; } th, td { border: 1px solid #ddd; padding: 8px 12px; } th { background: #fdf8ec; } blockquote { border-left: 4px solid #8a5a2b; margin: 0 0 16px; padding: 10px 16px; color: #6b5d47; background: #f9f3e3; } img { max-width: 100%; border-radius: 8px; }</style></head><body>${preview.innerHTML}</body></html>`;
     var blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
     downloadBlob(blob, 'document_' + Date.now() + '.html');
   });
 
-  // 3. 导出 Word (.docx) 使用 PizZip + docxtemplater
+  // 3. 导出 Word (.docx)
   document.getElementById('btn-export-word').addEventListener('click', function() {
     if (typeof PizZip === 'undefined' || typeof docxtemplater === 'undefined') {
       return showToast('Word 导出库未加载', true);
     }
-    
     var btn = this;
     var origText = btn.textContent;
     btn.textContent = '⏳ 生成中...';
@@ -321,39 +300,28 @@ function greet(name) {
 
     setTimeout(function() {
       try {
-        // 将 Markdown 粗略转换为 DOCX 段落结构
         var lines = input.value.split('\n');
         var paragraphs = [];
-        
         lines.forEach(function(line) {
           var text = line.trim();
-          if (!text) return; // 忽略空行
-          
-          if (text.startsWith('# ')) {
-            paragraphs.push({ text: text.substring(2), isHeading: true, headingLevel: 1 });
-          } else if (text.startsWith('## ')) {
-            paragraphs.push({ text: text.substring(3), isHeading: true, headingLevel: 2 });
-          } else if (text.startsWith('### ')) {
-            paragraphs.push({ text: text.substring(4), isHeading: true, headingLevel: 3 });
-          } else if (text.startsWith('```')) {
-            // 忽略代码块标记
-          } else {
-            // 普通段落，移除行内 markdown 标记
+          if (!text) return;
+          if (text.startsWith('# ')) paragraphs.push({ text: text.substring(2), isHeading: true, headingLevel: 1 });
+          else if (text.startsWith('## ')) paragraphs.push({ text: text.substring(3), isHeading: true, headingLevel: 2 });
+          else if (text.startsWith('### ')) paragraphs.push({ text: text.substring(4), isHeading: true, headingLevel: 3 });
+          else if (text.startsWith('```')) { /* ignore */ }
+          else {
             var plainText = text
-              .replace(/\*\*(.*?)\*\*/g, '$1') // bold
-              .replace(/\*(.*?)\*/g, '$1')     // italic
-              .replace(/`(.*?)`/g, '$1')       // inline code
-              .replace(/\[(.*?)\]\(.*?\)/g, '$1'); // links
+              .replace(/\*\*(.*?)\*\*/g, '$1')
+              .replace(/\*(.*?)\*/g, '$1')
+              .replace(/`(.*?)`/g, '$1')
+              .replace(/\[(.*?)\]\(.*?\)/g, '$1');
             paragraphs.push({ text: plainText, isHeading: false });
           }
         });
 
-        // 极简 DOCX 模板 (基于 OpenXML 格式)
         var zip = new PizZip();
-        
         zip.file("[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">\n<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>\n<Default Extension="xml" ContentType="application/xml"/>\n<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>\n</Types>');
         zip.file("_rels/.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">\n<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>\n</Relationships>');
-        
         var docXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
           '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">\n' +
           '<w:body>\n' +
@@ -369,22 +337,11 @@ function greet(name) {
           '{/paragraphs}\n' +
           '</w:body>\n' +
           '</w:document>';
-          
         zip.file("word/document.xml", docXml);
-
-        var doc = new docxtemplater(zip, {
-          paragraphLoop: true,
-          linebreaks: true,
-        });
-        
+        var doc = new docxtemplater(zip, { paragraphLoop: true, linebreaks: true });
         doc.setData({ paragraphs: paragraphs });
         doc.render();
-
-        var out = doc.getZip().generate({
-          type: "blob",
-          mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-        });
-        
+        var out = doc.getZip().generate({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
         downloadBlob(out, 'document_' + Date.now() + '.docx');
         showToast('Word 文档已导出');
       } catch (error) {
@@ -397,67 +354,137 @@ function greet(name) {
     }, 100);
   });
 
-  // 4. 导出 PDF
+  // 4. 导出 PDF —— html2canvas 截图 + jsPDF 分页
   document.getElementById('btn-export-pdf').addEventListener('click', function() {
-    if (typeof html2pdf === 'undefined') {
-      return showToast('PDF 库未加载', true);
+    // 检查库
+    var hasH2C = typeof window.html2canvas === 'function';
+    var hasJsPDF = window.jspdf && typeof window.jspdf.jsPDF === 'function';
+    if (!hasH2C || !hasJsPDF) {
+      var missing = [];
+      if (!hasH2C) missing.push('html2canvas.min.js');
+      if (!hasJsPDF) missing.push('jspdf.umd.min.js');
+      return showToast('PDF 导出库未加载：' + missing.join('、'), true);
     }
-    
+
+    // 确保预览区是最新内容
+    updatePreview();
+
     var btn = this;
     var originalText = btn.textContent;
     btn.textContent = '⏳ 正在生成...';
     btn.disabled = true;
 
-    var tempDiv = document.createElement('div');
-    tempDiv.className = 'markdown-body';
-    tempDiv.innerHTML = preview.innerHTML;
-    
-    tempDiv.style.width = '794px'; // A4 宽度
-    tempDiv.style.padding = '40px';
-    tempDiv.style.boxSizing = 'border-box';
-    tempDiv.style.background = '#fff';
-    tempDiv.style.color = '#3d3226';
-    tempDiv.style.fontFamily = 'system-ui, sans-serif';
-    tempDiv.style.fontSize = '14px';
-    tempDiv.style.lineHeight = '1.6';
-    
-    tempDiv.style.position = 'fixed';
-    tempDiv.style.left = '-9999px';
-    tempDiv.style.top = '0';
-    document.body.appendChild(tempDiv);
+    waitForImages(preview, function() {
+      window.scrollTo(0, 0);
 
-    setTimeout(function() {
-      var opt = {
-        margin:       [10, 0, 10, 0],
-        filename:     'document_' + Date.now() + '.pdf',
-        image:        { type: 'jpeg', quality: 0.98 },
-        html2canvas:  { scale: 2, useCORS: true, scrollY: 0 },
-        jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
-      };
+      // 创建一个离屏但"在文档流内可见"的临时容器给 html2canvas 截图
+      // 关键：不能用 display:none / visibility:hidden / opacity:0 / 屏幕外负坐标
+      var tempDiv = document.createElement('div');
+      tempDiv.id = 'pdf-export-temp';
+      tempDiv.className = 'markdown-body';
+      tempDiv.innerHTML = preview.innerHTML;
 
-      html2pdf().set(opt).from(tempDiv).save().then(function() {
-        document.body.removeChild(tempDiv);
+      // A4 有效宽度对应 96dpi 像素：210mm = 793.7px → 用 794px 作为内容容器
+      tempDiv.style.position = 'absolute';
+      tempDiv.style.left = '0';
+      tempDiv.style.top = '0';
+      tempDiv.style.width = '794px';
+      tempDiv.style.padding = '0';
+      tempDiv.style.margin = '0';
+      tempDiv.style.boxSizing = 'border-box';
+      tempDiv.style.background = '#ffffff';
+      tempDiv.style.color = '#3d3226';
+      tempDiv.style.fontFamily = 'system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+      tempDiv.style.fontSize = '14px';
+      tempDiv.style.lineHeight = '1.6';
+      tempDiv.style.zIndex = '1';
+      tempDiv.style.overflow = 'visible';
+
+      document.body.appendChild(tempDiv);
+      // 强制重排，保证布局尺寸已确定
+      void tempDiv.offsetHeight;
+
+      var rect = tempDiv.getBoundingClientRect();
+      var totalHeight = Math.max(rect.height, tempDiv.scrollHeight);
+
+      html2canvas(tempDiv, {
+        scale: 2,                        // 2 倍清晰度
+        useCORS: true,
+        backgroundColor: '#ffffff',
+        logging: false,
+        scrollX: 0,
+        scrollY: 0,
+        windowWidth: 794,
+        windowHeight: totalHeight
+      }).then(function(canvas) {
+        // 移除临时容器
+        if (tempDiv.parentNode) document.body.removeChild(tempDiv);
+
+        // 用 jsPDF 分页
+        var jsPDF = window.jspdf.jsPDF;
+        var pdf = new jsPDF({
+          unit: 'mm',
+          format: 'a4',
+          orientation: 'portrait'
+        });
+
+        var pageWidth  = 210;
+        var pageHeight = 297;
+        var margin     = 10;              // 四周 10mm 边距
+        var innerWidth  = pageWidth - margin * 2;   // 190mm
+        var innerHeight = pageHeight - margin * 2;  // 277mm
+
+        // 换算关系：canvas 像素 → mm
+        // canvas.width 对应 innerWidth(mm)
+        var pxPerMm = canvas.width / innerWidth;
+        // 每页能放多少 canvas 像素高度
+        var pageHeightPx = innerHeight * pxPerMm;
+        var totalPages = Math.ceil(canvas.height / pageHeightPx);
+        if (totalPages < 1) totalPages = 1;
+
+        for (var i = 0; i < totalPages; i++) {
+          var srcY = i * pageHeightPx;
+          var srcH = Math.min(pageHeightPx, canvas.height - srcY);
+          if (srcH <= 0) break;
+
+          // 从整张 canvas 里裁出当前页对应的一块，画到一张临时 canvas 上
+          var pageCanvas = document.createElement('canvas');
+          pageCanvas.width = canvas.width;
+          pageCanvas.height = srcH;
+          var pctx = pageCanvas.getContext('2d');
+          pctx.fillStyle = '#ffffff';
+          pctx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
+          pctx.drawImage(canvas, 0, srcY, canvas.width, srcH, 0, 0, canvas.width, srcH);
+
+          var imgData = pageCanvas.toDataURL('image/jpeg', 0.95);
+          var drawH = srcH / pxPerMm;    // 当前页在 PDF 中的实际高度（mm）
+
+          if (i > 0) pdf.addPage();
+          pdf.addImage(imgData, 'JPEG', margin, margin, innerWidth, drawH);
+        }
+
+        var filename = 'document_' + Date.now() + '.pdf';
+        pdf.save(filename);
+
         btn.textContent = originalText;
         btn.disabled = false;
-        showToast('PDF 导出成功');
+        showToast('PDF 导出成功，共 ' + totalPages + ' 页');
       }).catch(function(err) {
         console.error(err);
-        document.body.removeChild(tempDiv);
+        if (tempDiv.parentNode) document.body.removeChild(tempDiv);
         btn.textContent = originalText;
         btn.disabled = false;
-        showToast('PDF 生成失败，请重试', true);
+        showToast('PDF 生成失败：' + (err && err.message ? err.message : err), true);
       });
-    }, 300);
+    });
   });
 
   // ================= 快捷键支持 =================
   document.addEventListener('keydown', function(e) {
-    // Ctrl+S 或 Cmd+S 保存导出
     if ((e.ctrlKey || e.metaKey) && e.key === 's') {
       e.preventDefault();
       document.getElementById('btn-export-md').click();
     }
-    // Tab 插入缩进
     if (e.target.tagName === 'TEXTAREA' && e.key === 'Tab') {
       e.preventDefault();
       var start = e.target.selectionStart;
