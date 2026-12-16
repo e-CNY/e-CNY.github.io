@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
 <script>window.IS_WASM_TOOL = false;</script>
@@ -7,7 +7,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>标记文档编辑器 - 工具站</title>
 <link rel="stylesheet" href="../../css/global.css">
-<!-- KaTeX 样式 -->
 <link rel="stylesheet" href="../../css/libs/katex.min.css">
 <link rel="stylesheet" href="../../css/markdown-tool.css">
 </head>
@@ -25,9 +24,7 @@
 </div>
 
 <main class="md-layout">
-  <!-- 顶部工具栏 -->
   <div class="md-toolbar">
-    <!-- 富文本快捷按钮 -->
     <div class="md-actions-group">
       <button class="md-icon-btn" data-action="bold" title="加粗">B</button>
       <button class="md-icon-btn" data-action="italic" title="斜体"><i>I</i></button>
@@ -43,7 +40,7 @@
       <button id="btn-clear" class="md-btn">🗑️ 清空</button>
       <button id="btn-toggle-view" class="md-btn" title="切换全屏预览">🖥️ 全屏预览</button>
     </div>
-    
+
     <div class="md-actions-group" style="margin-left: auto;">
       <button id="btn-export-md" class="md-btn" title="快捷键 Ctrl+S">.md</button>
       <button id="btn-export-html" class="md-btn">HTML</button>
@@ -51,8 +48,7 @@
       <button id="btn-export-pdf" class="md-btn primary">导出 PDF</button>
     </div>
   </div>
-  
-  <!-- 主体编辑区 -->
+
   <div class="md-container" id="md-container">
     <div class="md-col" id="col-editor">
       <div class="md-col-header">
@@ -73,10 +69,12 @@
 
 <div id="toast" class="toast"></div>
 
-<!-- 引入依赖库 -->
+<!-- 依赖库 -->
 <script src="../../js/libs/marked.min.js"></script>
 <script src="../../js/libs/katex.min.js"></script>
-<script src="../../js/libs/html2pdf.bundle.min.js"></script>
+<!-- PDF 导出：html2canvas 截图 + jsPDF 分页，代替 html2pdf -->
+<script src="../../js/libs/html2canvas.min.js"></script>
+<script src="../../js/libs/jspdf.umd.min.js"></script>
 <!-- 新增依赖 -->
 <script src="../../js/libs/purify.min.js"></script>
 <script src="../../js/libs/pizzip.min.js"></script>
