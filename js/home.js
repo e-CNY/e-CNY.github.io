@@ -1,12 +1,14 @@
-/* js/home.js —— 工具站首页（放第 3 位，归属趣味分类） */
+/* js/home.js —— 工具站首页（52 首屏 / 每次 52 加载更多 / 搜索高亮 / 最近使用） */
 (function () {
-  var tools = [
+  'use strict';
+
+  var TOOLS = [
     { name: '电子签名生成器', emoji: '✒️', desc: '1.画笔设置 画板底图 画板工具 智能裁切 导出保存图片 矢量图', href: 'tools/e-signature/index.html', category: '图像' },
     { name: '图片调色与滤镜', emoji: '🌅', desc: '2.上传图片 预设滤镜 旋转与翻转 光影色彩调整 特效叠加 导出', href: 'tools/image-filter/index.html', category: '图像' },
     { name: '成语词典查看器', emoji: '📔', desc: '3.前缀 包含 精确 模糊 正则搜索 随机成语接龙 抽卡 词库统计', href: 'tools/idiomDict/index.html', category: '文档' },
-    { name: '图片取色与配色', emoji: '🖍️', desc: '4.上传图片 取色模式 导出配色 图片微调  配色占比对比度 预览', href: 'tools/color-extractor/index.html', category: '图像' },
+    { name: '图片取色与配色', emoji: '🖍️', desc: '4.上传图片 取色模式 导出配色 图片微调 配色占比对比度 预览', href: 'tools/color-extractor/index.html', category: '图像' },
     { name: '照片处理与排版', emoji: '📸', desc: '5.加水印与换底色 智能抠图 裁剪旋转 证照排版打印 压缩转换', href: 'tools/watermark/index.html', category: '图像' },
-    { name: '梗图表情包生成', emoji: '😂', desc: '6.上传底图 一键模板 图片处理 梗图文字 文字样式  贴纸与标记', href: 'tools/meme-generator/index.html', category: '图像' },
+    { name: '梗图表情包生成', emoji: '😂', desc: '6.上传底图 一键模板 图片处理 梗图文字 文字样式 贴纸与标记', href: 'tools/meme-generator/index.html', category: '图像' },
     { name: '图片切图与拼接', emoji: '🧩', desc: '7.网格切图 长图拼接 网格拼图 导出多格式 画质调整 添加水印', href: 'tools/image-slicer/index.html', category: '图像' },
     { name: '图片处理全家桶', emoji: '🖼️', desc: '8.格式转换与压缩 EXIF查看与清除 图片转ASCII 上传图片设置', href: 'tools/image-toolbox/index.html', category: '图像' },
     { name: '图片编码互转器', emoji: '🖇️', desc: '9.图片Base64互转 纯Base64 字符串 Data URL 常用代码片段', href: 'tools/base64-image/index.html', category: '图像' },
@@ -59,9 +61,9 @@
     { name: '待办清单优先级', emoji: '✅', desc: '56.添加 搜索 手动排序 最新创建 按优先级 按到期日 导入导出', href: 'tools/todo/index.html', category: '生活' },
     { name: '习惯打卡热力图', emoji: '🔥', desc: '57.今日完成 当前最长连续 习惯总数 累计打卡 添加习惯 点打卡', href: 'tools/habit/index.html', category: '生活' },
     { name: '倒数日与纪念日', emoji: '📅', desc: '58.添加重要日子 事件名称 目标日期 类型 备注 添加事件 全部', href: 'tools/countdown/index.html', category: '生活' },
-    { name: '年龄人生计算器', emoji: '🎂', desc: '59.开始计算 下一个生日 人生进度条 人生周历 重要年龄里程碑 ', href: 'tools/age/index.html', category: '生活' },
+    { name: '年龄人生计算器', emoji: '🎂', desc: '59.开始计算 下一个生日 人生进度条 人生周历 重要年龄里程碑', href: 'tools/age/index.html', category: '生活' },
     { name: '平均绩点计算器', emoji: '🎓', desc: '60.评分制度 跨学期累计GPA 成绩分布 当前学期课程 目标反推', href: 'tools/gpa/index.html', category: '生活' },
-    { name: '贷款组合计算器', emoji: '🏦', desc: '61.类型 金额 年利率 期限 还款方式 公积金 快捷利率 提前还款  ', href: 'tools/loan/index.html', category: '生活' },
+    { name: '贷款组合计算器', emoji: '🏦', desc: '61.类型 金额 年利率 期限 还款方式 公积金 快捷利率 提前还款', href: 'tools/loan/index.html', category: '生活' },
     { name: '投资复利计算器', emoji: '💰', desc: '62.本金 定投 收益率 年限 频率 通胀率 管理费率 增长率 目标', href: 'tools/investment/index.html', category: '生活' },
     { name: '百分占比计算器', emoji: '💯', desc: '63.求结果 求百分比 变化率 折扣价 分账 增长率 税额 成本价', href: 'tools/percentage/index.html', category: '生活' },
     { name: '多城市时区转换', emoji: '🌍', desc: '64.世界时钟 时区转换 会议规划器 小时 显示秒 紧凑 相对时间', href: 'tools/world-clock/index.html', category: '生活' },
@@ -72,7 +74,7 @@
     { name: '时间日期工具箱', emoji: '🕒', desc: '69.时间戳 日期 多时区 世界时钟 时间分析 农历 年龄 计时器', href: 'tools/time-date-tool/index.html', category: '生活' },
     { name: '单位与进制转换', emoji: '⚖️', desc: '70.进制转换 单位换算 数字 字符编码 颜色URL Base64编解码', href: 'tools/unit-tool/index.html', category: '生活' },
     { name: '时间与计时工具', emoji: '⏱️', desc: '71.当前时间 久坐提醒 秒表 普通目标倒计时 番茄钟专注 统计', href: 'tools/sitting-reminder/index.html', category: '生活' },
-    { name: '计划任务解析器', emoji: '⏰', desc: '72.字段拆解 描述 未来执行时间 未来24小时分布 时间匹配测试 ', href: 'tools/cron-tool/index.html', category: '生活' },
+    { name: '计划任务解析器', emoji: '⏰', desc: '72.字段拆解 描述 未来执行时间 未来24小时分布 时间匹配测试', href: 'tools/cron-tool/index.html', category: '生活' },
     { name: '颜色处理工具箱', emoji: '🌈', desc: '73.颜色转换 对比度 色盲模拟 双色混合器 渐变色 配色 色阶', href: 'tools/color-tool/index.html', category: '设计' },
     { name: '样式特效生成器', emoji: '🎛️', desc: '74.圆角 渐变 毛玻璃 滤镜 变换 文本渐变 Flex Grid 按钮 滚动条', href: 'tools/css-tool/index.html', category: '设计' },
     { name: '动态特效生成器', emoji: '💫', desc: '75.原生CSS 动画 GSAP Anime 动效 搜索CSS动画 收藏 分享', href: 'tools/css-animation/index.html', category: '设计' },
@@ -83,7 +85,7 @@
     { name: '数据密码生成器', emoji: '🆔', desc: '80.ID&密钥 Mock数据 批量生成 安全密码 生成数据密码短语', href: 'tools/generator-tool/index.html', category: '数据' },
     { name: '随机数据工具箱', emoji: '🎲', desc: '81.随机数据 抽奖 骰子 文本占位 哈希编码 随机值 历史记录', href: 'tools/mock-tool/index.html', category: '数据' },
     { name: '码生成识别工具', emoji: '📱', desc: '82.生成和下载二维码 识别二维码和条形码 生成和下载条形码', href: 'tools/code-tool/index.html', category: '数据' },
-    { name: '外设与硬件测试', emoji: '⌨️', desc: '83.键盘 鼠标 屏幕坏点与漏光 麦克风 扬声器左右声道 摄像头 ', href: 'tools/hardware-test/index.html', category: '硬件' },
+    { name: '外设与硬件测试', emoji: '⌨️', desc: '83.键盘 鼠标 屏幕坏点与漏光 麦克风 扬声器左右声道 摄像头', href: 'tools/hardware-test/index.html', category: '硬件' },
     { name: '硬件串口调试器', emoji: '🔌', desc: '84.连接设置 波特率 数据 停止 校验位 流控 显示设置 快捷宏', href: 'tools/serial-tool/index.html', category: '硬件' },
     { name: '幸运抽奖大转盘', emoji: '🎡', desc: '85.抽奖名单 打乱顺序 去重 选项 快速抽取 历史记录 导出TXT', href: 'tools/wheel/index.html', category: '趣味' },
     { name: '全功能数学绘图', emoji: '📈', desc: '86.显函数 导数对比 参数方程 极坐标 隐函数 向量场 3D曲面', href: 'tools/math-plot/index.html', category: '趣味' },
@@ -91,6 +93,7 @@
     { name: '生辰历法计算器', emoji: '📆', desc: '88.排盘 易数 黄历宜忌 塔罗抽牌 八宅风水 星座本命 生肖年龄', href: 'tools/calculate/index.html', category: '趣味' }
   ];
 
+  /* ================= 路径处理 ================= */
   var basePath = window.location.pathname;
   if (basePath.endsWith('.html')) {
     basePath = basePath.substring(0, basePath.lastIndexOf('/') + 1);
@@ -99,109 +102,362 @@
   }
   if (window.location.protocol === 'file:') basePath = '';
 
+  function resolveHref(href) {
+    if (!href || href === '#') return 'javascript:void(0)';
+    if (/^(https?:|mailto:|javascript:)/i.test(href)) return href;
+    return basePath + href;
+  }
+
+  /* ================= 常量与状态 ================= */
+  var RECENT_KEY = 'home_recent_tools_v1';
+  var MAX_RECENT = 12;
+  var INITIAL_BATCH = 52;     // 首屏 52 个
+  var LOAD_STEP = 52;         // 每次加载最多 52 个
+  var SEARCH_DEBOUNCE = 120;
+
   var search = document.getElementById('search');
   var tabsEl = document.getElementById('tabs');
   var gridEl = document.getElementById('grid');
   var emptyEl = document.getElementById('empty');
+  var loadMoreBtn = document.getElementById('loadMore');
+  var recentSection = document.getElementById('recentSection');
+  var recentList = document.getElementById('recentList');
+  var recentClear = document.getElementById('recentClear');
+  var stickyEl = document.getElementById('homeSticky');
+
   var activeCat = 'all';
+  var query = '';
+  var shownCount = 0;
+  var recentListData = [];
 
-  var cats = ['all'];
-  tools.forEach(function (t) {
-    if (cats.indexOf(t.category) === -1) cats.push(t.category);
+  /* ================= 数据预处理 ================= */
+  var toolsIndexed = TOOLS.map(function (t, idx) {
+    var searchText = [
+      t.name,
+      t.desc,
+      t.category,
+      t.emoji
+    ].join(' ').toLowerCase();
+    return {
+      raw: t,
+      idx: idx,
+      nameLower: String(t.name || '').toLowerCase(),
+      searchText: searchText,
+      href: resolveHref(t.href)
+    };
   });
 
-  cats.forEach(function (c) {
-    var b = document.createElement('button');
-    b.textContent = c === 'all' ? '全部' : c;
-    b.dataset.cat = c;
-    if (c === 'all') b.classList.add('active');
-    tabsEl.appendChild(b);
-  });
+  /* ================= 最近使用 ================= */
+  function loadRecent() {
+    try {
+      var arr = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+      if (Array.isArray(arr)) recentListData = arr.filter(Boolean).slice(0, MAX_RECENT);
+    } catch (e) {
+      recentListData = [];
+    }
+  }
 
-  tools.forEach(function (t) {
+  function saveRecent() {
+    try {
+      localStorage.setItem(RECENT_KEY, JSON.stringify(recentListData.slice(0, MAX_RECENT)));
+    } catch (e) {}
+  }
+
+  function pushRecent(tool) {
+    if (!tool) return;
+    var href = tool.href;
+    recentListData = recentListData.filter(function (item) {
+      return item.href !== href;
+    });
+    recentListData.unshift({
+      name: tool.name,
+      emoji: tool.emoji,
+      href: href,
+      category: tool.category
+    });
+    if (recentListData.length > MAX_RECENT) {
+      recentListData.length = MAX_RECENT;
+    }
+    saveRecent();
+    renderRecent();
+  }
+
+  function renderRecent() {
+    if (!recentSection || !recentList) return;
+    if (!recentListData.length) {
+      recentSection.hidden = true;
+      recentList.innerHTML = '';
+      return;
+    }
+    recentSection.hidden = false;
+    recentList.innerHTML = recentListData.map(function (t) {
+      return '<a class="recent-chip" href="' + escapeAttr(t.href) + '">' +
+        '<span class="emoji">' + escapeHtml(t.emoji) + '</span>' +
+        '<span class="name">' + escapeHtml(t.name) + '</span>' +
+        '</a>';
+    }).join('');
+  }
+
+  if (recentClear) {
+    recentClear.addEventListener('click', function () {
+      recentListData = [];
+      saveRecent();
+      renderRecent();
+    });
+  }
+
+  /* ================= 分类 Tabs ================= */
+  function buildTabs() {
+    var catCount = { all: TOOLS.length };
+    TOOLS.forEach(function (t) {
+      var c = t.category || '其他';
+      catCount[c] = (catCount[c] || 0) + 1;
+    });
+
+    var cats = ['all'];
+    TOOLS.forEach(function (t) {
+      var c = t.category || '其他';
+      if (cats.indexOf(c) === -1) cats.push(c);
+    });
+
+    tabsEl.innerHTML = cats.map(function (c) {
+      var label = c === 'all' ? '全部' : c;
+      var active = c === activeCat ? ' active' : '';
+      return '<button type="button" class="' + active.trim() + '" data-cat="' + escapeAttr(c) + '">' +
+        escapeHtml(label) + '<span class="count">' + (catCount[c] || 0) + '</span>' +
+        '</button>';
+    }).join('');
+  }
+
+  /* ================= 卡片生成 ================= */
+  function buildCardEl(tool) {
     var a = document.createElement('a');
     a.className = 'card';
-    if (t.href === '#') {
-      a.href = 'javascript:void(0)';
-      a.addEventListener('click', function(e) {
+    a.href = tool.href;
+    a.dataset.cat = tool.category || '其他';
+    a.dataset.search = tool.searchText;
+    a.dataset.idx = String(tool.idx);
+
+    if (tool.href === 'javascript:void(0)') {
+      a.addEventListener('click', function (e) {
         e.preventDefault();
         alert('🚧 该工具正在开发中，敬请期待！');
       });
-    } else {
-      a.href = basePath + t.href;
     }
-    a.dataset.cat = t.category;
-    a.dataset.search = (String(t.name) + ' ' + String(t.desc)).toLowerCase();
-    a.innerHTML =
-      '<span class="emoji"></span>' +
-      '<span class="name"></span>' +
-      '<span class="desc"></span>';
-    a.querySelector('.emoji').textContent = t.emoji;
-    a.querySelector('.name').textContent = t.name;
-    a.querySelector('.desc').textContent = t.desc;
-    gridEl.appendChild(a);
-  });
 
-  var cards = Array.prototype.slice.call(gridEl.children);
-  var tabButtons = Array.prototype.slice.call(tabsEl.children);
+    var emojiEl = document.createElement('span');
+    emojiEl.className = 'emoji';
+    emojiEl.textContent = tool.raw.emoji;
 
-  function apply() {
-    var raw = search.value.trim();
-    var q = raw.toLowerCase();
-    var visible = 0;
+    var nameEl = document.createElement('span');
+    nameEl.className = 'name';
+    nameEl.textContent = tool.raw.name;
 
-    cards.forEach(function (card) {
-      var matchCat = activeCat === 'all' || card.dataset.cat === activeCat;
-      var matchText = !q || card.dataset.search.indexOf(q) !== -1;
-      var show = matchCat && matchText;
+    var descEl = document.createElement('span');
+    descEl.className = 'desc';
+    descEl.textContent = tool.raw.desc;
 
-      if (show) {
-        card.hidden = false;
-        card.style.display = 'flex';
-        visible++;
-      } else {
-        card.hidden = true;
-        card.style.display = 'none';
+    a.appendChild(emojiEl);
+    a.appendChild(nameEl);
+    a.appendChild(descEl);
+
+    a.addEventListener('click', function () {
+      if (tool.href !== 'javascript:void(0)') {
+        pushRecent({
+          name: tool.raw.name,
+          emoji: tool.raw.emoji,
+          href: tool.href,
+          category: tool.raw.category
+        });
       }
     });
 
-    if (visible === 0) {
-      emptyEl.textContent = q ? '没有找到包含「' + raw + '」的工具' : '当前分类下没有工具';
+    return a;
+  }
+
+  /* ================= 搜索与筛选 ================= */
+  function applyFilterAndSort() {
+    var q = query.trim().toLowerCase();
+
+    var list = toolsIndexed.filter(function (tool) {
+      if (activeCat !== 'all' && (tool.raw.category || '其他') !== activeCat) {
+        return false;
+      }
+      if (!q) return true;
+      return tool.searchText.indexOf(q) !== -1;
+    });
+
+    if (q) {
+      list.sort(function (a, b) {
+        var aNameIdx = a.nameLower.indexOf(q);
+        var bNameIdx = b.nameLower.indexOf(q);
+        var aScore = 3;
+        var bScore = 3;
+        if (a.nameLower === q) aScore = 0;
+        else if (aNameIdx === 0) aScore = 1;
+        else if (aNameIdx > 0) aScore = 2;
+
+        if (b.nameLower === q) bScore = 0;
+        else if (bNameIdx === 0) bScore = 1;
+        else if (bNameIdx > 0) bScore = 2;
+
+        if (aScore !== bScore) return aScore - bScore;
+        return a.idx - b.idx;
+      });
+    } else {
+      list.sort(function (a, b) { return a.idx - b.idx; });
+    }
+
+    return list;
+  }
+
+  function highlight(text, q) {
+    if (!q) return escapeHtml(text);
+    var lower = String(text).toLowerCase();
+    var ql = q.toLowerCase();
+    var idx = lower.indexOf(ql);
+    if (idx === -1) return escapeHtml(text);
+    var before = text.slice(0, idx);
+    var hit = text.slice(idx, idx + q.length);
+    var after = text.slice(idx + q.length);
+    return escapeHtml(before) + '<mark>' + escapeHtml(hit) + '</mark>' + escapeHtml(after);
+  }
+
+  /* ================= 列表渲染（52 分块） ================= */
+  function renderList(reset) {
+    var list = applyFilterAndSort();
+
+    if (reset) {
+      gridEl.innerHTML = '';
+      shownCount = 0;
+    }
+
+    var batch = reset ? INITIAL_BATCH : LOAD_STEP;
+    var start = shownCount;
+    var end = Math.min(list.length, start + batch);
+
+    if (end > start) {
+      var frag = document.createDocumentFragment();
+      for (var i = start; i < end; i++) {
+        var tool = list[i];
+        var card = buildCardEl(tool);
+        if (query) {
+          card.querySelector('.name').innerHTML = highlight(tool.raw.name, query);
+          card.querySelector('.desc').innerHTML = highlight(tool.raw.desc, query);
+        }
+        frag.appendChild(card);
+      }
+      gridEl.appendChild(frag);
+      shownCount = end;
+    }
+
+    // 加载更多按钮
+    if (shownCount < list.length) {
+      loadMoreBtn.hidden = false;
+      var remain = list.length - shownCount;
+      loadMoreBtn.textContent = '加载更多（剩余 ' + remain + ' 个）';
+    } else {
+      loadMoreBtn.hidden = true;
+    }
+
+    // 空状态
+    if (list.length === 0) {
       emptyEl.hidden = false;
+      emptyEl.textContent = query
+        ? '没有找到包含「' + query + '」的工具'
+        : '当前分类下没有工具';
     } else {
       emptyEl.hidden = true;
     }
   }
 
+  /* ================= 事件绑定 ================= */
+  var searchTimer = null;
   var composing = false;
+
   search.addEventListener('compositionstart', function () { composing = true; });
   search.addEventListener('compositionend', function () {
     composing = false;
-    apply();
+    triggerSearch();
   });
   search.addEventListener('input', function () {
-    if (!composing) apply();
+    if (!composing) triggerSearch();
   });
 
+  function triggerSearch() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(function () {
+      query = search.value.trim();
+      renderList(true);
+    }, SEARCH_DEBOUNCE);
+  }
+
+  tabsEl.addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-cat]');
+    if (!btn) return;
+    Array.prototype.forEach.call(tabsEl.children, function (b) {
+      b.classList.toggle('active', b === btn);
+    });
+    activeCat = btn.dataset.cat;
+    renderList(true);
+  });
+
+  loadMoreBtn.addEventListener('click', function () {
+    renderList(false);
+  });
+
+  // 吸顶阴影
+  if (stickyEl) {
+    var onScroll = function () {
+      var rect = stickyEl.getBoundingClientRect();
+      stickyEl.classList.toggle('stuck', rect.top <= 0);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+  }
+
+  // 快捷键
   document.addEventListener('keydown', function (e) {
     if (e.key === '/' && document.activeElement !== search) {
       e.preventDefault();
       search.focus();
-    }
-    if (e.key === 'Escape' && document.activeElement === search) {
+      search.select();
+    } else if (e.key === 'Escape' && document.activeElement === search) {
       search.value = '';
-      apply();
+      query = '';
+      renderList(true);
+    } else if (e.key === 'Enter' && document.activeElement === search) {
+      var list = applyFilterAndSort();
+      if (list.length > 0) {
+        e.preventDefault();
+        var first = list[0];
+        pushRecent({
+          name: first.raw.name,
+          emoji: first.raw.emoji,
+          href: first.href,
+          category: first.raw.category
+        });
+        window.location.href = first.href;
+      }
     }
   });
 
-  tabButtons.forEach(function (tab) {
-    tab.addEventListener('click', function () {
-      tabButtons.forEach(function (t) { t.classList.remove('active'); });
-      tab.classList.add('active');
-      activeCat = tab.dataset.cat;
-      apply();
-    });
-  });
+  /* ================= 辅助：转义 ================= */
+  function escapeHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+  function escapeAttr(s) {
+    return escapeHtml(s).replace(/\n/g, ' ');
+  }
 
-  apply();
+  /* ================= 初始化 ================= */
+  loadRecent();
+  renderRecent();
+  buildTabs();
+  renderList(true);
 })();

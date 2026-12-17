@@ -5,19 +5,44 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>工具站</title>
 <link rel="stylesheet" href="css/global.css">
+<link rel="stylesheet" href="css/theme.css">
 <link rel="stylesheet" href="css/home.css">
 </head>
 <body>
-<main class="home">
+<header class="home-topbar">
   <h1>🧰 工具站</h1>
-  <div class="search-wrap">
-    <span class="search-icon" aria-hidden="true">🔍</span>
-    <input id="search" type="search" placeholder="搜索工具…（本地运行，不上传服务器）" autocomplete="off">
+  <div class="theme-actions">
+    <button class="cs-icon-btn" id="btn-theme" type="button" title="切换主题"></button>
   </div>
-  <nav class="tabs" id="tabs" aria-label="分类"></nav>
-  <section id="grid" class="grid"></section>
-  <p id="empty" hidden>没有找到匹配的工具</p>
+</header>
+
+<main class="home">
+  <div class="home-sticky" id="homeSticky">
+    <div class="search-wrap">
+      <span class="search-icon" aria-hidden="true">🔍</span>
+      <input id="search" type="search" placeholder="搜索工具名 / 描述 / 分类…（本地运行，不上传服务器）" autocomplete="off">
+    </div>
+    <nav class="tabs" id="tabs" aria-label="分类"></nav>
+  </div>
+
+  <section class="recent-section" id="recentSection" hidden>
+    <div class="recent-head">
+      <span>🕘 最近使用</span>
+      <button class="recent-clear" id="recentClear" type="button">清空</button>
+    </div>
+    <div class="recent-list" id="recentList"></div>
+  </section>
+
+  <section id="grid" class="grid" aria-live="polite"></section>
+
+  <div class="load-more-wrap">
+    <button id="loadMore" class="load-more-btn" type="button" hidden>加载更多工具</button>
+  </div>
+
+  <p id="empty" class="empty" hidden>没有找到匹配的工具</p>
 </main>
+
+<script src="js/theme.js"></script>
 <script src="js/home.js" defer></script>
 </body>
 </html>
