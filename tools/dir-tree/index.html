@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>目录树生成工具 - 工具站</title>
+<link rel="stylesheet" href="../../css/global.css">
+<link rel="stylesheet" href="../../css/dir-tree.css">
+</head>
+<body>
+
+<div class="tool-page-header theme-header" data-hdr-styled="1" style="position:static!important;display:block!important;padding:8px 16px!important;margin:0 0 8px 0!important;min-height:0!important;text-align:left!important;box-sizing:border-box!important;">
+<!-- __THEME_INJECT_BEGIN__ -->
+<link rel="stylesheet" href="../../css/theme.css">
+<div class="theme-actions" data-act-styled="1" style="position:static!important;top:auto!important;left:auto!important;right:auto!important;z-index:auto!important;width:100%!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:8px 16px!important;margin:0!important;min-height:32px!important;box-sizing:border-box!important;">
+    <a class="cs-icon-btn" id="btn-back-home" href="../../index.html" title="返回首页" aria-label="返回首页" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:15px!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;">↩️</a>
+    <button class="cs-icon-btn" id="btn-theme" type="button" title="切换主题" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:0!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;"></button>
+  </div>
+<script src="../../js/theme.js"></script>
+<!-- __THEME_INJECT_END__ -->
+</div>
+
+<main class="dt-wrap">
+
+  <aside class="dt-panel">
+    <h1 class="dt-title">🌳 目录树生成</h1>
+    <p class="dt-sub">缩进文本 / 路径列表 / 文件夹导入 → 一键转目录树</p>
+
+    <div class="dt-section">
+      <label class="dt-label">解析模式</label>
+      <div class="dt-radio-group">
+        <label class="dt-radio"><input type="radio" name="dt-parse" id="dt-parse-indent" value="indent" checked> 缩进文本</label>
+        <label class="dt-radio"><input type="radio" name="dt-parse" id="dt-parse-path" value="path"> 路径列表</label>
+      </div>
+    </div>
+
+    <div class="dt-section">
+      <label class="dt-label">输出风格</label>
+      <select id="dt-style" class="dt-select">
+        <option value="standard" selected>标准树 ├─ └─</option>
+        <option value="ascii">ASCII 树 +-- </option>
+        <option value="markdown">Markdown 列表</option>
+        <option value="emoji">Emoji 树 📁 📄</option>
+        <option value="plain">纯缩进（2空格）</option>
+        <option value="json">JSON 结构</option>
+      </select>
+    </div>
+
+    <div class="dt-section">
+      <label class="dt-label">排序方式</label>
+      <select id="dt-sort" class="dt-select">
+        <option value="none" selected>不排序（保持原样）</option>
+        <option value="name-asc">名称升序</option>
+        <option value="name-desc">名称降序</option>
+        <option value="folder-first">文件夹优先</option>
+        <option value="file-first">文件优先</option>
+        <option value="size-desc">大小降序</option>
+        <option value="size-asc">大小升序</option>
+      </select>
+    </div>
+
+    <div class="dt-section">
+      <label class="dt-label">最大深度（0 = 不限）</label>
+      <input type="number" id="dt-max-depth" class="dt-input" min="0" max="99" value="0">
+    </div>
+
+    <div class="dt-section">
+      <label class="dt-label">根目录名</label>
+      <div class="dt-root-row">
+        <input type="checkbox" id="dt-show-root-name" checked>
+        <span>显示</span>
+        <input type="text" id="dt-root-name" class="dt-input" value="." placeholder="根目录名">
+      </div>
+    </div>
+
+    <div class="dt-section dt-checks">
+      <label class="dt-check"><input type="checkbox" id="dt-hide-hidden"> 隐藏隐藏文件（.开头）</label>
+      <label class="dt-check"><input type="checkbox" id="dt-hide-empty"> 隐藏空文件夹</label>
+      <label class="dt-check"><input type="checkbox" id="dt-trailing-slash" checked> 文件夹末尾加 /</label>
+      <label class="dt-check"><input type="checkbox" id="dt-show-size"> 显示文件大小</label>
+      <label class="dt-check"><input type="checkbox" id="dt-show-stats" checked> 显示统计信息</label>
+    </div>
+
+    <div class="dt-btn-row">
+      <button id="dt-generate" class="dt-btn primary">✨ 生成</button>
+      <button id="dt-copy" class="dt-btn">📋 复制</button>
+    </div>
+    <div class="dt-btn-row">
+      <button id="dt-download-txt" class="dt-btn">⬇️ 下载 .txt</button>
+      <button id="dt-download-json" class="dt-btn">⬇️ 下载 .json</button>
+    </div>
+    <div class="dt-btn-row">
+      <button id="dt-copy-md" class="dt-btn">📝 复制 Markdown</button>
+    </div>
+    <div class="dt-btn-row">
+      <button id="dt-sample" class="dt-btn ghost">示例</button>
+      <button id="dt-clear" class="dt-btn ghost">清空</button>
+    </div>
+
+    <div class="dt-stats" id="dt-stats">未生成</div>
+  </aside>
+
+  <section class="dt-main">
+    <div class="dt-tabs">
+      <button class="dt-tab active" data-pane="input">输入</button>
+      <button class="dt-tab" data-pane="output">输出</button>
+    </div>
+
+    <div class="dt-pane active" id="dt-pane-input">
+      <div class="dt-input-toolbar">
+        <button id="dt-folder-btn" class="dt-tool-btn">📁 选择文件夹</button>
+        <input type="file" id="dt-folder-input" webkitdirectory multiple hidden>
+        <span class="dt-hint">或拖入 .txt 文件</span>
+      </div>
+      <textarea id="dt-input" spellcheck="false" placeholder="缩进模式示例：&#10;myproject&#10;  src&#10;    index.js&#10;    utils&#10;      helper.js&#10;  README.md&#10;&#10;路径模式示例：&#10;myproject/src/index.js&#10;myproject/src/utils/helper.js&#10;myproject/README.md"></textarea>
+    </div>
+
+    <div class="dt-pane" id="dt-pane-output">
+      <pre id="dt-output" class="dt-output"></pre>
+    </div>
+  </section>
+
+</main>
+
+<div class="dt-toast" id="dt-toast"></div>
+
+<script src="../../js/dir-tree.js"></script>
+<script src="../../js/traffic-guard.js"></script>
+</body>
+</html>

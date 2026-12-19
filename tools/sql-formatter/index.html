@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数据库格式美化 - 工具站</title>
+<link rel="stylesheet" href="../../css/global.css">
+<link rel="stylesheet" href="../../css/sql-formatter.css">
+</head>
+<body>
+
+<div class="tool-page-header theme-header" data-hdr-styled="1" style="position:static!important;display:block!important;padding:8px 16px!important;margin:0 0 8px 0!important;min-height:0!important;text-align:left!important;box-sizing:border-box!important;">
+<!-- __THEME_INJECT_BEGIN__ -->
+<link rel="stylesheet" href="../../css/theme.css">
+<div class="theme-actions" data-act-styled="1" style="position:static!important;top:auto!important;left:auto!important;right:auto!important;z-index:auto!important;width:100%!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:8px 16px!important;margin:0!important;min-height:32px!important;box-sizing:border-box!important;">
+    <a class="cs-icon-btn" id="btn-back-home" href="../../index.html" title="返回首页" aria-label="返回首页" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:15px!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;">↩️</a>
+    <button class="cs-icon-btn" id="btn-theme" type="button" title="切换主题" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:0!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;"></button>
+  </div>
+<script src="../../js/theme.js"></script>
+<!-- __THEME_INJECT_END__ -->
+</div>
+
+<main class="sf-wrap">
+
+  <aside class="sf-panel">
+    <h1 class="sf-title">🗃️ SQL 格式化</h1>
+    <p class="sf-sub">粘贴或拖入 SQL，一键美化 / 压缩</p>
+
+    <div class="sf-section">
+      <label class="sf-label">数据库方言</label>
+      <select id="sf-dialect" class="sf-select">
+        <option value="sql">标准 SQL</option>
+        <option value="mysql">MySQL</option>
+        <option value="postgresql">PostgreSQL</option>
+        <option value="sqlite">SQLite</option>
+        <option value="plsql">Oracle (PL/SQL)</option>
+        <option value="transactsql">SQL Server (T-SQL)</option>
+        <option value="bigquery">BigQuery</option>
+        <option value="mariadb">MariaDB</option>
+        <option value="spark">Spark SQL</option>
+        <option value="snowflake">Snowflake</option>
+        <option value="redshift">Redshift</option>
+        <option value="trino">Trino / Presto</option>
+        <option value="clickhouse">ClickHouse</option>
+      </select>
+    </div>
+
+    <div class="sf-section">
+      <label class="sf-label">关键字大小写</label>
+      <div class="sf-radio-group">
+        <label class="sf-radio"><input type="radio" name="sf-case" value="upper" checked> 大写</label>
+        <label class="sf-radio"><input type="radio" name="sf-case" value="lower"> 小写</label>
+        <label class="sf-radio"><input type="radio" name="sf-case" value="preserve"> 保持原样</label>
+      </div>
+    </div>
+
+    <div class="sf-section">
+      <label class="sf-label">缩进宽度</label>
+      <select id="sf-tab-width" class="sf-select">
+        <option value="2" selected>2 空格</option>
+        <option value="4">4 空格</option>
+        <option value="8">8 空格</option>
+      </select>
+    </div>
+
+    <div class="sf-section">
+      <label class="sf-label">查询之间空行</label>
+      <select id="sf-lines-between" class="sf-select">
+        <option value="1">1 行</option>
+        <option value="2" selected>2 行</option>
+        <option value="3">3 行</option>
+      </select>
+    </div>
+
+    <div class="sf-section">
+      <label class="sf-label">每行最大宽度</label>
+      <input type="range" id="sf-expression-width" min="20" max="120" value="50" step="5">
+      <span id="sf-expression-width-val" class="sf-range-val">50</span>
+    </div>
+
+    <div class="sf-section sf-checks">
+      <label class="sf-check"><input type="checkbox" id="sf-keyword-newline" checked> 关键字单独换行</label>
+      <label class="sf-check"><input type="checkbox" id="sf-comma-newline"> 逗号后换行</label>
+      <label class="sf-check"><input type="checkbox" id="sf-operator-newline"> 运算符前换行</label>
+      <label class="sf-check"><input type="checkbox" id="sf-logical-newline" checked> AND/OR 前换行</label>
+      <label class="sf-check"><input type="checkbox" id="sf-preserve-blank"> 保留空行</label>
+    </div>
+
+    <div class="sf-btn-row">
+      <button id="sf-format" class="sf-btn primary">✨ 格式化</button>
+      <button id="sf-compress" class="sf-btn">压缩</button>
+    </div>
+    <div class="sf-btn-row">
+      <button id="sf-copy" class="sf-btn">📋 复制结果</button>
+      <button id="sf-download" class="sf-btn">⬇️ 下载 .sql</button>
+    </div>
+    <div class="sf-btn-row">
+      <button id="sf-undo" class="sf-btn" disabled>↩️ 撤销</button>
+      <button id="sf-redo" class="sf-btn" disabled>↪️ 重做</button>
+    </div>
+    <div class="sf-btn-row">
+      <button id="sf-sample" class="sf-btn ghost">载入示例</button>
+      <button id="sf-clear" class="sf-btn ghost">清空</button>
+    </div>
+
+    <div class="sf-stats" id="sf-stats">行数 0 · 字符 0 · 词数 0</div>
+  </aside>
+
+  <section class="sf-main">
+    <div class="sf-tabs">
+      <button class="sf-tab active" data-pane="input">输入</button>
+      <button class="sf-tab" data-pane="output">输出</button>
+    </div>
+
+    <div class="sf-pane active" id="sf-pane-input">
+      <textarea id="sf-input" spellcheck="false"
+        placeholder="粘贴 SQL，或把 .sql 文件拖到这里…&#10;&#10;快捷键：Ctrl+Enter 格式化 / Ctrl+Shift+C 压缩 / Ctrl+S 下载"></textarea>
+      <div class="sf-file-hint" id="sf-file-hint">支持拖入 .sql 文件</div>
+    </div>
+
+    <div class="sf-pane" id="sf-pane-output">
+      <pre id="sf-output" class="sf-output"></pre>
+      <div class="sf-output-meta" id="sf-output-meta"></div>
+    </div>
+  </section>
+
+</main>
+
+<div class="sf-toast" id="sf-toast"></div>
+
+<script src="../../js/libs/sql-formatter.min.js"></script>
+<script src="../../js/sql-formatter.js"></script>
+<script src="../../js/traffic-guard.js"></script>
+</body>
+</html>

@@ -90,7 +90,11 @@
     { name: '幸运抽奖大转盘', emoji: '🎡', desc: '85.抽奖名单 打乱顺序 去重 选项 快速抽取 历史记录 导出TXT', href: 'tools/wheel/index.html', category: '趣味' },
     { name: '全功能数学绘图', emoji: '📈', desc: '86.显函数 导数对比 参数方程 极坐标 隐函数 向量场 3D曲面', href: 'tools/math-plot/index.html', category: '趣味' },
     { name: '图标符号表情库', emoji: '🔣', desc: '87.表情 人物 动物 食物 活动 旅行 物品 符号 旗帜 开发 颜文字', href: 'tools/icon-tool/index.html', category: '趣味' },
-    { name: '生辰历法计算器', emoji: '📆', desc: '88.排盘 易数 黄历宜忌 塔罗抽牌 八宅风水 星座本命 生肖年龄', href: 'tools/calculate/index.html', category: '趣味' }
+    { name: '生辰历法计算器', emoji: '📆', desc: '88.排盘 易数 黄历宜忌 塔罗抽牌 八宅风水 星座本命 生肖年龄', href: 'tools/calculate/index.html', category: '趣味' },
+    { name: '数据库格式美化', emoji: '🗃️', desc: '89.多方言 关键字大小写 缩进 换行 压缩 复制 下载 撤销重做', href: 'tools/sql-formatter/index.html', category: '开发' },
+    { name: '特殊文本生成器', emoji: '✨', desc: '90.花体字 粗斜体 装饰边框 全角半角 一键复制 实时生成', href: 'tools/fancy-text/index.html', category: '文档' },
+    { name: '目录树生成工具', emoji: '🌳', desc: '91.目录树 缩进解析 文件夹导入 多风格 一键复制 导出下载', href: 'tools/dir-tree/index.html', category: '开发' },
+    { name: '坐标距离计算器', emoji: '🧭', desc: '92.经纬距离 方位角 坐标系转换 面积计算 批量处理 导出', href: 'tools/geo-distance/index.html', category: '生活' }
   ];
 
   /* ================= 路径处理 ================= */

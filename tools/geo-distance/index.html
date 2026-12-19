@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>坐标距离计算器 - 工具站</title>
+<link rel="stylesheet" href="../../css/global.css">
+<link rel="stylesheet" href="../../css/geo-distance.css">
+</head>
+<body>
+
+<div class="tool-page-header theme-header" data-hdr-styled="1" style="position:static!important;display:block!important;padding:8px 16px!important;margin:0 0 8px 0!important;min-height:0!important;text-align:left!important;box-sizing:border-box!important;">
+<!-- __THEME_INJECT_BEGIN__ -->
+<link rel="stylesheet" href="../../css/theme.css">
+<div class="theme-actions" data-act-styled="1" style="position:static!important;top:auto!important;left:auto!important;right:auto!important;z-index:auto!important;width:100%!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:8px 16px!important;margin:0!important;min-height:32px!important;box-sizing:border-box!important;">
+    <a class="cs-icon-btn" id="btn-back-home" href="../../index.html" title="返回首页" aria-label="返回首页" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:15px!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;">↩️</a>
+    <button class="cs-icon-btn" id="btn-theme" type="button" title="切换主题" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:0!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;"></button>
+  </div>
+<script src="../../js/theme.js"></script>
+<!-- __THEME_INJECT_END__ -->
+</div>
+
+<main class="gd-wrap">
+
+  <aside class="gd-panel">
+    <h1 class="gd-title">🧭 坐标距离</h1>
+    <p class="gd-sub">经纬度计算 · 方位角 · 坐标转换 · 面积</p>
+
+    <div class="gd-section">
+      <label class="gd-label">计算模式</label>
+      <div class="gd-modes">
+        <button class="gd-mode active" data-mode="two-point">📏 两点距离</button>
+        <button class="gd-mode" data-mode="multi-point">🛤️ 多点路径</button>
+        <button class="gd-mode" data-mode="polygon">📐 多边形面积</button>
+        <button class="gd-mode" data-mode="convert">🔄 坐标系转换</button>
+        <button class="gd-mode" data-mode="batch">📊 批量 CSV</button>
+      </div>
+    </div>
+
+    <div class="gd-section">
+      <label class="gd-label">距离算法</label>
+      <select id="gd-algo" class="gd-select">
+        <option value="haversine" selected>Haversine（大圆）</option>
+        <option value="vincenty">Vincenty（椭球面，最准）</option>
+        <option value="sphere">球面（平均半径）</option>
+        <option value="euclidean">欧几里得（近似）</option>
+      </select>
+    </div>
+
+    <div class="gd-section">
+      <label class="gd-label">距离单位</label>
+      <select id="gd-unit" class="gd-select">
+        <option value="km" selected>公里 km</option>
+        <option value="m">米 m</option>
+        <option value="mi">英里 mi</option>
+        <option value="nmi">海里 nmi</option>
+        <option value="ft">英尺 ft</option>
+      </select>
+    </div>
+
+    <div class="gd-section">
+      <label class="gd-label">小数精度 <span id="gd-precision-val" class="gd-range-val">3</span></label>
+      <input type="range" id="gd-precision" min="0" max="6" value="3" step="1">
+    </div>
+
+    <div class="gd-section">
+      <label class="gd-label">城市预设（填入点）</label>
+      <div class="gd-city-row">
+        <select id="gd-city-from" class="gd-select">
+          <option value="">起点城市…</option>
+        </select>
+        <select id="gd-city-to" class="gd-select">
+          <option value="">终点城市…</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="gd-btn-row">
+      <button id="gd-calc" class="gd-btn primary">✨ 计算</button>
+      <button id="gd-copy" class="gd-btn">📋 复制结果</button>
+    </div>
+    <div class="gd-btn-row">
+      <button id="gd-download-json" class="gd-btn">⬇️ JSON</button>
+      <button id="gd-download-csv" class="gd-btn">⬇️ CSV</button>
+    </div>
+    <div class="gd-btn-row">
+      <button id="gd-sample" class="gd-btn ghost">示例</button>
+      <button id="gd-clear" class="gd-btn ghost">清空</button>
+    </div>
+
+    <div class="gd-section gd-history-section">
+      <div class="gd-history-head">
+        <span class="gd-label">🕘 历史记录</span>
+        <button id="gd-history-clear" class="gd-history-clear" title="清空历史">清空</button>
+      </div>
+      <div id="gd-history" class="gd-history"></div>
+    </div>
+
+    <div class="gd-stats" id="gd-stats">等待输入</div>
+  </aside>
+
+  <section class="gd-main">
+
+    <!-- 模式 1：两点距离 -->
+    <div class="gd-pane active" data-pane="two-point">
+      <h2 class="gd-pane-title">📏 两点距离与方位角</h2>
+      <div class="gd-form-grid">
+        <div class="gd-form-row">
+          <label class="gd-form-label">起点纬度 (Lat)</label>
+          <input type="text" id="gd-lat1" class="gd-input" placeholder="31.2304（DD）或 31°13′49″N（DMS）">
+        </div>
+        <div class="gd-form-row">
+          <label class="gd-form-label">起点经度 (Lng)</label>
+          <input type="text" id="gd-lng1" class="gd-input" placeholder="121.4737 或 121°28′25″E">
+        </div>
+        <div class="gd-form-row">
+          <label class="gd-form-label">终点纬度 (Lat)</label>
+          <input type="text" id="gd-lat2" class="gd-input" placeholder="39.9042">
+        </div>
+        <div class="gd-form-row">
+          <label class="gd-form-label">终点经度 (Lng)</label>
+          <input type="text" id="gd-lng2" class="gd-input" placeholder="116.4074">
+        </div>
+      </div>
+      <div class="gd-result" id="gd-result-two-point">
+        <div class="gd-result-empty">填入坐标后点"计算"</div>
+      </div>
+    </div>
+
+    <!-- 模式 2：多点路径 -->
+    <div class="gd-pane" data-pane="multi-point">
+      <h2 class="gd-pane-title">🛤️ 多点路径总距离</h2>
+      <p class="gd-hint-text">每行一个点，格式：<code>纬度,经度</code>（支持 DD 和 DMS）</p>
+      <textarea id="gd-mp-input" class="gd-textarea" spellcheck="false" placeholder="31.2304,121.4737&#10;39.9042,116.4074&#10;23.1291,113.2644"></textarea>
+      <div class="gd-result" id="gd-result-multi-point">
+        <div class="gd-result-empty">输入点列表后点"计算"</div>
+      </div>
+    </div>
+
+    <!-- 模式 3：多边形面积 -->
+    <div class="gd-pane" data-pane="polygon">
+      <h2 class="gd-pane-title">📐 球面多边形面积</h2>
+      <p class="gd-hint-text">每行一个顶点，格式：<code>纬度,经度</code>。按顺序连接，最后一点自动连回起点。</p>
+      <textarea id="gd-pg-input" class="gd-textarea" spellcheck="false" placeholder="30.2741,120.1551&#10;30.2741,120.1901&#10;30.2541,120.1901&#10;30.2541,120.1551"></textarea>
+      <div class="gd-result" id="gd-result-polygon">
+        <div class="gd-result-empty">输入顶点后点"计算"</div>
+      </div>
+    </div>
+
+    <!-- 模式 4：坐标系转换 -->
+    <div class="gd-pane" data-pane="convert">
+      <h2 class="gd-pane-title">🔄 坐标系转换</h2>
+      <div class="gd-form-grid">
+        <div class="gd-form-row">
+          <label class="gd-form-label">纬度 (Lat)</label>
+          <input type="text" id="gd-cv-lat" class="gd-input" placeholder="39.9042">
+        </div>
+        <div class="gd-form-row">
+          <label class="gd-form-label">经度 (Lng)</label>
+          <input type="text" id="gd-cv-lng" class="gd-input" placeholder="116.4074">
+        </div>
+        <div class="gd-form-row">
+          <label class="gd-form-label">源坐标系</label>
+          <select id="gd-cv-from" class="gd-select">
+            <option value="wgs84" selected>WGS84（GPS 标准）</option>
+            <option value="gcj02">GCJ02（高德 / 腾讯）</option>
+            <option value="bd09">BD09（百度）</option>
+          </select>
+        </div>
+        <div class="gd-form-row">
+          <label class="gd-form-label">目标坐标系</label>
+          <select id="gd-cv-to" class="gd-select">
+            <option value="gcj02" selected>GCJ02（高德 / 腾讯）</option>
+            <option value="wgs84">WGS84（GPS 标准）</option>
+            <option value="bd09">BD09（百度）</option>
+          </select>
+        </div>
+      </div>
+      <div class="gd-result" id="gd-result-convert">
+        <div class="gd-result-empty">填入坐标后点"计算"</div>
+      </div>
+    </div>
+
+    <!-- 模式 5：批量 CSV -->
+    <div class="gd-pane" data-pane="batch">
+      <h2 class="gd-pane-title">📊 批量 CSV 计算</h2>
+      <p class="gd-hint-text">每行 4 列：<code>lat1,lng1,lat2,lng2</code>。可带表头行（自动识别）。也可拖入 .csv 文件。</p>
+      <textarea id="gd-batch-input" class="gd-textarea" spellcheck="false" placeholder="lat1,lng1,lat2,lng2&#10;31.2304,121.4737,39.9042,116.4074&#10;23.1291,113.2644,22.5431,114.0579"></textarea>
+      <div class="gd-result" id="gd-result-batch">
+        <div class="gd-result-empty">填入数据后点"计算"</div>
+      </div>
+    </div>
+
+  </section>
+
+</main>
+
+<div class="gd-toast" id="gd-toast"></div>
+
+<script src="../../js/geo-distance.js"></script>
+<script src="../../js/traffic-guard.js"></script>
+</body>
+</html>
