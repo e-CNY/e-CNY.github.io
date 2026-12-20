@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>物理沙盒模拟器 - 工具站</title>
+<link rel="stylesheet" href="../../css/global.css">
+<link rel="stylesheet" href="../../css/physics-sandbox.css">
+</head>
+<body>
+
+<div class="tool-page-header theme-header" data-hdr-styled="1" style="position:static!important;display:block!important;padding:8px 16px!important;margin:0 0 8px 0!important;min-height:0!important;text-align:left!important;box-sizing:border-box!important;">
+<!-- __THEME_INJECT_BEGIN__ -->
+<link rel="stylesheet" href="../../css/theme.css">
+<div class="theme-actions" data-act-styled="1" style="position:static!important;top:auto!important;left:auto!important;right:auto!important;z-index:auto!important;width:100%!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:8px 16px!important;margin:0!important;min-height:32px!important;box-sizing:border-box!important;">
+    <a class="cs-icon-btn" id="btn-back-home" href="../../index.html" title="返回首页" aria-label="返回首页" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:15px!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;">↩️</a>
+    <button class="cs-icon-btn" id="btn-theme" type="button" title="切换主题" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:0!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;"></button>
+  </div>
+<script src="../../js/theme.js"></script>
+<!-- __THEME_INJECT_END__ -->
+</div>
+
+<main class="ps-wrap">
+
+  <aside class="ps-panel">
+    <h1 class="ps-title">📌 物理沙盒</h1>
+    <p class="ps-sub">15 种物体 · 拖拽 · 爆炸 · 黑洞 · 喷泉</p>
+
+    <!-- 工具模式 -->
+    <div class="ps-section">
+      <div class="ps-section-title">🖱️ 操作模式</div>
+      <div class="ps-mode-grid" id="modeGrid">
+        <button class="ps-mode active" data-mode="create">✋ 创建</button>
+        <button class="ps-mode" data-mode="drag">🤏 拖拽</button>
+        <button class="ps-mode" data-mode="delete">❌ 删除</button>
+        <button class="ps-mode" data-mode="explode">💥 爆炸</button>
+        <button class="ps-mode" data-mode="blackhole">🕳️ 黑洞</button>
+        <button class="ps-mode" data-mode="fountain">⛲ 喷泉</button>
+      </div>
+    </div>
+
+    <!-- 物体类型 -->
+    <div class="ps-section">
+      <div class="ps-section-title">🧱 物体类型</div>
+      <div class="ps-shape-grid" id="shapeGrid"></div>
+    </div>
+
+    <!-- 尺寸 -->
+    <div class="ps-section">
+      <div class="ps-section-title">📏 物体尺寸 <span class="ps-val" id="sizeVal">30</span>px</div>
+      <input type="range" id="sizeRange" min="10" max="80" value="30" step="2">
+    </div>
+
+    <!-- 物理参数 -->
+    <details class="ps-section" open>
+      <summary>⚙️ 物理参数</summary>
+      <div class="ps-param-row">
+        <span class="ps-param-name">重力 X</span>
+        <input type="range" id="gravX" min="-1" max="1" value="0" step="0.1">
+        <span class="ps-param-val" id="gravXVal">0</span>
+      </div>
+      <div class="ps-param-row">
+        <span class="ps-param-name">重力 Y</span>
+        <input type="range" id="gravY" min="-1" max="1" value="1" step="0.1">
+        <span class="ps-param-val" id="gravYVal">1</span>
+      </div>
+      <div class="ps-param-row">
+        <span class="ps-param-name">时间流速</span>
+        <input type="range" id="timeScale" min="0.1" max="2" value="1" step="0.1">
+        <span class="ps-param-val" id="timeScaleVal">1x</span>
+      </div>
+      <div class="ps-param-row">
+        <span class="ps-param-name">摩擦</span>
+        <input type="range" id="friction" min="0" max="1" value="0.1" step="0.05">
+        <span class="ps-param-val" id="frictionVal">0.1</span>
+      </div>
+      <div class="ps-param-row">
+        <span class="ps-param-name">弹性</span>
+        <input type="range" id="restitution" min="0" max="1" value="0.2" step="0.05">
+        <span class="ps-param-val" id="restitutionVal">0.2</span>
+      </div>
+      <div class="ps-param-row">
+        <span class="ps-param-name">空气阻力</span>
+        <input type="range" id="frictionAir" min="0" max="0.1" value="0.01" step="0.005">
+        <span class="ps-param-val" id="frictionAirVal">0.01</span>
+      </div>
+    </details>
+
+    <!-- 场景 -->
+    <div class="ps-section">
+      <div class="ps-section-title">🌍 场景预设</div>
+      <div class="ps-scene-grid" id="sceneGrid">
+        <button class="ps-scene" data-scene="standard">🌍 标准</button>
+        <button class="ps-scene" data-scene="space">🌌 太空</button>
+        <button class="ps-scene" data-scene="moon">🌙 月球</button>
+        <button class="ps-scene" data-scene="balls">⚽ 弹球池</button>
+        <button class="ps-scene" data-scene="billiard">🎱 撞球台</button>
+        <button class="ps-scene" data-scene="tower">🏰 积木塔</button>
+      </div>
+    </div>
+
+    <!-- 操作按钮 -->
+    <div class="ps-btn-row">
+      <button id="btnPause" class="ps-btn">⏸️ 暂停</button>
+      <button id="btnReset" class="ps-btn">🔄 重置</button>
+    </div>
+    <div class="ps-btn-row">
+      <button id="btnScreenshot" class="ps-btn">📷 截图</button>
+      <button id="btnRecord" class="ps-btn">🎥 录 5s</button>
+    </div>
+    <div class="ps-btn-row">
+      <button id="btnClear" class="ps-btn ghost">🗑️ 清空</button>
+      <button id="btnRandom" class="ps-btn ghost">🎲 随机 20 个</button>
+    </div>
+
+    <!-- 历史 -->
+    <details class="ps-section">
+      <summary>🕘 历史场景（<span id="historyCount">0</span>）</summary>
+      <div id="historyList" class="ps-history-list"></div>
+      <button id="btnClearHistory" class="ps-btn ghost" style="margin-top:6px;">清空历史</button>
+    </details>
+
+    <div class="ps-stats" id="stats">物体 0 · FPS 60</div>
+  </aside>
+
+  <section class="ps-main">
+    <div id="canvasContainer" class="ps-canvas-container"></div>
+    <div class="ps-hint" id="psHint">点击画布生成物体 · 拖动物体可以抓取</div>
+  </section>
+
+</main>
+
+<div class="ps-toast" id="ps-toast"></div>
+<script src="../../js/libs/decomp.min.js"></script>
+<script src="../../js/libs/matter.min.js"></script>
+<script src="../../js/physics-sandbox.js"></script>
+<script src="../../js/traffic-guard.js"></script>
+</body>
+</html>

@@ -94,7 +94,15 @@
     { name: '数据库格式美化', emoji: '🗃️', desc: '89.多方言 关键字大小写 缩进 换行 压缩 复制 下载 撤销重做', href: 'tools/sql-formatter/index.html', category: '开发' },
     { name: '特殊文本生成器', emoji: '✨', desc: '90.花体字 粗斜体 装饰边框 全角半角 一键复制 实时生成', href: 'tools/fancy-text/index.html', category: '文档' },
     { name: '目录树生成工具', emoji: '🌳', desc: '91.目录树 缩进解析 文件夹导入 多风格 一键复制 导出下载', href: 'tools/dir-tree/index.html', category: '开发' },
-    { name: '坐标距离计算器', emoji: '🧭', desc: '92.经纬距离 方位角 坐标系转换 面积计算 批量处理 导出', href: 'tools/geo-distance/index.html', category: '生活' }
+    { name: '坐标距离计算器', emoji: '🧭', desc: '92.经纬距离 方位角 坐标系转换 面积计算 批量处理 导出', href: 'tools/geo-distance/index.html', category: '生活' },
+    { name: '数学公式编辑器', emoji: '📜', desc: '93.公式编辑 实时预览 SVG导出 模板库 符号面板 复制下载', href: 'tools/math-editor/index.html', category: '文档' },
+    { name: '证件号码校验器', emoji: '🎫', desc: '94.身份证 银行卡 手机号 信用代码 ISBN VIN 校验', href: 'tools/id-validator/index.html', category: '安全' },
+    { name: '发票收据生成器', emoji: '🧾', desc: '95.发票 收据 报价单 自动计算 打印导出 模板保存', href: 'tools/invoice-generator/index.html', category: '办公' },
+    { name: '物理沙盒模拟器', emoji: '📌', desc: '96.物理沙盒 碰撞模拟 拖拽 重力 弹球 趣味', href: 'tools/physics-sandbox/index.html', category: '趣味' },
+    { name: '太阳系三维探索', emoji: '🪐', desc: '97.三维太阳系 行星公转 视角拖拽 轨道标签 时间加速', href: 'tools/solar-system/index.html', category: '趣味' },
+    { name: '矢量图标浏览器', emoji: '🎯', desc: '98.矢量图标 搜索分类 多风格 颜色调节 复制SVG 导出PNG', href: 'tools/vector-icons/index.html', category: '设计' },
+    { name: '金融图表分析器', emoji: '💹', desc: '99.K线图 技术指标 均线MACD 成交量 数据导入 高清导出', href: 'tools/finance-chart/index.html', category: '数据' },
+    { name: '三维模型查看器', emoji: '🧊', desc: '100.3D模型 STL OBJ 材质灯光 线框 旋转截图', href: 'tools/model-viewer/index.html', category: '设计' }
   ];
 
   /* ================= 路径处理 ================= */

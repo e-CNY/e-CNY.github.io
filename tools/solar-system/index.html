@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>太阳系三维探索 - 工具站</title>
+<link rel="stylesheet" href="../../css/global.css">
+<link rel="stylesheet" href="../../css/solar-system.css">
+</head>
+<body>
+
+<div class="tool-page-header theme-header" data-hdr-styled="1" style="position:static!important;display:block!important;padding:8px 16px!important;margin:0 0 8px 0!important;min-height:0!important;text-align:left!important;box-sizing:border-box!important;">
+<!-- __THEME_INJECT_BEGIN__ -->
+<link rel="stylesheet" href="../../css/theme.css">
+<div class="theme-actions" data-act-styled="1" style="position:static!important;top:auto!important;left:auto!important;right:auto!important;z-index:auto!important;width:100%!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:8px 16px!important;margin:0!important;min-height:32px!important;box-sizing:border-box!important;">
+    <a class="cs-icon-btn" id="btn-back-home" href="../../index.html" title="返回首页" aria-label="返回首页" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:15px!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;">↩️</a>
+    <button class="cs-icon-btn" id="btn-theme" type="button" title="切换主题" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:0!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;"></button>
+  </div>
+<script src="../../js/theme.js"></script>
+<!-- __THEME_INJECT_END__ -->
+</div>
+
+<main class="ss-wrap">
+
+  <aside class="ss-panel">
+    <h1 class="ss-title">🪐 太阳系三维探索</h1>
+    <p class="ss-sub">太阳系 · 恒星光谱演化 · 星系深空</p>
+
+    <!-- 模式切换 -->
+    <div class="ss-section">
+      <div class="ss-section-title">🌌 探索模式</div>
+      <div class="ss-mode-grid" id="ssModeGrid">
+        <button class="ss-mode active" data-mode="solar">☀️ 太阳系</button>
+        <button class="ss-mode" data-mode="stars">✨ 恒星演化</button>
+        <button class="ss-mode" data-mode="galaxies">🌀 星系深空</button>
+      </div>
+    </div>
+
+    <!-- 时间控制（太阳系） -->
+    <div class="ss-section" id="ssTimeSection">
+      <div class="ss-section-title">⏱️ 时间与公转</div>
+      <div class="ss-btn-row">
+        <button id="ssPlay" class="ss-btn primary">⏸️ 暂停</button>
+        <button id="ssReverse" class="ss-btn">↩️ 反转</button>
+      </div>
+      <div class="ss-param-row">
+        <span class="ss-param-name">流速</span>
+        <input type="range" id="ssSpeed" min="0" max="100" value="35">
+        <span class="ss-param-val" id="ssSpeedVal">1x</span>
+      </div>
+      <div class="ss-param-row">
+        <span class="ss-param-name">比例</span>
+        <select id="ssScaleMode" class="ss-select">
+          <option value="visual" selected>视觉压缩（好看）</option>
+          <option value="log">距离对数压缩</option>
+          <option value="real">真实比例（巨大反差）</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- 显示开关 -->
+    <details class="ss-section" open>
+      <summary>👁️ 显示开关</summary>
+      <div class="ss-checks">
+        <label class="ss-check"><input type="checkbox" id="ssShowOrbits" checked> 轨道线</label>
+        <label class="ss-check"><input type="checkbox" id="ssShowLabels" checked> 天体标签</label>
+        <label class="ss-check"><input type="checkbox" id="ssShowStars" checked> 背景星空</label>
+        <label class="ss-check"><input type="checkbox" id="ssShowBelt" checked> 小行星带 / 柯伊伯带</label>
+        <label class="ss-check"><input type="checkbox" id="ssShowMoons" checked> 卫星</label>
+        <label class="ss-check"><input type="checkbox" id="ssShowComet" checked> 哈雷彗星</label>
+      </div>
+    </details>
+
+    <!-- 视角预设 -->
+    <details class="ss-section">
+      <summary>🎥 视角预设</summary>
+      <div class="ss-view-grid" id="ssViewGrid">
+        <button class="ss-view" data-view="overview">俯视全景</button>
+        <button class="ss-view" data-view="side">侧视全景</button>
+        <button class="ss-view" data-view="inner">内行星</button>
+        <button class="ss-view" data-view="earth">跟随地球</button>
+        <button class="ss-view" data-view="jupiter">跟随木星</button>
+        <button class="ss-view" data-view="saturn">跟随土星</button>
+      </div>
+    </details>
+
+    <!-- 天体列表 -->
+    <details class="ss-section" open>
+      <summary>🔭 天体目录（<span id="ssObjectCount">0</span>）</summary>
+      <div class="ss-list-filter">
+        <input type="search" id="ssListSearch" placeholder="搜索天体名称…" autocomplete="off">
+      </div>
+      <div id="ssObjectList" class="ss-object-list"></div>
+    </details>
+
+    <!-- 操作 -->
+    <div class="ss-btn-row">
+      <button id="ssScreenshot" class="ss-btn">📷 截图 PNG</button>
+      <button id="ssResetView" class="ss-btn ghost">🔄 重置视角</button>
+    </div>
+    <div class="ss-btn-row">
+      <button id="ssRandomStar" class="ss-btn ghost">🎲 随机恒星</button>
+      <button id="ssHideUI" class="ss-btn ghost">👁️ 隐藏界面</button>
+    </div>
+
+    <div class="ss-stats" id="ssStats">模拟 0 天 · 天体 0</div>
+  </aside>
+
+  <section class="ss-main">
+    <div id="ssCanvasWrap" class="ss-canvas-wrap">
+      <div id="ssLabels" class="ss-labels"></div>
+      <div id="ssTimeBadge" class="ss-time-badge">地球时间：0 天</div>
+      <button id="ssShowUI" class="ss-show-ui" hidden>👁️ 显示界面</button>
+    </div>
+
+    <!-- 信息面板 -->
+    <div class="ss-info" id="ssInfo">
+      <div class="ss-info-head">
+        <div class="ss-info-title" id="ssInfoTitle">点击任意天体查看详情</div>
+        <button class="ss-info-close" id="ssInfoClose" title="关闭">×</button>
+      </div>
+      <div class="ss-info-body" id="ssInfoBody">
+        <div class="ss-info-empty">拖拽旋转 · 滚轮缩放 · 右键平移 · 点击天体聚焦</div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div class="ss-toast" id="ssToast"></div>
+
+<script src="../../js/libs/three.min.js"></script>
+<script src="../../js/libs/OrbitControls.js"></script>
+<script src="../../js/solar-system.js"></script>
+<script src="../../js/traffic-guard.js"></script>
+</body>
+</html>

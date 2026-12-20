@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>矢量图标浏览器 - 工具站</title>
+<link rel="stylesheet" href="../../css/global.css">
+<link rel="stylesheet" href="../../css/vector-icons.css">
+</head>
+<body>
+
+<div class="tool-page-header theme-header" data-hdr-styled="1" style="position:static!important;display:block!important;padding:8px 16px!important;margin:0 0 8px 0!important;min-height:0!important;text-align:left!important;box-sizing:border-box!important;">
+<!-- __THEME_INJECT_BEGIN__ -->
+<link rel="stylesheet" href="../../css/theme.css">
+<div class="theme-actions" data-act-styled="1" style="position:static!important;top:auto!important;left:auto!important;right:auto!important;z-index:auto!important;width:100%!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:8px 16px!important;margin:0!important;min-height:32px!important;box-sizing:border-box!important;">
+    <a class="cs-icon-btn" id="btn-back-home" href="../../index.html" title="返回首页" aria-label="返回首页" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:15px!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;">↩️</a>
+    <button class="cs-icon-btn" id="btn-theme" type="button" title="切换主题" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:0!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;"></button>
+  </div>
+<script src="../../js/theme.js"></script>
+<!-- __THEME_INJECT_END__ -->
+</div>
+
+<main class="vi-wrap">
+
+  <aside class="vi-panel">
+    <h1 class="vi-title">🎯 矢量图标浏览器</h1>
+    <p class="vi-sub">Font Awesome Free · 搜索 / 调色 / 导出</p>
+
+    <!-- 搜索 -->
+    <div class="vi-section">
+      <input type="search" id="vi-search" class="vi-search" placeholder="搜索图标名… (按 / 聚焦)" autocomplete="off">
+    </div>
+
+    <!-- 风格 -->
+    <div class="vi-section">
+      <div class="vi-label">风格</div>
+      <div class="vi-style-grid" id="vi-style-grid">
+        <button class="vi-style active" data-style="all">全部</button>
+        <button class="vi-style" data-style="fas">实心 Solid</button>
+        <button class="vi-style" data-style="far">常规 Regular</button>
+        <button class="vi-style" data-style="fab">品牌 Brands</button>
+      </div>
+    </div>
+
+    <!-- 首字母 -->
+    <details class="vi-section">
+      <summary>首字母筛选</summary>
+      <div class="vi-letter-grid" id="vi-letter-grid"></div>
+    </details>
+
+    <!-- 样式设置 -->
+    <details class="vi-section" open>
+      <summary>🎨 样式设置</summary>
+      <div class="vi-param-row">
+        <span class="vi-param-name">大小</span>
+        <input type="range" id="vi-size" min="16" max="128" value="48" step="2">
+        <span class="vi-param-val" id="vi-size-val">48px</span>
+      </div>
+      <div class="vi-param-row">
+        <span class="vi-param-name">颜色</span>
+        <input type="color" id="vi-color" value="#3d3226">
+        <input type="text" id="vi-color-text" class="vi-color-text" value="#3d3226" maxlength="9">
+      </div>
+      <div class="vi-param-row">
+        <span class="vi-param-name">背景</span>
+        <input type="color" id="vi-bg" value="#ffffff">
+        <label class="vi-check-inline"><input type="checkbox" id="vi-bg-enable"> 启用</label>
+      </div>
+      <div class="vi-param-row">
+        <span class="vi-param-name">圆角</span>
+        <input type="range" id="vi-radius" min="0" max="32" value="8" step="1">
+        <span class="vi-param-val" id="vi-radius-val">8</span>
+      </div>
+      <div class="vi-param-row">
+        <span class="vi-param-name">内边距</span>
+        <input type="range" id="vi-padding" min="0" max="32" value="8" step="1">
+        <span class="vi-param-val" id="vi-padding-val">8</span>
+      </div>
+      <div class="vi-param-row">
+        <span class="vi-param-name">PNG倍率</span>
+        <select id="vi-png-scale" class="vi-select">
+          <option value="1">1×</option>
+          <option value="2" selected>2×</option>
+          <option value="3">3×</option>
+          <option value="4">4×</option>
+        </select>
+      </div>
+    </details>
+
+    <!-- 收藏 / 最近 -->
+    <details class="vi-section">
+      <summary>⭐ 收藏与最近</summary>
+      <div class="vi-btn-row">
+        <button id="vi-fav-only" class="vi-btn ghost">只看收藏</button>
+        <button id="vi-recent-only" class="vi-btn ghost">最近使用</button>
+      </div>
+      <div class="vi-btn-row">
+        <button id="vi-clear-fav" class="vi-btn ghost">清空收藏</button>
+        <button id="vi-clear-recent" class="vi-btn ghost">清空最近</button>
+      </div>
+    </details>
+
+    <!-- 操作 -->
+    <div class="vi-btn-row">
+      <button id="vi-copy-class" class="vi-btn">📋 复制类名</button>
+      <button id="vi-copy-svg" class="vi-btn primary">📋 复制 SVG</button>
+    </div>
+    <div class="vi-btn-row">
+      <button id="vi-download-svg" class="vi-btn">⬇️ SVG</button>
+      <button id="vi-download-png" class="vi-btn">⬇️ PNG</button>
+    </div>
+    <div class="vi-btn-row">
+      <button id="vi-batch-class" class="vi-btn ghost">批量复制类名</button>
+      <button id="vi-batch-svg" class="vi-btn ghost">批量复制SVG</button>
+    </div>
+
+    <div class="vi-stats" id="vi-stats">正在加载图标…</div>
+  </aside>
+
+  <section class="vi-main">
+
+    <!-- 预览条 -->
+    <div class="vi-preview-bar" id="vi-preview-bar">
+      <div class="vi-preview-box" id="vi-preview-box">
+        <div id="vi-preview-icon" class="vi-preview-icon"><span class="vi-preview-empty">点击任意图标预览</span></div>
+      </div>
+      <div class="vi-preview-meta">
+        <div class="vi-preview-name" id="vi-preview-name">—</div>
+        <div class="vi-preview-class" id="vi-preview-class">—</div>
+      </div>
+      <div class="vi-preview-actions">
+        <button id="vi-preview-fav" class="vi-btn ghost">☆ 收藏</button>
+      </div>
+    </div>
+
+    <!-- 网格 -->
+    <div class="vi-grid" id="vi-grid"></div>
+
+    <div class="vi-empty" id="vi-empty" hidden>没有匹配的图标</div>
+
+    <div class="vi-load-more-wrap">
+      <button id="vi-load-more" class="vi-load-more" hidden>加载更多</button>
+    </div>
+
+  </section>
+
+</main>
+
+<div class="vi-toast" id="vi-toast"></div>
+
+<script src="../../js/libs/lucide.min.js"></script>
+<script src="../../js/vector-icons.js"></script>
+<script src="../../js/traffic-guard.js"></script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>证件号码校验器 - 工具站</title>
+<link rel="stylesheet" href="../../css/global.css">
+<link rel="stylesheet" href="../../css/id-validator.css">
+</head>
+<body>
+
+<div class="tool-page-header theme-header" data-hdr-styled="1" style="position:static!important;display:block!important;padding:8px 16px!important;margin:0 0 8px 0!important;min-height:0!important;text-align:left!important;box-sizing:border-box!important;">
+<!-- __THEME_INJECT_BEGIN__ -->
+<link rel="stylesheet" href="../../css/theme.css">
+<div class="theme-actions" data-act-styled="1" style="position:static!important;top:auto!important;left:auto!important;right:auto!important;z-index:auto!important;width:100%!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:8px 16px!important;margin:0!important;min-height:32px!important;box-sizing:border-box!important;">
+    <a class="cs-icon-btn" id="btn-back-home" href="../../index.html" title="返回首页" aria-label="返回首页" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:15px!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;">↩️</a>
+    <button class="cs-icon-btn" id="btn-theme" type="button" title="切换主题" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:0!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;"></button>
+  </div>
+<script src="../../js/theme.js"></script>
+<!-- __THEME_INJECT_END__ -->
+</div>
+
+<main class="iv-wrap">
+
+  <aside class="iv-panel">
+    <h1 class="iv-title">🎫 证件号码校验</h1>
+    <p class="iv-sub">12 种号码 · 智能识别 · 批量校验</p>
+
+    <div class="iv-section">
+      <label class="iv-label">校验类型</label>
+      <div class="iv-mode-list" id="iv-mode-list"></div>
+    </div>
+
+    <div class="iv-btn-row">
+      <button id="iv-validate" class="iv-btn primary">✨ 校验</button>
+      <button id="iv-copy" class="iv-btn">📋 复制结果</button>
+    </div>
+    <div class="iv-btn-row">
+      <button id="iv-download-txt" class="iv-btn">⬇️ .txt</button>
+      <button id="iv-download-csv" class="iv-btn">⬇️ .csv</button>
+    </div>
+    <div class="iv-btn-row">
+      <button id="iv-sample" class="iv-btn ghost">示例</button>
+      <button id="iv-clear" class="iv-btn ghost">清空</button>
+    </div>
+
+    <div class="iv-section iv-history-section">
+      <div class="iv-history-head">
+        <span class="iv-label">🕘 历史</span>
+        <button id="iv-history-clear" class="iv-history-clear">清空</button>
+      </div>
+      <div id="iv-history" class="iv-history"></div>
+    </div>
+
+    <div class="iv-stats" id="iv-stats">等待输入</div>
+  </aside>
+
+  <section class="iv-main">
+    <div class="iv-input-wrap">
+      <label class="iv-input-label" id="iv-input-label">输入号码（单条或多行批量）</label>
+      <textarea id="iv-input" spellcheck="false" placeholder="输入号码…&#10;&#10;单条：11010519491231002X&#10;批量（每行一条）：&#10;11010519491231002X&#10;390401199001011234&#10;6222021234567890123"></textarea>
+      <div class="iv-input-meta">
+        <span id="iv-input-hint">支持单条或批量（每行一条）</span>
+        <span id="iv-charcount">0 字符</span>
+      </div>
+    </div>
+
+    <div class="iv-result" id="iv-result">
+      <div class="iv-result-empty">填入号码后点"校验"</div>
+    </div>
+  </section>
+
+</main>
+
+<div class="iv-toast" id="iv-toast"></div>
+
+<script src="../../js/id-validator.js"></script>
+<script src="../../js/traffic-guard.js"></script>
+</body>
+</html>

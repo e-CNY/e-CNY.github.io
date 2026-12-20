@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数学公式编辑器 - 工具站</title>
+<link rel="stylesheet" href="../../css/global.css">
+<link rel="stylesheet" href="../../css/math-editor.css">
+</head>
+<body>
+
+<div class="tool-page-header theme-header" data-hdr-styled="1" style="position:static!important;display:block!important;padding:8px 16px!important;margin:0 0 8px 0!important;min-height:0!important;text-align:left!important;box-sizing:border-box!important;">
+<!-- __THEME_INJECT_BEGIN__ -->
+<link rel="stylesheet" href="../../css/theme.css">
+<div class="theme-actions" data-act-styled="1" style="position:static!important;top:auto!important;left:auto!important;right:auto!important;z-index:auto!important;width:100%!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:8px 16px!important;margin:0!important;min-height:32px!important;box-sizing:border-box!important;">
+    <a class="cs-icon-btn" id="btn-back-home" href="../../index.html" title="返回首页" aria-label="返回首页" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:15px!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;">↩️</a>
+    <button class="cs-icon-btn" id="btn-theme" type="button" title="切换主题" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:0!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;"></button>
+  </div>
+<script src="../../js/theme.js"></script>
+<!-- __THEME_INJECT_END__ -->
+</div>
+
+<main class="me-wrap">
+
+  <aside class="me-panel">
+    <h1 class="me-title">📜 数学公式编辑器</h1>
+    <p class="me-sub">LaTeX 公式 · 实时预览 · SVG 导出</p>
+
+    <div class="me-section">
+      <label class="me-label">显示模式</label>
+      <div class="me-radio-group">
+        <label class="me-radio"><input type="radio" name="me-display" id="me-display-block" value="block" checked> 块级</label>
+        <label class="me-radio"><input type="radio" name="me-display" id="me-display-inline" value="inline"> 行内</label>
+      </div>
+    </div>
+
+    <div class="me-section">
+      <label class="me-label">字号</label>
+      <select id="me-font-size" class="me-select">
+        <option value="16">16 px</option>
+        <option value="20">20 px</option>
+        <option value="24" selected>24 px</option>
+        <option value="28">28 px</option>
+        <option value="32">32 px</option>
+        <option value="40">40 px</option>
+        <option value="48">48 px</option>
+      </select>
+    </div>
+
+    <div class="me-section">
+      <label class="me-label">PNG 导出缩放</label>
+      <select id="me-png-scale" class="me-select">
+        <option value="1">1× 标准</option>
+        <option value="2" selected>2× 高清</option>
+        <option value="3">3× 超清</option>
+        <option value="4">4× 极致</option>
+      </select>
+    </div>
+
+    <div class="me-section me-checks">
+      <label class="me-check"><input type="checkbox" id="me-show-border"> 显示预览边框</label>
+    </div>
+
+    <div class="me-btn-row">
+      <button id="me-copy-latex" class="me-btn primary">📋 复制 LaTeX</button>
+      <button id="me-copy-svg" class="me-btn">📋 复制 SVG</button>
+    </div>
+    <div class="me-btn-row">
+      <button id="me-download-svg" class="me-btn">⬇️ SVG</button>
+      <button id="me-download-png" class="me-btn">⬇️ PNG</button>
+    </div>
+    <div class="me-btn-row">
+      <button id="me-sample" class="me-btn ghost">示例</button>
+      <button id="me-clear" class="me-btn ghost">清空</button>
+    </div>
+
+    <div class="me-section me-history-section">
+      <div class="me-history-head">
+        <span class="me-label">🕘 历史</span>
+        <button id="me-history-clear" class="me-history-clear">清空</button>
+      </div>
+      <div id="me-history" class="me-history"></div>
+    </div>
+
+    <div class="me-section">
+      <label class="me-label">📚 模板 / 符号</label>
+      <details class="me-cat">
+        <summary>结构模板</summary>
+        <div class="me-btn-grid" id="me-tpl-struct"></div>
+      </details>
+      <details class="me-cat">
+        <summary>微积分</summary>
+        <div class="me-btn-grid" id="me-tpl-calc"></div>
+      </details>
+      <details class="me-cat">
+        <summary>矩阵与行列式</summary>
+        <div class="me-btn-grid" id="me-tpl-matrix"></div>
+      </details>
+      <details class="me-cat">
+        <summary>αβγ 希腊字母</summary>
+        <div class="me-btn-grid" id="me-tpl-greek"></div>
+      </details>
+      <details class="me-cat">
+        <summary>±≤≠ 运算符</summary>
+        <div class="me-btn-grid" id="me-tpl-symbol"></div>
+      </details>
+      <details class="me-cat">
+        <summary>→⇒↔ 箭头</summary>
+        <div class="me-btn-grid" id="me-tpl-arrow"></div>
+      </details>
+    </div>
+  </aside>
+
+  <section class="me-main">
+    <div class="me-tabs">
+      <button class="me-tab active" data-pane="input">输入</button>
+      <button class="me-tab" data-pane="preview">预览</button>
+    </div>
+
+    <div class="me-pane active" id="me-pane-input">
+      <textarea id="me-input" spellcheck="false" placeholder="输入 LaTeX 公式，例如：&#10;\frac{-b \pm \sqrt{b^2 - 4ac}}{2a}&#10;&#10;也可点击左侧模板 / 符号快速插入"></textarea>
+      <div class="me-charcount" id="me-charcount">0 字符</div>
+    </div>
+
+    <div class="me-pane" id="me-pane-preview">
+      <div class="me-preview" id="me-preview">
+        <div class="me-preview-empty">等待输入…</div>
+      </div>
+      <div class="me-preview-meta" id="me-preview-meta">MathJax 加载中…</div>
+    </div>
+  </section>
+
+</main>
+
+<div class="me-toast" id="me-toast"></div>
+
+<script src="../../js/libs/mathjax-tex-svg.js"></script>
+<script src="../../js/math-editor.js"></script>
+<script src="../../js/traffic-guard.js"></script>
+</body>
+</html>

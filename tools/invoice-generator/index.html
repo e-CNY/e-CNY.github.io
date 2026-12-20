@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>发票收据生成器 - 工具站</title>
+<link rel="stylesheet" href="../../css/global.css">
+<link rel="stylesheet" href="../../css/invoice-generator.css">
+</head>
+<body>
+
+<div class="tool-page-header theme-header" data-hdr-styled="1" style="position:static!important;display:block!important;padding:8px 16px!important;margin:0 0 8px 0!important;min-height:0!important;text-align:left!important;box-sizing:border-box!important;">
+<!-- __THEME_INJECT_BEGIN__ -->
+<link rel="stylesheet" href="../../css/theme.css">
+<div class="theme-actions" data-act-styled="1" style="position:static!important;top:auto!important;left:auto!important;right:auto!important;z-index:auto!important;width:100%!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:8px 16px!important;margin:0!important;min-height:32px!important;box-sizing:border-box!important;">
+    <a class="cs-icon-btn" id="btn-back-home" href="../../index.html" title="返回首页" aria-label="返回首页" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:15px!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;">↩️</a>
+    <button class="cs-icon-btn" id="btn-theme" type="button" title="切换主题" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:0!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;"></button>
+  </div>
+<script src="../../js/theme.js"></script>
+<!-- __THEME_INJECT_END__ -->
+</div>
+
+<main class="inv-wrap">
+
+  <aside class="inv-panel no-print">
+    <h1 class="inv-title">🧾 发票收据生成</h1>
+    <p class="inv-sub">5 类型 · 自动计算 · 打印 / HTML 导出</p>
+
+    <!-- 单据类型 -->
+    <div class="inv-section">
+      <div class="inv-section-title">📋 单据类型</div>
+      <div class="inv-type-grid" id="inv-type-grid"></div>
+    </div>
+
+    <!-- 单据信息 -->
+    <details class="inv-section" open>
+      <summary>📅 单据信息</summary>
+      <div class="inv-form-row">
+        <label>单据编号</label>
+        <input id="doc-number" type="text" placeholder="INV-20241220-001">
+      </div>
+      <div class="inv-form-row-2">
+        <div>
+          <label>单据日期</label>
+          <input id="doc-date" type="date">
+        </div>
+        <div>
+          <label>截止日期</label>
+          <input id="doc-due" type="date">
+        </div>
+      </div>
+      <div class="inv-form-row">
+        <label>备注</label>
+        <textarea id="doc-notes" rows="2" placeholder="感谢惠顾…"></textarea>
+      </div>
+      <div class="inv-form-row">
+        <label>条款</label>
+        <textarea id="doc-terms" rows="2" placeholder="支付条款 / 交付方式…"></textarea>
+      </div>
+    </details>
+
+    <!-- 商家信息 -->
+    <details class="inv-section">
+      <summary>🏢 商家信息</summary>
+      <div class="inv-form-row">
+        <label>商家名称</label>
+        <input id="seller-name" type="text">
+      </div>
+      <div class="inv-form-row">
+        <label>Logo</label>
+        <div class="inv-logo-row">
+          <input id="seller-logo-url" type="text" placeholder="图片 URL 或上传">
+          <input id="seller-logo-file" type="file" accept="image/*" hidden>
+          <button id="btn-logo-upload" class="inv-mini-btn" type="button">📷</button>
+          <button id="btn-logo-clear" class="inv-mini-btn" type="button">清除</button>
+        </div>
+        <div class="inv-logo-preview" id="seller-logo-preview"></div>
+      </div>
+      <div class="inv-form-row">
+        <label>地址</label>
+        <input id="seller-address" type="text">
+      </div>
+      <div class="inv-form-row-2">
+        <div>
+          <label>电话</label>
+          <input id="seller-phone" type="text">
+        </div>
+        <div>
+          <label>邮箱</label>
+          <input id="seller-email" type="text">
+        </div>
+      </div>
+      <div class="inv-form-row">
+        <label>税号</label>
+        <input id="seller-tax" type="text">
+      </div>
+      <div class="inv-form-row-2">
+        <div>
+          <label>开户行</label>
+          <input id="seller-bank" type="text">
+        </div>
+        <div>
+          <label>账号</label>
+          <input id="seller-account" type="text">
+        </div>
+      </div>
+    </details>
+
+    <!-- 客户信息 -->
+    <details class="inv-section">
+      <summary>👤 客户信息</summary>
+      <div class="inv-form-row">
+        <label>客户名称</label>
+        <input id="buyer-name" type="text">
+      </div>
+      <div class="inv-form-row-2">
+        <div>
+          <label>联系人</label>
+          <input id="buyer-contact" type="text">
+        </div>
+        <div>
+          <label>电话</label>
+          <input id="buyer-phone" type="text">
+        </div>
+      </div>
+      <div class="inv-form-row">
+        <label>地址</label>
+        <input id="buyer-address" type="text">
+      </div>
+      <div class="inv-form-row">
+        <label>税号</label>
+        <input id="buyer-tax" type="text">
+      </div>
+    </details>
+
+    <!-- 明细项目 -->
+    <details class="inv-section" open>
+      <summary>📦 明细项目</summary>
+      <div id="items-list"></div>
+      <button id="btn-add-item" class="inv-add-btn" type="button">+ 添加一行</button>
+    </details>
+
+    <!-- 金额汇总 -->
+    <details class="inv-section" open>
+      <summary>💰 金额设置</summary>
+      <div class="inv-form-row-2">
+        <div>
+          <label>折扣类型</label>
+          <select id="discount-type">
+            <option value="percent">百分比 %</option>
+            <option value="amount">固定金额</option>
+          </select>
+        </div>
+        <div>
+          <label>折扣值</label>
+          <input id="discount-value" type="number" step="0.01" value="0">
+        </div>
+      </div>
+      <div class="inv-form-row-2">
+        <div>
+          <label>运费</label>
+          <input id="shipping-value" type="number" step="0.01" value="0">
+        </div>
+        <div>
+          <label>税率（%）</label>
+          <input id="tax-rate" type="number" step="0.01" value="0">
+        </div>
+      </div>
+      <div class="inv-form-row">
+        <label>货币符号</label>
+        <input id="currency-symbol" type="text" value="¥" maxlength="4">
+      </div>
+    </details>
+
+    <!-- 样式设置 -->
+    <details class="inv-section">
+      <summary>🎨 样式设置</summary>
+      <div class="inv-form-row">
+        <label>样式主题</label>
+        <select id="style-theme">
+          <option value="white">简洁白</option>
+          <option value="blue">商务蓝</option>
+          <option value="red">中国红</option>
+          <option value="beige">复古米</option>
+          <option value="gray">极简灰</option>
+        </select>
+      </div>
+      <div class="inv-form-row-2">
+        <div>
+          <label>纸张尺寸</label>
+          <select id="paper-size">
+            <option value="A4">A4</option>
+            <option value="A5">A5</option>
+            <option value="receipt">小票 80mm</option>
+          </select>
+        </div>
+        <div>
+          <label>语言</label>
+          <select id="paper-lang">
+            <option value="zh">中文</option>
+            <option value="en">English</option>
+            <option value="both">中英双语</option>
+          </select>
+        </div>
+      </div>
+    </details>
+
+    <div class="inv-btn-row">
+      <button id="btn-print" class="inv-btn primary" type="button">🖨️ 打印</button>
+      <button id="btn-download-html" class="inv-btn" type="button">⬇️ 下载 HTML</button>
+    </div>
+    <div class="inv-btn-row">
+      <button id="btn-copy-html" class="inv-btn" type="button">📋 复制 HTML</button>
+      <button id="btn-save-history" class="inv-btn" type="button">💾 存入历史</button>
+    </div>
+    <div class="inv-btn-row">
+      <button id="btn-sample" class="inv-btn ghost" type="button">示例</button>
+      <button id="btn-clear" class="inv-btn ghost" type="button">清空</button>
+    </div>
+
+    <details class="inv-section inv-history-section">
+      <summary>🕘 历史单据（<span id="history-count">0</span>）</summary>
+      <div id="history-list" class="inv-history-list"></div>
+      <button id="btn-history-clear" class="inv-btn ghost" type="button" style="margin-top:8px;">清空历史</button>
+    </details>
+  </aside>
+
+  <section class="inv-main">
+    <div class="inv-toolbar no-print">
+      <span class="inv-toolbar-info" id="toolbar-info">就绪</span>
+      <span class="inv-toolbar-spacer"></span>
+      <span class="inv-toolbar-total" id="toolbar-total">合计 ¥0.00</span>
+    </div>
+    <div class="inv-paper-container">
+      <div class="inv-paper" id="inv-paper" data-theme="white" data-size="A4">
+        <!-- 由 JS 动态生成 -->
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div class="inv-toast" id="inv-toast"></div>
+
+<script src="../../js/invoice-generator.js"></script>
+<script src="../../js/traffic-guard.js"></script>
+</body>
+</html>

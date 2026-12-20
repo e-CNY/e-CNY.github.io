@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三维模型查看器 - 工具站</title>
+<link rel="stylesheet" href="../../css/global.css">
+<link rel="stylesheet" href="../../css/model-viewer.css">
+</head>
+<body>
+
+<div class="tool-page-header theme-header" data-hdr-styled="1" style="position:static!important;display:block!important;padding:8px 16px!important;margin:0 0 8px 0!important;min-height:0!important;text-align:left!important;box-sizing:border-box!important;">
+<!-- __THEME_INJECT_BEGIN__ -->
+<link rel="stylesheet" href="../../css/theme.css">
+<div class="theme-actions" data-act-styled="1" style="position:static!important;top:auto!important;left:auto!important;right:auto!important;z-index:auto!important;width:100%!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:8px 16px!important;margin:0!important;min-height:32px!important;box-sizing:border-box!important;">
+    <a class="cs-icon-btn" id="btn-back-home" href="../../index.html" title="返回首页" aria-label="返回首页" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:15px!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;">↩️</a>
+    <button class="cs-icon-btn" id="btn-theme" type="button" title="切换主题" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:0!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;"></button>
+  </div>
+<script src="../../js/theme.js"></script>
+<!-- __THEME_INJECT_END__ -->
+</div>
+
+<main class="mdl-wrap">
+
+  <aside class="mdl-panel">
+    <h1 class="mdl-title">🧊 三维模型查看器</h1>
+    <p class="mdl-sub">STL / OBJ / GLTF / GLB · 材质灯光 · 离线预览</p>
+
+    <!-- 模型导入 -->
+    <div class="mdl-section">
+      <div class="mdl-label">📂 导入本地模型</div>
+      <div class="mdl-drop-zone" id="mdl-drop-zone">
+        <span>📁 点击或拖入模型文件</span>
+        <small>支持 .stl / .obj / .gltf / .glb</small>
+        <input type="file" id="mdl-file-input" accept=".stl,.obj,.gltf,.glb" hidden>
+      </div>
+    </div>
+
+    <!-- 内置演示模型 -->
+    <details class="mdl-section" open>
+      <summary>🧩 内置演示模型（程序化生成）</summary>
+      <div class="mdl-grid-2" id="mdl-demo-grid">
+        <button class="mdl-tab active" data-demo="knot">🪢 环面结</button>
+        <button class="mdl-tab" data-demo="gear">⚙️ 齿轮环</button>
+        <button class="mdl-tab" data-demo="icosa">💎 二十面体</button>
+        <button class="mdl-tab" data-demo="cubes">🧱 立方体阵</button>
+        <button class="mdl-tab" data-demo="spheres">🔮 球体组合</button>
+        <button class="mdl-tab" data-demo="wave">🌊 波浪曲面</button>
+      </div>
+    </details>
+
+    <!-- 视角与旋转 -->
+    <details class="mdl-section" open>
+      <summary>🎥 视角与自动旋转</summary>
+      <div class="mdl-checks">
+        <label class="mdl-check"><input type="checkbox" id="mdl-auto-rotate" checked> 自动旋转</label>
+      </div>
+      <div class="mdl-param-row">
+        <span class="mdl-param-name">转速</span>
+        <input type="range" id="mdl-rotate-speed" min="0.2" max="4" step="0.2" value="1">
+        <span class="mdl-param-val" id="mdl-rotate-speed-val">1.0</span>
+      </div>
+      <div class="mdl-view-grid" id="mdl-view-grid">
+        <button class="mdl-view" data-view="iso">等轴</button>
+        <button class="mdl-view" data-view="front">前视</button>
+        <button class="mdl-view" data-view="back">后视</button>
+        <button class="mdl-view" data-view="left">左视</button>
+        <button class="mdl-view" data-view="right">右视</button>
+        <button class="mdl-view" data-view="top">顶视</button>
+        <button class="mdl-view" data-view="bottom">底视</button>
+        <button class="mdl-view" data-view="reset">重置视角</button>
+      </div>
+    </details>
+
+    <!-- 渲染模式与辅助 -->
+    <details class="mdl-section" open>
+      <summary>🖼️ 显示与渲染模式</summary>
+      <div class="mdl-grid-2" id="mdl-mode-grid">
+        <button class="mdl-tab active" data-mode="solid">实体</button>
+        <button class="mdl-tab" data-mode="wireframe">纯线框</button>
+        <button class="mdl-tab" data-mode="solid-wire">实体+线框</button>
+        <button class="mdl-tab" data-mode="normal">法线材质</button>
+      </div>
+      <div class="mdl-checks" style="margin-top:8px;">
+        <label class="mdl-check"><input type="checkbox" id="mdl-double-side"> 双面渲染（双面材质）</label>
+        <label class="mdl-check"><input type="checkbox" id="mdl-shadows" checked> 开启阴影</label>
+        <label class="mdl-check"><input type="checkbox" id="mdl-grid" checked> 地面网格</label>
+        <label class="mdl-check"><input type="checkbox" id="mdl-axes"> 坐标轴</label>
+        <label class="mdl-check"><input type="checkbox" id="mdl-bbox"> 包围盒</label>
+      </div>
+    </details>
+
+    <!-- 材质 -->
+    <details class="mdl-section" open>
+      <summary>🎨 材质调节</summary>
+      <div class="mdl-param-row">
+        <span class="mdl-param-name">颜色</span>
+        <input type="color" id="mdl-color" value="#5b9bd5">
+        <span class="mdl-param-val" style="flex:1;text-align:left;padding-left:6px;">基础色</span>
+      </div>
+      <div class="mdl-param-row">
+        <span class="mdl-param-name">金属度</span>
+        <input type="range" id="mdl-metalness" min="0" max="1" step="0.05" value="0.35">
+        <span class="mdl-param-val" id="mdl-metalness-val">0.35</span>
+      </div>
+      <div class="mdl-param-row">
+        <span class="mdl-param-name">粗糙度</span>
+        <input type="range" id="mdl-roughness" min="0" max="1" step="0.05" value="0.45">
+        <span class="mdl-param-val" id="mdl-roughness-val">0.45</span>
+      </div>
+      <div class="mdl-param-row">
+        <span class="mdl-param-name">不透明</span>
+        <input type="range" id="mdl-opacity" min="0.1" max="1" step="0.05" value="1">
+        <span class="mdl-param-val" id="mdl-opacity-val">1.00</span>
+      </div>
+      <div class="mdl-param-row">
+        <span class="mdl-param-name">自发光</span>
+        <input type="color" id="mdl-emissive" value="#000000">
+        <span class="mdl-param-val" style="flex:1;text-align:left;padding-left:6px;">辉光色</span>
+      </div>
+      <div class="mdl-param-row">
+        <span class="mdl-param-name">线框色</span>
+        <input type="color" id="mdl-wire-color" value="#1f2937">
+        <span class="mdl-param-val" id="mdl-wire-opacity-val">0.70</span>
+      </div>
+      <div class="mdl-param-row">
+        <span class="mdl-param-name">线透度</span>
+        <input type="range" id="mdl-wire-opacity" min="0.1" max="1" step="0.05" value="0.7">
+        <span class="mdl-param-val">线框透明度</span>
+      </div>
+    </details>
+
+    <!-- 灯光与背景 -->
+    <details class="mdl-section">
+      <summary>💡 灯光与背景</summary>
+      <div class="mdl-form-row">
+        <label>灯光预设</label>
+        <select id="mdl-light-preset">
+          <option value="studio" selected>工作室柔光</option>
+          <option value="neon">暗夜霓虹</option>
+          <option value="warm">暖阳金色</option>
+          <option value="cool">冷白科技</option>
+          <option value="flat">极简无影</option>
+        </select>
+      </div>
+      <div class="mdl-form-row">
+        <label>背景预设</label>
+        <select id="mdl-bg-preset">
+          <option value="space" selected>深空黑</option>
+          <option value="gradientBlue">渐变蓝</option>
+          <option value="white">纯白棚拍</option>
+          <option value="black">纯黑</option>
+          <option value="custom">自定义纯色</option>
+        </select>
+      </div>
+      <div class="mdl-form-row" id="mdl-bg-color-row" style="display:none;">
+        <label>自定义背景色</label>
+        <input type="color" id="mdl-bg-color" value="#1e293b">
+      </div>
+      <div class="mdl-param-row">
+        <span class="mdl-param-name">环境光</span>
+        <input type="range" id="mdl-ambient" min="0" max="2" step="0.05" value="0.65">
+        <span class="mdl-param-val" id="mdl-ambient-val">0.65</span>
+      </div>
+      <div class="mdl-param-row">
+        <span class="mdl-param-name">主光</span>
+        <input type="range" id="mdl-key-light" min="0" max="3" step="0.05" value="1.1">
+        <span class="mdl-param-val" id="mdl-key-light-val">1.10</span>
+      </div>
+      <div class="mdl-param-row">
+        <span class="mdl-param-name">补光</span>
+        <input type="range" id="mdl-fill-light" min="0" max="2" step="0.05" value="0.55">
+        <span class="mdl-param-val" id="mdl-fill-light-val">0.55</span>
+      </div>
+    </details>
+
+    <!-- 变换微调 -->
+    <details class="mdl-section">
+      <summary>📐 模型变换与处理</summary>
+      <div class="mdl-param-row">
+        <span class="mdl-param-name">缩放</span>
+        <input type="range" id="mdl-scale" min="0.2" max="3" step="0.05" value="1">
+        <span class="mdl-param-val" id="mdl-scale-val">1.00</span>
+      </div>
+      <div class="mdl-param-row">
+        <span class="mdl-param-name">Y偏移</span>
+        <input type="range" id="mdl-y-offset" min="-5" max="5" step="0.1" value="0">
+        <span class="mdl-param-val" id="mdl-y-offset-val">0.0</span>
+      </div>
+      <div class="mdl-param-row">
+        <span class="mdl-param-name">X旋转</span>
+        <input type="range" id="mdl-rot-x" min="-180" max="180" step="5" value="0">
+        <span class="mdl-param-val" id="mdl-rot-x-val">0°</span>
+      </div>
+      <div class="mdl-param-row">
+        <span class="mdl-param-name">Y旋转</span>
+        <input type="range" id="mdl-rot-y" min="-180" max="180" step="5" value="0">
+        <span class="mdl-param-val" id="mdl-rot-y-val">0°</span>
+      </div>
+      <div class="mdl-param-row">
+        <span class="mdl-param-name">Z旋转</span>
+        <input type="range" id="mdl-rot-z" min="-180" max="180" step="5" value="0">
+        <span class="mdl-param-val" id="mdl-rot-z-val">0°</span>
+      </div>
+      <div class="mdl-btn-row">
+        <button id="mdl-flip-normals" class="mdl-btn">🔄 翻转法线</button>
+        <button id="mdl-reset-material" class="mdl-btn">🎨 重置材质</button>
+      </div>
+      <div class="mdl-btn-row">
+        <button id="mdl-reset-transform" class="mdl-btn ghost">↺ 重置变换</button>
+      </div>
+    </details>
+
+    <!-- 导出 -->
+    <details class="mdl-section">
+      <summary>📤 截图与导出</summary>
+      <div class="mdl-form-row-2">
+        <div>
+          <label>PNG 倍率</label>
+          <select id="mdl-png-scale">
+            <option value="1">1× 标准</option>
+            <option value="2" selected>2× 高清</option>
+            <option value="3">3× 超清</option>
+          </select>
+        </div>
+        <div>
+          <label>背景</label>
+          <select id="mdl-png-bg">
+            <option value="scene" selected>跟随场景背景</option>
+            <option value="transparent">透明背景</option>
+          </select>
+        </div>
+      </div>
+      <div class="mdl-btn-row">
+        <button id="mdl-download-png" class="mdl-btn primary">📷 下载 PNG</button>
+        <button id="mdl-download-html" class="mdl-btn">⬇️ 独立 HTML</button>
+      </div>
+      <div class="mdl-btn-row">
+        <button id="mdl-copy-json" class="mdl-btn ghost">📋 复制模型信息 JSON</button>
+      </div>
+    </details>
+
+    <!-- 历史 -->
+    <details class="mdl-section">
+      <summary>🕘 历史配置（<span id="mdl-history-count">0</span>）</summary>
+      <div id="mdl-history-list" class="mdl-history-list"></div>
+      <button id="mdl-history-clear" class="mdl-btn ghost" style="margin-top:6px;">清空历史</button>
+    </details>
+
+    <div class="mdl-stats" id="mdl-stats-panel">等待加载模型</div>
+  </aside>
+
+  <section class="mdl-main">
+    <div class="mdl-toolbar">
+      <div class="mdl-toolbar-name" id="mdl-toolbar-name">环面结（内置示例）</div>
+      <div class="mdl-toolbar-badge" id="mdl-toolbar-badge">STL / OBJ / GLTF / GLB 离线预览</div>
+      <div class="mdl-toolbar-spacer"></div>
+      <div class="mdl-toolbar-stat" id="mdl-fps">FPS 60</div>
+    </div>
+
+    <div class="mdl-canvas-wrap" id="mdl-canvas-wrap">
+      <div class="mdl-overlay-hint" id="mdl-overlay-hint">拖入 3D 模型文件到此区域，或点击左侧内置模型开始</div>
+    </div>
+
+    <div class="mdl-bottom-grid">
+      <div class="mdl-card">
+        <div class="mdl-card-title">📊 模型统计</div>
+        <div class="mdl-card-body" id="mdl-info-body">
+          <div class="mdl-empty-small">尚未加载模型</div>
+        </div>
+      </div>
+      <div class="mdl-card">
+        <div class="mdl-card-title">🧭 当前渲染状态</div>
+        <div class="mdl-card-body" id="mdl-extra-body">
+          <div class="mdl-empty-small">尚未加载模型</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div class="mdl-toast" id="mdl-toast"></div>
+
+<script src="../../js/libs/three.min.js"></script>
+<script src="../../js/libs/OrbitControls.js"></script>
+<script src="../../js/libs/STLLoader.js"></script>
+<script src="../../js/libs/OBJLoader.js"></script>
+<script src="../../js/libs/GLTFLoader.js"></script>
+<script src="../../js/model-viewer.js"></script>
+<script src="../../js/traffic-guard.js"></script>
+</body>
+</html>
