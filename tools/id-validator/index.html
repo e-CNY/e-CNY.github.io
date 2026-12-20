@@ -24,11 +24,21 @@
 
   <aside class="iv-panel">
     <h1 class="iv-title">🎫 证件号码校验</h1>
-    <p class="iv-sub">12 种号码 · 智能识别 · 批量校验</p>
+    <p class="iv-sub">12 种号码 · 农历扩展 · Excel 批量导入导出</p>
 
     <div class="iv-section">
       <label class="iv-label">校验类型</label>
       <div class="iv-mode-list" id="iv-mode-list"></div>
+    </div>
+
+    <!-- 批量导入 -->
+    <div class="iv-section">
+      <label class="iv-label">📂 批量导入文件</label>
+      <div class="iv-drop-zone" id="iv-drop-zone">
+        <span>点击或拖入文件</span>
+        <small>支持 .xlsx / .xls / .csv / .txt / .json</small>
+        <input type="file" id="iv-file-input" accept=".xlsx,.xls,.csv,.txt,.json" hidden>
+      </div>
     </div>
 
     <div class="iv-btn-row">
@@ -38,6 +48,9 @@
     <div class="iv-btn-row">
       <button id="iv-download-txt" class="iv-btn">⬇️ .txt</button>
       <button id="iv-download-csv" class="iv-btn">⬇️ .csv</button>
+    </div>
+    <div class="iv-btn-row">
+      <button id="iv-download-xlsx" class="iv-btn primary">📊 导出 Excel (.xlsx)</button>
     </div>
     <div class="iv-btn-row">
       <button id="iv-sample" class="iv-btn ghost">示例</button>
@@ -58,9 +71,9 @@
   <section class="iv-main">
     <div class="iv-input-wrap">
       <label class="iv-input-label" id="iv-input-label">输入号码（单条或多行批量）</label>
-      <textarea id="iv-input" spellcheck="false" placeholder="输入号码…&#10;&#10;单条：11010519491231002X&#10;批量（每行一条）：&#10;11010519491231002X&#10;390401199001011234&#10;6222021234567890123"></textarea>
+      <textarea id="iv-input" spellcheck="false" placeholder="输入号码…&#10;&#10;单条：11010519491231002X&#10;批量（每行一条）：&#10;11010519491231002X&#10;13800138000&#10;6222021234567890123"></textarea>
       <div class="iv-input-meta">
-        <span id="iv-input-hint">支持单条或批量（每行一条）</span>
+        <span id="iv-input-hint">支持单条或批量（每行一条），可拖入 Excel/CSV/TXT</span>
         <span id="iv-charcount">0 字符</span>
       </div>
     </div>
@@ -74,6 +87,10 @@
 
 <div class="iv-toast" id="iv-toast"></div>
 
+<script src="../../js/libs/xlsx.full.min.js"></script>
+<script src="../../js/libs/lunar.min.js"></script>
+<script src="../../js/libs/papaparse.min.js"></script>
+<script src="../../js/libs/FileSaver.min.js"></script>
 <script src="../../js/id-validator.js"></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

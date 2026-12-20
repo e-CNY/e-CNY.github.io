@@ -58,7 +58,7 @@
 
 /* ================= 批量处理模式 ================= */
 #mode-batch { overflow-y: auto; padding-right: 4px; display: none; } /* 允许内部滚动 */
-#mode-batch.active { display: flex; }
+#mode-batch.active { display: flex; flex-direction: column; }
 
 .tt-batch-upload {
   background: #f9f3e3; border: 2px dashed #d5c7a8; border-radius: 12px; padding: 30px;
@@ -94,7 +94,7 @@
 .tt-row { display: flex; gap: 10px; }
 .tt-row > div { flex: 1; }
 .tt-batch-checks { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.85rem; color: #3d3226; }
-.tt-batch-checks label { display: flex; align-items: center; gap: 6px; font-weight: normal; cursor: pointer; margin: 0; }
+.tt-batch-checks label { display: flex; align-items: center; gap:6px; font-weight: normal; cursor: pointer; margin: 0; }
 .tt-batch-checks input { accent-color: #8a5a2b; width: 16px; height: 16px; }
 
 .tt-batch-log {
@@ -161,13 +161,11 @@
 
 .tt-diff-result { min-height: 120px; max-height: 240px; margin-top: 4px; }
 .tt-diff-log { min-height: 60px; max-height: 120px; margin-top: 8px; }
-/* 行内高亮（双编辑框只读镜像区 & 结果区） */
 .tt-diff-result .diff-add { color: #1faa6b; }
 .tt-diff-result .diff-del { color: #d94b4b; }
 .tt-diff-result .diff-hunk { color: #8a94a6; }
 .tt-diff-result .diff-ctx { color: #c7d0e0; }
 
-/* 双编辑框行内高亮：高亮层垫底，textarea 透明叠加，字体/行高/内边距需完全一致以对齐 */
 .tt-diff-editor-wrap { position: relative; flex: 1; min-height: 140px; }
 .tt-diff-editor-wrap .tt-diff-highlight {
   position: absolute; top: 0; left: 0; right: 0; bottom: 0; margin: 0;
@@ -185,3 +183,14 @@
 }
 .tt-diff-highlight .hl-add { background: rgba(31,170,107,.20); border-radius: 2px; }
 .tt-diff-highlight .hl-del { background: rgba(217,75,75,.20); border-radius: 2px; }
+
+/* ================= ③ 扫描 ZIP 导出文件名（沿用原配色，不改原规则） ================= */
+.tt-zip-drop{border:2px dashed #d5c7a8;border-radius:10px;padding:18px;text-align:center;cursor:pointer;background:#fdf8ec;transition:.2s;}
+.tt-zip-drop.dragover{border-color:#8a5a2b;background:#fffbf0;}
+.tt-zip-drop .ico{font-size:1.8rem;}
+.tt-zip-drop .hint,.tt-section .hint{color:#8a7a5f;font-size:.78rem;}
+.tt-zip-opts{display:flex;gap:12px;flex-wrap:wrap;font-size:.82rem;margin-top:10px;align-items:center;}
+.tt-zip-opts label{display:flex;align-items:center;gap:5px;cursor:pointer;font-weight:normal;margin:0;}
+.tt-zip-opts input[type=checkbox]{accent-color:#8a5a2b;}
+.tt-zip-count{font-size:.8rem;color:#8a7a5f;margin-left:auto;}
+.tt-zip-count b{color:#8a5a2b;font-family:monospace;}

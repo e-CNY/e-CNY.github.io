@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
 <script>window.IS_WASM_TOOL = false;</script>
@@ -336,6 +336,47 @@
         <label style="margin-top:4px;">说明：以上作用于目录。单段文本的 JSON/CSV、拆分、目录树导出、模板生成已移到 ③ 单文本处理。</label>
         <button class="tt-btn primary" id="btn-run-merge" style="width:100%; margin-top:12px;">▶ 执行合并</button>
       </div>
+    </div>
+
+    <!-- ③ 扫描 ZIP 导出文件名（横行 / 纵行逗号排列 → TXT） -->
+    <div class="tt-section tt-diff-card" style="margin-top:16px;">
+      <h3>③ 扫描 ZIP 导出文件名（横行 / 纵行逗号排列 → TXT）</h3>
+      <p class="hint" style="margin:0 0 10px;">网页无法直接读文件夹，请把文件夹压缩成 ZIP 上传；全程浏览器本地解压，不上传服务器。</p>
+      <div class="tt-zip-drop" id="zipDrop">
+        <input type="file" id="zipInput" accept=".zip,application/zip,application/x-zip-compressed" hidden>
+        <div class="ico">🗜️</div>
+        <div><strong>点击选择 ZIP</strong> 或拖拽 ZIP 到此处</div>
+        <div class="hint">支持子文件夹；自动跳过 __MACOSX / .DS_Store 等</div>
+      </div>
+      <div class="tt-row" style="margin-top:10px;">
+        <div><label>扩展名过滤（逗号分隔，空=全部）</label><input type="text" id="zipExts" class="tt-input full" placeholder="如: jpg,png,txt"></div>
+        <div><label>文件名包含（空=全部）</label><input type="text" id="zipContains" class="tt-input full" placeholder="关键字"></div>
+        <div><label>排除（逗号分隔，支持通配符 * ?）</label><input type="text" id="zipExclude" class="tt-input full" placeholder="如: *.min.js,Thumbs.db"></div>
+      </div>
+      <div class="tt-zip-opts">
+        <label><input type="checkbox" id="zipRecur" checked> 递归子目录</label>
+        <label><input type="checkbox" id="zipFullPath"> 含相对路径</label>
+        <label><input type="checkbox" id="zipKeepExt" checked> 保留扩展名</label>
+        <label><input type="checkbox" id="zipSort" checked> 排序</label>
+        <label><input type="checkbox" id="zipUniq" checked> 去重</label>
+        <label><input type="checkbox" id="zipQuote"> 每个名称加引号</label>
+        <span class="tt-group-title" style="width:auto">排列</span>
+        <select id="zipLayout" class="tt-input" style="width:auto;min-width:150px;">
+          <option value="v">纵排（每行一个）</option>
+          <option value="h">横排（逗号分隔一行）</option>
+          <option value="hs">横排（逗号+空格）</option>
+          <option value="custom">自定义分隔符</option>
+        </select>
+        <input type="text" id="zipSep" class="tt-input" placeholder="自定义分隔符" style="width:110px;display:none;">
+      </div>
+      <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="tt-btn primary" id="zipScanBtn">🔍 扫描预览</button>
+        <button class="tt-btn" id="zipExportBtn">💾 导出为 TXT</button>
+        <button class="tt-btn danger" id="zipClearBtn">✕ 清除</button>
+        <span class="tt-zip-count" id="zipCount">未加载 ZIP</span>
+      </div>
+      <textarea id="zipPreview" class="tt-input" readonly placeholder="扫描结果预览…" style="width:100%;min-height:120px;margin-top:10px;font-family:Consolas,Monaco,monospace;font-size:.85rem;"></textarea>
+      <div class="tt-batch-log" id="zipLog"><span class="log-sub">等待上传 ZIP…</span></div>
     </div>
 
     <!-- 日志展示 -->

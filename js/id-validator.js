@@ -1,4 +1,4 @@
-/* js/id-validator.js —— 证件号码校验器 */
+/* js/id-validator.js —— 证件号码校验器（升级版：Excel/CSV 批量 + 农历历法扩展） */
 (function () {
   'use strict';
 
@@ -20,8 +20,12 @@
   var btnCopy        = $('iv-copy');
   var btnDlTxt       = $('iv-download-txt');
   var btnDlCsv       = $('iv-download-csv');
+  var btnDlXlsx      = $('iv-download-xlsx');
   var btnSample      = $('iv-sample');
   var btnClear       = $('iv-clear');
+
+  var dropZone       = $('iv-drop-zone');
+  var fileInput      = $('iv-file-input');
 
   /* ---------- 状态 ---------- */
   var activeMode = 'auto';
@@ -48,12 +52,9 @@
   }
   function copyText(text) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () {
-        toast('已复制到剪贴板');
-      }).catch(function () { fallbackCopy(text); });
-    } else {
-      fallbackCopy(text);
-    }
+      navigator.clipboard.writeText(text).then(function () { toast('已复制到剪贴板'); })
+        .catch(function () { fallbackCopy(text); });
+    } else fallbackCopy(text);
   }
   function fallbackCopy(text) {
     var ta = document.createElement('textarea');
@@ -67,7 +68,11 @@
     document.body.removeChild(ta);
   }
   function downloadFile(content, filename, mime) {
-    var blob = new Blob([content], { type: mime });
+    var blob = (content instanceof Blob) ? content : new Blob([content], { type: mime });
+    if (typeof window.saveAs === 'function') {
+      window.saveAs(blob, filename);
+      return;
+    }
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url;
@@ -98,23 +103,18 @@
   var ZODIACS = ['鼠', '牛', '虎', '兔', '龙', '蛇', '马', '羊', '猴', '鸡', '狗', '猪'];
 
   var PHONE_PREFIX = {
-    // 移动
     '134': '移动', '135': '移动', '136': '移动', '137': '移动', '138': '移动',
     '139': '移动', '147': '移动', '148': '移动', '150': '移动', '151': '移动',
     '152': '移动', '157': '移动', '158': '移动', '159': '移动', '172': '移动',
     '178': '移动', '182': '移动', '183': '移动', '184': '移动', '187': '移动',
     '188': '移动', '195': '移动', '197': '移动', '198': '移动',
-    // 联通
     '130': '联通', '131': '联通', '132': '联通', '145': '联通', '146': '联通',
     '155': '联通', '156': '联通', '166': '联通', '167': '联通', '171': '联通',
     '175': '联通', '176': '联通', '185': '联通', '186': '联通', '196': '联通',
-    // 电信
     '133': '电信', '149': '电信', '153': '电信', '173': '电信', '174': '电信',
     '177': '电信', '180': '电信', '181': '电信', '189': '电信', '190': '电信',
     '191': '电信', '193': '电信', '199': '电信',
-    // 广电
     '192': '广电',
-    // 虚拟运营商
     '162': '虚拟', '165': '虚拟', '170': '虚拟'
   };
 
@@ -144,7 +144,7 @@
   };
 
   /* ============================================================
-   * 日期 / 星座 / 生肖
+   * 日期 / 星座 / 生肖 / 农历扩展
    * ============================================================ */
   function isValidDate(y, m, d) {
     if (y < 1900 || y > 2100) return false;
@@ -184,17 +184,76 @@
     return c;
   }
 
+  /* 用 lunar.min.js 生成农历/干支/节气/纳音扩展信息 */
+  function getLunarExtra(y, m, d) {
+    var result = null;
+    try {
+      var lunar = null;
+      // lunar-javascript 全局通常提供 Solar / Lunar
+      if (window.Solar && typeof window.Solar.fromYmd === 'function') {
+        var solar = window.Solar.fromYmd(y, m, d);
+        if (solar && typeof solar.getLunar === 'function') {
+          lunar = solar.getLunar();
+          result = { lunar: lunar, solar: solar };
+        }
+      } else if (window.Lunar && typeof window.Lunar.fromDate === 'function') {
+        lunar = window.Lunar.fromDate(new Date(y, m - 1, d));
+        result = { lunar: lunar, solar: null };
+      }
+      if (!result) return null;
+    } catch (e) {
+      return null;
+    }
+
+    var info = [];
+    var lunar = result.lunar;
+    var solar = result.solar;
+
+    try {
+      if (lunar) {
+        var lunarStr = '';
+        if (typeof lunar.getYearInChinese === 'function' &&
+            typeof lunar.getMonthInChinese === 'function' &&
+            typeof lunar.getDayInChinese === 'function') {
+          lunarStr = lunar.getYearInChinese() + '年' +
+            lunar.getMonthInChinese() + '月' +
+            lunar.getDayInChinese();
+          info.push({ key: '农历生日', val: lunarStr });
+        }
+        if (typeof lunar.getGanZhi === 'function') {
+          info.push({ key: '干支纪年', val: lunar.getGanZhi() });
+        }
+        if (typeof lunar.getYearShengXiao === 'function') {
+          info.push({ key: '生肖(农历)', val: lunar.getYearShengXiao() });
+        }
+        if (typeof lunar.getJieQi === 'function') {
+          var jq = lunar.getJieQi();
+          if (jq) info.push({ key: '当日节气', val: jq });
+        }
+        if (typeof lunar.getDayNaYin === 'function') {
+          var nain = lunar.getDayNaYin();
+          if (nain) info.push({ key: '日纳音', val: nain });
+        }
+      }
+      if (solar && typeof solar.getXingZuo === 'function') {
+        info.push({ key: '星座(历法)', val: solar.getXingZuo() + '座' });
+      }
+    } catch (e) {}
+
+    if (!info.length) return null;
+    return {
+      list: info,
+      lunarText: (lunar && typeof lunar.toString === 'function') ? lunar.toString() : ''
+    };
+  }
+
   /* ============================================================
-   * 1. 身份证校验（18 位 / 15 位）
+   * 1. 身份证校验
    * ============================================================ */
   function validateIdCard(id) {
     id = String(id || '').trim().toUpperCase();
-    if (/^\d{17}[\dX]$/.test(id)) {
-      return validateIdCard18(id);
-    }
-    if (/^\d{15}$/.test(id)) {
-      return validateIdCard15(id);
-    }
+    if (/^\d{17}[\dX]$/.test(id)) return validateIdCard18(id);
+    if (/^\d{15}$/.test(id)) return validateIdCard15(id);
     return { valid: false, reason: '格式不是 15 位或 18 位' };
   }
 
@@ -202,9 +261,7 @@
     var weights = [7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2];
     var checkCodes = ['1', '0', 'X', '9', '8', '7', '6', '5', '4', '3', '2'];
     var sum = 0;
-    for (var i = 0; i < 17; i++) {
-      sum += parseInt(id[i], 10) * weights[i];
-    }
+    for (var i = 0; i < 17; i++) sum += parseInt(id[i], 10) * weights[i];
     var expected = checkCodes[sum % 11];
     var actual = id[17];
     if (expected !== actual) {
@@ -214,14 +271,11 @@
   }
 
   function validateIdCard15(id) {
-    // 15 位老身份证转换为 18 位
     var id18 = id.substr(0, 6) + '19' + id.substr(6, 9);
     var weights = [7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2];
     var checkCodes = ['1', '0', 'X', '9', '8', '7', '6', '5', '4', '3', '2'];
     var sum = 0;
-    for (var i = 0; i < 17; i++) {
-      sum += parseInt(id18[i], 10) * weights[i];
-    }
+    for (var i = 0; i < 17; i++) sum += parseInt(id18[i], 10) * weights[i];
     var expected = checkCodes[sum % 11];
     id18 += expected;
     var info = parseIdCardInfo(id18, 18);
@@ -254,11 +308,18 @@
       { key: '生肖', val: zodiac },
       { key: '星座', val: constellation }
     ];
-    return { valid: true, info: info };
+
+    var lunarExtra = getLunarExtra(year, month, day);
+    return {
+      valid: true,
+      info: info,
+      lunarExtra: lunarExtra,
+      birth: { y: year, m: month, d: day }
+    };
   }
 
   /* ============================================================
-   * 2. Luhn 算法
+   * 2. Luhn
    * ============================================================ */
   function luhnCheck(num) {
     var digits = String(num).replace(/\D/g, '');
@@ -282,12 +343,8 @@
    * ============================================================ */
   function validateBankCard(num) {
     var digits = String(num).replace(/[\s-]/g, '');
-    if (!/^\d{12,19}$/.test(digits)) {
-      return { valid: false, reason: '卡号应为 12-19 位数字' };
-    }
-    if (!luhnCheck(digits)) {
-      return { valid: false, reason: 'Luhn 校验失败，卡号可能无效' };
-    }
+    if (!/^\d{12,19}$/.test(digits)) return { valid: false, reason: '卡号应为 12-19 位数字' };
+    if (!luhnCheck(digits)) return { valid: false, reason: 'Luhn 校验失败，卡号可能无效' };
     var type = '未知卡种';
     for (var i = 0; i < CARD_TYPES.length; i++) {
       if (CARD_TYPES[i].test(digits)) { type = CARD_TYPES[i].name; break; }
@@ -305,13 +362,11 @@
   }
 
   /* ============================================================
-   * 4. 手机号（中国大陆）
+   * 4. 手机号
    * ============================================================ */
   function validatePhone(num) {
     var digits = String(num).trim();
-    if (!/^1[3-9]\d{9}$/.test(digits)) {
-      return { valid: false, reason: '格式应为 1[3-9]xxxxxxxxx（11 位）' };
-    }
+    if (!/^1[3-9]\d{9}$/.test(digits)) return { valid: false, reason: '格式应为 1[3-9]xxxxxxxxx（11 位）' };
     var prefix = digits.substr(0, 3);
     var op = PHONE_PREFIX[prefix] || '未知运营商';
     return {
@@ -326,68 +381,53 @@
   }
 
   /* ============================================================
-   * 5. 统一社会信用代码（GB 32100-2015）
+   * 5. 统一社会信用代码
    * ============================================================ */
   var CC_CHARS = '0123456789ABCDEFGHJKLMNPQRTUWXY';
   var CC_WEIGHTS = [1, 3, 9, 27, 19, 26, 16, 17, 20, 29, 25, 13, 8, 24, 10, 30, 28];
 
   function validateCreditCode(code) {
     code = String(code || '').trim().toUpperCase();
-    if (code.length !== 18) {
-      return { valid: false, reason: '信用代码应为 18 位' };
-    }
+    if (code.length !== 18) return { valid: false, reason: '信用代码应为 18 位' };
     for (var i = 0; i < 18; i++) {
       if (CC_CHARS.indexOf(code[i]) === -1) {
-        return { valid: false, reason: '第 ' + (i + 1) + ' 位字符 "' + code[i] + '" 不合法（应为数字或 ' + CC_CHARS + ' 中的字符）' };
+        return { valid: false, reason: '第 ' + (i + 1) + ' 位字符 "' + code[i] + '" 不合法' };
       }
     }
     var sum = 0;
-    for (var j = 0; j < 17; j++) {
-      var v = CC_CHARS.indexOf(code[j]);
-      sum += v * CC_WEIGHTS[j];
-    }
+    for (var j = 0; j < 17; j++) sum += CC_CHARS.indexOf(code[j]) * CC_WEIGHTS[j];
     var mod = sum % 31;
     var checkChar = mod === 0 ? '0' : CC_CHARS[31 - mod];
     if (checkChar !== code[17]) {
       return { valid: false, reason: '校验位不匹配（应为 ' + checkChar + '，实际 ' + code[17] + '）' };
     }
     var regDept = { '1': '机构编制', '5': '民政', '9': '工商', 'Y': '其他' }[code[0]] || '未知';
-    var orgType = code[1];
-    var region = code.substr(2, 6);
     return {
       valid: true,
       info: [
         { key: '信用代码', val: code },
         { key: '登记部门', val: regDept },
-        { key: '机构类型', val: orgType },
-        { key: '行政区划', val: region },
+        { key: '机构类型', val: code[1] },
+        { key: '行政区划', val: code.substr(2, 6) },
         { key: '校验位', val: checkChar + '（通过）' }
       ]
     };
   }
 
   /* ============================================================
-   * 6. 组织机构代码（GB 11714-1997）
+   * 6. 组织机构代码
    * ============================================================ */
   var OC_CHARS = '0123456789ABCDEFGHJKLMNPQRTUWXY';
   var OC_WEIGHTS = [3, 7, 9, 10, 5, 8, 4, 2];
 
   function validateOrgCode(code) {
-    code = String(code || '').trim().toUpperCase();
-    // 允许 XXXXXXXX-X 或 XXXXXXXX
-    code = code.replace(/-/g, '');
-    if (code.length !== 9) {
-      return { valid: false, reason: '组织机构代码应为 9 位（XXXXXXX-X）' };
-    }
+    code = String(code || '').trim().toUpperCase().replace(/-/g, '');
+    if (code.length !== 9) return { valid: false, reason: '组织机构代码应为 9 位（XXXXXXX-X）' };
     for (var i = 0; i < 8; i++) {
-      if (OC_CHARS.indexOf(code[i]) === -1) {
-        return { valid: false, reason: '第 ' + (i + 1) + ' 位字符不合法' };
-      }
+      if (OC_CHARS.indexOf(code[i]) === -1) return { valid: false, reason: '第 ' + (i + 1) + ' 位字符不合法' };
     }
     var sum = 0;
-    for (var j = 0; j < 8; j++) {
-      sum += OC_CHARS.indexOf(code[j]) * OC_WEIGHTS[j];
-    }
+    for (var j = 0; j < 8; j++) sum += OC_CHARS.indexOf(code[j]) * OC_WEIGHTS[j];
     var c9 = 11 - (sum % 11);
     if (c9 === 10) c9 = 'X';
     else if (c9 === 11) c9 = '0';
@@ -405,78 +445,45 @@
   }
 
   /* ============================================================
-   * 7. ISBN-10 / ISBN-13
+   * 7. ISBN / 8. ISSN
    * ============================================================ */
   function validateISBN(code) {
     code = String(code || '').replace(/[-\s]/g, '').toUpperCase();
-    if (code.length === 10) return validateISBN10(code);
-    if (code.length === 13) return validateISBN13(code);
+    if (code.length === 10) {
+      if (!/^\d{9}[\dX]$/.test(code)) return { valid: false, reason: 'ISBN-10 格式应为 9 位数字 + 数字或 X' };
+      var sum = 0;
+      for (var i = 0; i < 9; i++) sum += parseInt(code[i], 10) * (10 - i);
+      sum += (code[9] === 'X' ? 10 : parseInt(code[9], 10));
+      if (sum % 11 !== 0) return { valid: false, reason: 'ISBN-10 校验失败' };
+      return { valid: true, info: [{ key: 'ISBN-10', val: code }, { key: '校验', val: '通过' }] };
+    }
+    if (code.length === 13) {
+      if (!/^\d{13}$/.test(code)) return { valid: false, reason: 'ISBN-13 格式应为 13 位数字' };
+      var s2 = 0;
+      for (var j = 0; j < 12; j++) s2 += parseInt(code[j], 10) * (j % 2 === 0 ? 1 : 3);
+      var chk = (10 - (s2 % 10)) % 10;
+      if (chk !== parseInt(code[12], 10)) {
+        return { valid: false, reason: 'ISBN-13 校验位不匹配（应为 ' + chk + '，实际 ' + code[12] + '）' };
+      }
+      return {
+        valid: true,
+        info: [
+          { key: 'ISBN-13', val: code },
+          { key: 'EAN 前缀', val: code.substr(0, 3) },
+          { key: '校验', val: '通过' }
+        ]
+      };
+    }
     return { valid: false, reason: 'ISBN 应为 10 位或 13 位' };
   }
 
-  function validateISBN10(code) {
-    if (!/^\d{9}[\dX]$/.test(code)) {
-      return { valid: false, reason: 'ISBN-10 格式应为 9 位数字 + 数字或 X' };
-    }
-    var sum = 0;
-    for (var i = 0; i < 9; i++) {
-      sum += parseInt(code[i], 10) * (10 - i);
-    }
-    var last = code[9] === 'X' ? 10 : parseInt(code[9], 10);
-    sum += last * 1;
-    if (sum % 11 !== 0) {
-      return { valid: false, reason: 'ISBN-10 校验失败（sum % 11 ≠ 0）' };
-    }
-    return {
-      valid: true,
-      info: [
-        { key: 'ISBN-10', val: code },
-        { key: '校验', val: '通过' }
-      ]
-    };
-  }
-
-  function validateISBN13(code) {
-    if (!/^\d{13}$/.test(code)) {
-      return { valid: false, reason: 'ISBN-13 格式应为 13 位数字' };
-    }
-    var sum = 0;
-    for (var i = 0; i < 12; i++) {
-      sum += parseInt(code[i], 10) * (i % 2 === 0 ? 1 : 3);
-    }
-    var check = (10 - (sum % 10)) % 10;
-    if (check !== parseInt(code[12], 10)) {
-      return { valid: false, reason: 'ISBN-13 校验位不匹配（应为 ' + check + '，实际 ' + code[12] + '）' };
-    }
-    var prefix = code.substr(0, 3);
-    var area = prefix === '978' || prefix === '979' ? 'Bookland（图书）' : '未知';
-    return {
-      valid: true,
-      info: [
-        { key: 'ISBN-13', val: code },
-        { key: 'EAN 前缀', val: prefix + '（' + area + '）' },
-        { key: '校验', val: '通过' }
-      ]
-    };
-  }
-
-  /* ============================================================
-   * 8. ISSN
-   * ============================================================ */
   function validateISSN(code) {
     code = String(code || '').replace(/[-\s]/g, '').toUpperCase();
-    if (!/^\d{7}[\dX]$/.test(code)) {
-      return { valid: false, reason: 'ISSN 格式应为 7 位数字 + 数字或 X' };
-    }
+    if (!/^\d{7}[\dX]$/.test(code)) return { valid: false, reason: 'ISSN 格式应为 7 位数字 + 数字或 X' };
     var sum = 0;
-    for (var i = 0; i < 7; i++) {
-      sum += parseInt(code[i], 10) * (8 - i);
-    }
-    var last = code[7] === 'X' ? 10 : parseInt(code[7], 10);
-    sum += last * 1;
-    if (sum % 11 !== 0) {
-      return { valid: false, reason: 'ISSN 校验失败（sum % 11 ≠ 0）' };
-    }
+    for (var i = 0; i < 7; i++) sum += parseInt(code[i], 10) * (8 - i);
+    sum += (code[7] === 'X' ? 10 : parseInt(code[7], 10));
+    if (sum % 11 !== 0) return { valid: false, reason: 'ISSN 校验失败' };
     return {
       valid: true,
       info: [
@@ -487,7 +494,7 @@
   }
 
   /* ============================================================
-   * 9. VIN 车辆识别码（ISO 3779）
+   * 9. VIN / 10. IMEI / 11. MAC
    * ============================================================ */
   var VIN_VAL = {
     '0': 0, '1': 1, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9,
@@ -499,15 +506,9 @@
 
   function validateVIN(vin) {
     vin = String(vin || '').trim().toUpperCase();
-    if (vin.length !== 17) {
-      return { valid: false, reason: 'VIN 应为 17 位' };
-    }
-    if (/[IOQ]/i.test(vin)) {
-      return { valid: false, reason: 'VIN 不能包含 I、O、Q' };
-    }
-    if (!/^[0-9A-HJ-NPR-Z]{17}$/.test(vin)) {
-      return { valid: false, reason: '包含非法字符' };
-    }
+    if (vin.length !== 17) return { valid: false, reason: 'VIN 应为 17 位' };
+    if (/[IOQ]/i.test(vin)) return { valid: false, reason: 'VIN 不能包含 I、O、Q' };
+    if (!/^[0-9A-HJ-NPR-Z]{17}$/.test(vin)) return { valid: false, reason: '包含非法字符' };
     var sum = 0;
     for (var i = 0; i < 17; i++) {
       var v = VIN_VAL[vin[i]];
@@ -519,31 +520,21 @@
     if (check !== vin[8]) {
       return { valid: false, reason: '校验位不匹配（应为 ' + check + '，实际 ' + vin[8] + '）' };
     }
-    var country = VIN_COUNTRY[vin[0]] || '未知';
-    var yearCode = vin[9];
-    var year = VIN_YEAR[yearCode] || '未知';
     return {
       valid: true,
       info: [
         { key: 'VIN', val: vin },
-        { key: '生产国家', val: country },
-        { key: '车型年', val: year },
+        { key: '生产国家', val: VIN_COUNTRY[vin[0]] || '未知' },
+        { key: '车型年', val: VIN_YEAR[vin[9]] || '未知' },
         { key: '校验位', val: check + '（通过）' }
       ]
     };
   }
 
-  /* ============================================================
-   * 10. IMEI
-   * ============================================================ */
   function validateIMEI(num) {
     var digits = String(num || '').replace(/[\s-]/g, '');
-    if (!/^\d{15}$/.test(digits)) {
-      return { valid: false, reason: 'IMEI 应为 15 位数字' };
-    }
-    if (!luhnCheck(digits)) {
-      return { valid: false, reason: 'Luhn 校验失败，IMEI 可能无效' };
-    }
+    if (!/^\d{15}$/.test(digits)) return { valid: false, reason: 'IMEI 应为 15 位数字' };
+    if (!luhnCheck(digits)) return { valid: false, reason: 'Luhn 校验失败，IMEI 可能无效' };
     return {
       valid: true,
       info: [
@@ -554,77 +545,62 @@
     };
   }
 
-  /* ============================================================
-   * 11. MAC 地址
-   * ============================================================ */
   function validateMAC(addr) {
     var s = String(addr || '').trim();
     var normalized = s.replace(/[:\-]/g, '').toUpperCase();
     if (!/^[0-9A-F]{12}$/.test(normalized)) {
-      return { valid: false, reason: 'MAC 应为 12 位十六进制（xx:xx:xx:xx:xx:xx 或 xx-xx-...）' };
+      return { valid: false, reason: 'MAC 应为 12 位十六进制（xx:xx:xx:xx:xx:xx）' };
     }
-    var oui = normalized.substr(0, 6);
+    var formatted = normalized.replace(/(.{2})/g, '$1:').replace(/:$/, '').toUpperCase();
     var group = (parseInt(normalized[1], 16) & 1) === 1 ? '组播' : '单播';
     var local = (parseInt(normalized[1], 16) & 2) === 2 ? '本地管理' : '全局管理';
-    var formatted = normalized.replace(/(.{2})/g, '$1:').replace(/:$/, '').toUpperCase();
     return {
       valid: true,
       info: [
         { key: 'MAC 地址', val: formatted },
-        { key: 'OUI 前 3 字节', val: oui },
+        { key: 'OUI 前 3 字节', val: normalized.substr(0, 6) },
         { key: '地址类型', val: group + ' / ' + local }
       ]
     };
   }
 
   /* ============================================================
-   * 12. 中国护照 / 通行证
+   * 12. 护照通行证
    * ============================================================ */
   function validatePassport(code) {
     code = String(code || '').trim().toUpperCase();
-    // 中国护照：E + 8 位（新版）、G + 8 位（旧版）
     if (/^[EG]\d{8}$/.test(code)) {
-      var type = code[0] === 'E' ? '电子普通护照（2012 版）' : '普通护照（旧版）';
       return {
         valid: true,
         info: [
           { key: '护照号', val: code },
-          { key: '类型', val: type }
+          { key: '类型', val: code[0] === 'E' ? '电子普通护照（2012 版）' : '普通护照（旧版）' }
         ]
       };
     }
-    // 港澳居民来往内地通行证（回乡证）
     if (/^[HM]\d{8}$/.test(code) || /^[HM]\d{10}$/.test(code)) {
       return {
         valid: true,
         info: [
           { key: '证件号', val: code },
           { key: '类型', val: '港澳居民来往内地通行证（回乡证）' },
-          { key: '备注', val: code.length === 10 ? '新版' : '旧版' }
+          { key: '版本', val: code.length === 10 ? '新版' : '旧版' }
         ]
       };
     }
-    // 大陆居民往来港澳通行证
     if (/^C\d{8}$/.test(code)) {
       return {
         valid: true,
-        info: [
-          { key: '证件号', val: code },
-          { key: '类型', val: '大陆居民往来港澳通行证' }
-        ]
+        info: [{ key: '证件号', val: code }, { key: '类型', val: '大陆居民往来港澳通行证' }]
       };
     }
-    // 台湾居民来往大陆通行证（台胞证）
     if (/^\d{8}$/.test(code)) {
       return {
         valid: true,
-        info: [
-          { key: '证件号', val: code },
-          { key: '类型', val: '台湾居民来往大陆通行证（台胞证）' }
-        ]
+        info: [{ key: '证件号', val: code }, { key: '类型', val: '台湾居民来往大陆通行证（台胞证）' }]
       };
     }
-    return { valid: false, reason: '无法识别的证件格式（支持：E/G+8 位护照、H/M+8/10 位回乡证、C+8 位港澳通行证、8 位台胞证）' };
+    return { valid: false, reason: '无法识别的证件格式' };
   }
 
   /* ============================================================
@@ -637,7 +613,6 @@
     if (/^1[3-9]\d{9}$/.test(s)) return 'phone';
     if (/^\d{16,19}$/.test(s)) return 'bankcard';
     if (/^[0-9A-HJ-NPR-Z]{17}$/i.test(s)) return 'vin';
-    if (/^\d{15}$/.test(s)) return 'imei';
     if (/^[0-9A-Z]{18}$/i.test(s) && !/^\d{17}[\dX]$/.test(s)) return 'creditcode';
     if (/^\d{13}$/.test(s)) return 'isbn';
     if (/^\d{9}[\dXx]$/.test(s)) return 'isbn';
@@ -652,7 +627,7 @@
   }
 
   /* ============================================================
-   * 类型列表配置
+   * 类型配置与模式按钮
    * ============================================================ */
   var MODES = [
     { id: 'auto',        name: '🎯 智能识别',   desc: '自动判断' },
@@ -687,17 +662,14 @@
     Array.prototype.forEach.call(btns, function (b) {
       b.classList.toggle('active', b.dataset.mode === id);
     });
-    // 更新提示
     if (id === 'auto') {
       inputLabelEl.textContent = '输入号码（单条或多行批量，自动识别类型）';
-      inputHintEl.textContent = '自动判断号码类型后校验';
+      inputHintEl.textContent = '自动判断号码类型后校验，可拖入 Excel/CSV/TXT';
     } else {
       var mode = null;
-      for (var i = 0; i < MODES.length; i++) {
-        if (MODES[i].id === id) { mode = MODES[i]; break; }
-      }
+      for (var i = 0; i < MODES.length; i++) if (MODES[i].id === id) { mode = MODES[i]; break; }
       inputLabelEl.textContent = '输入' + (mode ? mode.name.replace(/^[^ ]+ /, '') : '') + '号码（单条或多行批量）';
-      inputHintEl.textContent = '按所选类型校验每个号码';
+      inputHintEl.textContent = '按所选类型校验每个号码，可拖入 Excel/CSV/TXT';
     }
   }
 
@@ -748,9 +720,22 @@
         result.info.forEach(function (row) {
           html += '<div class="iv-result-row">' +
             '<span class="iv-result-key">' + escapeHtml(row.key) + '</span>' +
-            '<span class="iv-result-val' + (row.big ? ' big' : '') + '">' + escapeHtml(row.val) + '</span>' +
+            '<span class="iv-result-val">' + escapeHtml(row.val) + '</span>' +
             '</div>';
         });
+      }
+      // 农历扩展
+      if (result.lunarExtra && result.lunarExtra.list && result.lunarExtra.list.length) {
+        html += '<div class="iv-lunar-box">' +
+          '<div class="iv-lunar-title">🌙 农历与干支历法扩展</div>' +
+          '<div class="iv-lunar-grid">';
+        result.lunarExtra.list.forEach(function (it) {
+          html += '<div class="iv-lunar-kv">' +
+            '<span class="iv-lunar-k">' + escapeHtml(it.key) + '</span>' +
+            '<span class="iv-lunar-v">' + escapeHtml(it.val) + '</span>' +
+            '</div>';
+        });
+        html += '</div></div>';
       }
     } else {
       html += '<div class="iv-status fail">✗ 校验失败</div>';
@@ -769,9 +754,7 @@
   function renderBatchResult(items) {
     var total = items.length;
     var okCount = 0;
-    for (var i = 0; i < items.length; i++) {
-      if (items[i].result.valid) okCount++;
-    }
+    for (var i = 0; i < items.length; i++) if (items[i].result.valid) okCount++;
     var failCount = total - okCount;
 
     var html = '<div class="iv-batch-summary">' +
@@ -781,9 +764,7 @@
       '</div>';
 
     html += '<div class="iv-batch-table-wrap"><table class="iv-batch-table">' +
-      '<thead><tr>' +
-      '<th>#</th><th>号码</th><th>状态</th><th>详情</th>' +
-      '</tr></thead><tbody>';
+      '<thead><tr><th>#</th><th>号码</th><th>状态</th><th>详情</th></tr></thead><tbody>';
 
     for (var j = 0; j < items.length; j++) {
       var it = items[j];
@@ -791,11 +772,14 @@
       var statusCell, detailCell;
       if (r.valid) {
         statusCell = '<td class="ok">✓ 通过</td>';
-        var detail = '';
+        var detailParts = [];
         if (r.info && r.info.length) {
-          detail = r.info.map(function (x) { return x.key + ': ' + x.val; }).join(' · ');
+          r.info.forEach(function (x) { detailParts.push(x.key + ': ' + x.val); });
         }
-        detailCell = '<td class="reason">' + escapeHtml(detail) + '</td>';
+        if (r.lunarExtra && r.lunarExtra.list) {
+          r.lunarExtra.list.forEach(function (x) { detailParts.push(x.key + ': ' + x.val); });
+        }
+        detailCell = '<td class="reason">' + escapeHtml(detailParts.join(' · ')) + '</td>';
       } else {
         statusCell = '<td class="fail">✗ 失败</td>';
         detailCell = '<td class="reason">' + escapeHtml(r.reason || '') + '</td>';
@@ -828,15 +812,17 @@
     var lines = raw.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(function (s) { return s; });
 
     if (lines.length === 1) {
-      // 单条
       var res = validateOne(lines[0], activeMode);
       resultEl.innerHTML = renderSingleResult(lines[0], res);
 
-      // 构建文本结果
       var txt = '';
       if (res.valid) {
         txt = '✓ 校验通过\n';
         if (res.info) res.info.forEach(function (x) { txt += x.key + '：' + x.val + '\n'; });
+        if (res.lunarExtra && res.lunarExtra.list) {
+          txt += '\n【农历与干支扩展】\n';
+          res.lunarExtra.list.forEach(function (x) { txt += x.key + '：' + x.val + '\n'; });
+        }
       } else {
         txt = '✗ 校验失败\n原因：' + (res.reason || '未知') + '\n';
       }
@@ -844,7 +830,6 @@
       lastResultData = { mode: activeMode, input: lines[0], result: res };
       statsEl.textContent = res.valid ? '✓ 校验通过' : '✗ 校验失败';
     } else {
-      // 批量
       var items = [];
       for (var i = 0; i < lines.length; i++) {
         items.push({ input: lines[i], result: validateOne(lines[i], activeMode) });
@@ -869,9 +854,240 @@
   }
 
   /* ============================================================
+   * 文件导入（Excel / CSV / TXT / JSON）
+   * ============================================================ */
+  function extractValuesFromRows(rows) {
+    var vals = [];
+    if (!Array.isArray(rows)) return vals;
+    rows.forEach(function (row) {
+      if (row == null) return;
+      if (Array.isArray(row)) {
+        row.forEach(function (cell) {
+          if (cell == null) return;
+          var s = String(cell).trim();
+          if (s) vals.push(s);
+        });
+      } else if (typeof row === 'object') {
+        Object.keys(row).forEach(function (k) {
+          var s = row[k] == null ? '' : String(row[k]).trim();
+          if (s) vals.push(s);
+        });
+      }
+    });
+    return vals;
+  }
+
+  function importFromFile(file) {
+    if (!file) return;
+    var name = file.name || '';
+    var ext = name.toLowerCase().split('.').pop();
+
+    if (ext === 'xlsx' || ext === 'xls') {
+      if (!window.XLSX) { toast('xlsx.full.min.js 未加载'); return; }
+      var reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          var data = new Uint8Array(e.target.result);
+          var wb = window.XLSX.read(data, { type: 'array' });
+          var sheetName = wb.SheetNames[0];
+          var sheet = wb.Sheets[sheetName];
+          var rows = window.XLSX.utils.sheet_to_json(sheet, { header: 1 });
+          var vals = extractValuesFromRows(rows);
+          // 过滤表头常见的词
+          vals = vals.filter(function (v) { return !/^(号码|证件号|id|number|code|no\.?)$/i.test(v); });
+          if (!vals.length) { toast('Excel 中未找到号码数据'); return; }
+          inputEl.value = vals.join('\n');
+          updateCharCount();
+          validateAll();
+          toast('已从 Excel 导入 ' + vals.length + ' 条号码');
+        } catch (err) {
+          toast('Excel 解析失败：' + (err.message || err));
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    } else if (ext === 'json') {
+      var jr = new FileReader();
+      jr.onload = function (e) {
+        try {
+          var arr = JSON.parse(e.target.result);
+          var vals = Array.isArray(arr) ? arr.map(function (x) {
+            return typeof x === 'object' ? (x.id || x.code || x.number || x.value || JSON.stringify(x)) : String(x);
+          }) : [String(arr)];
+          inputEl.value = vals.filter(Boolean).join('\n');
+          updateCharCount();
+          validateAll();
+          toast('已从 JSON 导入 ' + vals.length + ' 条');
+        } catch (err) {
+          toast('JSON 解析失败');
+        }
+      };
+      jr.readAsText(file);
+    } else {
+      // CSV / TXT
+      var tr = new FileReader();
+      tr.onload = function (e) {
+        var text = e.target.result || '';
+        if (window.Papa && ext === 'csv') {
+          try {
+            var parsed = window.Papa.parse(text, { skipEmptyLines: true });
+            var vals = extractValuesFromRows(parsed.data);
+            if (vals.length) {
+              inputEl.value = vals.join('\n');
+            } else {
+              inputEl.value = text;
+            }
+          } catch (err) {
+            inputEl.value = text;
+          }
+        } else {
+          inputEl.value = text;
+        }
+        updateCharCount();
+        validateAll();
+        toast('已导入 ' + name);
+      };
+      tr.readAsText(file);
+    }
+  }
+
+  dropZone.addEventListener('click', function () { fileInput.click(); });
+  fileInput.addEventListener('change', function () {
+    if (fileInput.files && fileInput.files[0]) importFromFile(fileInput.files[0]);
+    fileInput.value = '';
+  });
+  ['dragenter', 'dragover'].forEach(function (ev) {
+    dropZone.addEventListener(ev, function (e) {
+      e.preventDefault();
+      dropZone.classList.add('dragover');
+    });
+  });
+  ['dragleave', 'drop'].forEach(function (ev) {
+    dropZone.addEventListener(ev, function (e) {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+    });
+  });
+  dropZone.addEventListener('drop', function (e) {
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      importFromFile(e.dataTransfer.files[0]);
+    }
+  });
+
+  /* ============================================================
+   * 导出 Excel / CSV / TXT / 复制
+   * ============================================================ */
+  btnDlXlsx.addEventListener('click', function () {
+    if (!lastResultData) { toast('请先校验数据'); return; }
+    if (!window.XLSX) { toast('xlsx.full.min.js 未加载'); return; }
+
+    try {
+      var wb = window.XLSX.utils.book_new();
+      var rows = [['序号', '号码', '状态', '详情', '农历/扩展']];
+
+      if (lastResultData.items) {
+        lastResultData.items.forEach(function (it, idx) {
+          var r = it.result;
+          var detail = '';
+          var lunar = '';
+          if (r.valid) {
+            detail = (r.info || []).map(function (x) { return x.key + '=' + x.val; }).join('; ');
+            lunar = (r.lunarExtra && r.lunarExtra.list || []).map(function (x) { return x.key + '=' + x.val; }).join('; ');
+          } else {
+            detail = r.reason || '';
+          }
+          rows.push([idx + 1, it.input, r.valid ? '通过' : '失败', detail, lunar]);
+        });
+      } else if (lastResultData.input) {
+        var r2 = lastResultData.result;
+        var detail2 = '';
+        var lunar2 = '';
+        if (r2.valid) {
+          detail2 = (r2.info || []).map(function (x) { return x.key + '=' + x.val; }).join('; ');
+          lunar2 = (r2.lunarExtra && r2.lunarExtra.list || []).map(function (x) { return x.key + '=' + x.val; }).join('; ');
+        } else {
+          detail2 = r2.reason || '';
+        }
+        rows.push([1, lastResultData.input, r2.valid ? '通过' : '失败', detail2, lunar2]);
+      }
+
+      var ws = window.XLSX.utils.aoa_to_sheet(rows);
+      window.XLSX.utils.book_append_sheet(wb, ws, '校验明细');
+
+      // 汇总表
+      if (lastResultData.items) {
+        var total = lastResultData.items.length;
+        var ok = lastResultData.items.filter(function (x) { return x.result.valid; }).length;
+        var summary = [
+          ['校验类型', activeMode],
+          ['总数', total],
+          ['通过', ok],
+          ['失败', total - ok],
+          ['导出时间', new Date().toLocaleString()]
+        ];
+        var ws2 = window.XLSX.utils.aoa_to_sheet(summary);
+        window.XLSX.utils.book_append_sheet(wb, ws2, '汇总');
+      }
+
+      window.XLSX.writeFile(wb, 'id-validation-' + Date.now() + '.xlsx');
+      toast('已导出 Excel 校验报告');
+    } catch (err) {
+      toast('Excel 导出失败：' + (err.message || err));
+    }
+  });
+
+  btnCopy.addEventListener('click', function () {
+    if (!lastResultText) { toast('还没有可复制的结果'); return; }
+    copyText(lastResultText);
+  });
+
+  btnDlTxt.addEventListener('click', function () {
+    if (!lastResultText) { toast('还没有可下载的结果'); return; }
+    downloadFile(lastResultText, 'id-validation.txt', 'text/plain;charset=utf-8');
+    toast('已下载 id-validation.txt');
+  });
+
+  btnDlCsv.addEventListener('click', function () {
+    if (!lastResultData) { toast('还没有可导出的结果'); return; }
+    var csv = '';
+    var esc = function (s) {
+      s = String(s == null ? '' : s);
+      return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    };
+
+    if (lastResultData.items) {
+      csv = 'input,valid,info,lunar\n';
+      lastResultData.items.forEach(function (it) {
+        var info = '';
+        var lunar = '';
+        if (it.result.valid) {
+          info = (it.result.info || []).map(function (x) { return x.key + '=' + x.val; }).join('; ');
+          lunar = (it.result.lunarExtra && it.result.lunarExtra.list || []).map(function (x) { return x.key + '=' + x.val; }).join('; ');
+        } else {
+          info = it.result.reason || '';
+        }
+        csv += esc(it.input) + ',' + (it.result.valid ? 'true' : 'false') + ',' + esc(info) + ',' + esc(lunar) + '\n';
+      });
+    } else if (lastResultData.input) {
+      var r = lastResultData.result;
+      var info2 = '';
+      var lunar2 = '';
+      if (r.valid) {
+        info2 = (r.info || []).map(function (x) { return x.key + '=' + x.val; }).join('; ');
+        lunar2 = (r.lunarExtra && r.lunarExtra.list || []).map(function (x) { return x.key + '=' + x.val; }).join('; ');
+      } else {
+        info2 = r.reason || '';
+      }
+      csv = 'input,valid,info,lunar\n';
+      csv += esc(lastResultData.input) + ',' + (r.valid ? 'true' : 'false') + ',' + esc(info2) + ',' + esc(lunar2) + '\n';
+    }
+    downloadFile(csv, 'id-validation.csv', 'text/csv;charset=utf-8');
+    toast('已下载 id-validation.csv');
+  });
+
+  /* ============================================================
    * 历史记录
    * ============================================================ */
-  var HISTORY_KEY = 'id_validator_history_v1';
+  var HISTORY_KEY = 'id_validator_history_v2';
   var historyData = [];
   try {
     var saved = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
@@ -934,13 +1150,11 @@
   inputEl.addEventListener('compositionend', function () {
     composing = false;
     updateCharCount();
-    // 智能模式下自动校验
     if (activeMode === 'auto') validateAll();
   });
   inputEl.addEventListener('input', function () {
     updateCharCount();
     if (composing) return;
-    // 智能模式下实时校验
     if (activeMode === 'auto') {
       clearTimeout(inputEl._t);
       inputEl._t = setTimeout(function () { validateAll(); }, 250);
@@ -952,60 +1166,14 @@
   }
 
   /* ============================================================
-   * 按钮
+   * 按钮与快捷键
    * ============================================================ */
   btnValidate.addEventListener('click', function () {
     validateAll();
-    // 记录历史
     var raw = inputEl.value.trim();
     if (raw) pushHistory(raw, activeMode);
     toast('已校验');
   });
-
-  btnCopy.addEventListener('click', function () {
-    if (!lastResultText) { toast('还没有可复制的结果'); return; }
-    copyText(lastResultText);
-  });
-
-  btnDlTxt.addEventListener('click', function () {
-    if (!lastResultText) { toast('还没有可下载的结果'); return; }
-    downloadFile(lastResultText, 'id-validation.txt', 'text/plain;charset=utf-8');
-    toast('已下载 id-validation.txt');
-  });
-
-  btnDlCsv.addEventListener('click', function () {
-    if (!lastResultData) { toast('还没有可导出的结果'); return; }
-    var csv = 'input,valid,info\n';
-    if (lastResultData.items) {
-      lastResultData.items.forEach(function (it) {
-        var info = '';
-        if (it.result.valid) {
-          info = (it.result.info || []).map(function (x) { return x.key + '=' + x.val; }).join('; ');
-        } else {
-          info = it.result.reason || '';
-        }
-        csv += quoteCSV(it.input) + ',' + (it.result.valid ? 'true' : 'false') + ',' + quoteCSV(info) + '\n';
-      });
-    } else if (lastResultData.input) {
-      var info2 = '';
-      if (lastResultData.result.valid) {
-        info2 = (lastResultData.result.info || []).map(function (x) { return x.key + '=' + x.val; }).join('; ');
-      } else {
-        info2 = lastResultData.result.reason || '';
-      }
-      csv += quoteCSV(lastResultData.input) + ',' + (lastResultData.result.valid ? 'true' : 'false') + ',' + quoteCSV(info2) + '\n';
-    }
-    downloadFile(csv, 'id-validation.csv', 'text/csv;charset=utf-8');
-    toast('已下载 id-validation.csv');
-  });
-
-  function quoteCSV(s) {
-    s = String(s == null ? '' : s);
-    if (/[",\n]/.test(s)) {
-      return '"' + s.replace(/"/g, '""') + '"';
-    }
-    return s;
-  }
 
   btnSample.addEventListener('click', function () {
     if (activeMode === 'idcard') {
@@ -1031,7 +1199,6 @@
     } else if (activeMode === 'passport') {
       inputEl.value = 'E12345678';
     } else {
-      // auto
       inputEl.value = '11010519491231002X\n13800138000\n6222021234567890123';
     }
     updateCharCount();
@@ -1050,8 +1217,8 @@
     toast('已清空');
   });
 
-  /* ---------- 快捷键 ---------- */
   document.addEventListener('keydown', function (e) {
+    if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) return;
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
       e.preventDefault();
       btnValidate.click();

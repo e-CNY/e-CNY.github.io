@@ -2,7 +2,7 @@
 
 .fc-wrap {
   display: grid;
-  grid-template-columns: 330px 1fr;
+  grid-template-columns: 340px 1fr;
   gap: 16px;
   max-width: 1480px;
   margin: 0 auto;
@@ -258,7 +258,7 @@ body.theme-dark .fc-pane-tag {
 .fc-detail-body { font-size: .8rem; color: var(--theme-text-muted, #6b5d47); line-height: 1.7; }
 .fc-kv-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 6px 12px;
 }
 .fc-kv {
@@ -285,6 +285,7 @@ body.theme-dark .fc-pane-tag {
   border-radius: 999px;
   font-size: .7rem;
   font-weight: 700;
+  flex-shrink: 0;
 }
 .fc-sig-badge.bull { background: rgba(229, 57, 53, .14); color: #d32f2f; }
 .fc-sig-badge.bear { background: rgba(0, 137, 123, .14); color: #00796b; }

@@ -2,9 +2,9 @@
 
 .inv-wrap {
   display: grid;
-  grid-template-columns: 340px 1fr;
+  grid-template-columns: 350px 1fr;
   gap: 16px;
-  max-width: 1400px;
+  max-width: 1440px;
   margin: 0 auto;
   padding: 12px 16px 40px;
   align-items: start;
@@ -113,6 +113,16 @@
 }
 .inv-panel textarea { resize: vertical; min-height: 40px; }
 
+.inv-checks { display: flex; flex-direction: column; gap: 6px; }
+.inv-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: .76rem;
+  color: var(--theme-text-muted, #6b5d47);
+  cursor: pointer;
+}
+
 /* 类型按钮 */
 .inv-type-grid {
   display: grid;
@@ -174,7 +184,7 @@
 /* 明细项 */
 .inv-item-row {
   display: grid;
-  grid-template-columns: 28px 1fr 56px 56px 70px 66px 24px;
+  grid-template-columns: 24px 1fr 50px 48px 64px 62px 22px;
   gap: 4px;
   margin-bottom: 6px;
   align-items: center;
@@ -260,19 +270,12 @@
 }
 .inv-btn.primary:hover { background: var(--theme-accent-hover, #b08a5a); }
 .inv-btn.ghost { background: transparent; }
+.inv-btn:disabled { opacity: .55; cursor: not-allowed; }
 
 /* 历史 */
 .inv-history-section { margin-top: 14px; }
-.inv-history-list {
-  max-height: 180px;
-  overflow-y: auto;
-}
-.inv-history-empty {
-  font-size: .74rem;
-  color: var(--theme-text-faint, #a0947c);
-  text-align: center;
-  padding: 10px 0;
-}
+.inv-history-list { max-height: 180px; overflow-y: auto; }
+.inv-history-empty { font-size: .74rem; color: var(--theme-text-faint, #a0947c); text-align: center; padding: 10px 0; }
 .inv-history-item {
   padding: 6px 8px;
   border-radius: 6px;
@@ -284,25 +287,12 @@
   font-size: .74rem;
   color: var(--theme-text-muted, #6b5d47);
 }
-.inv-history-item:hover {
-  border-color: var(--theme-accent, #8a5a2b);
-  color: var(--theme-accent, #8a5a2b);
-}
-.inv-history-item-title {
-  font-weight: 600;
-  color: var(--theme-text, #3d3226);
-  display: block;
-  margin-bottom: 2px;
-}
-.inv-history-item-meta {
-  font-size: .68rem;
-  color: var(--theme-text-faint, #a0947c);
-}
+.inv-history-item:hover { border-color: var(--theme-accent, #8a5a2b); color: var(--theme-accent, #8a5a2b); }
+.inv-history-item-title { font-weight: 600; color: var(--theme-text, #3d3226); display: block; margin-bottom: 2px; }
+.inv-history-item-meta { font-size: .68rem; color: var(--theme-text-faint, #a0947c); }
 
 /* ---------- 右侧主区 ---------- */
-.inv-main {
-  min-width: 0;
-}
+.inv-main { min-width: 0; }
 .inv-toolbar {
   display: flex;
   align-items: center;
@@ -314,9 +304,7 @@
   margin-bottom: 12px;
   font-size: .82rem;
 }
-.inv-toolbar-info {
-  color: var(--theme-text-muted, #6b5d47);
-}
+.inv-toolbar-info { color: var(--theme-text-muted, #6b5d47); }
 .inv-toolbar-spacer { flex: 1; }
 .inv-toolbar-total {
   color: var(--theme-accent, #8a5a2b);
@@ -333,7 +321,7 @@
   overflow-x: auto;
 }
 
-/* ---------- 纸张核心样式（也被下载的 HTML 复用） ---------- */
+/* ---------- 纸张核心样式 ---------- */
 .inv-paper {
   --p-bg: #fff;
   --p-text: #2a2a2a;
@@ -612,8 +600,54 @@
   margin-bottom: 2px;
 }
 
+/* 二维码与条形码 */
+.p-codes-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 8px;
+  margin-bottom: 14px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--p-border);
+}
+.p-code-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.p-code-box svg,
+.p-code-box img,
+.p-code-box canvas {
+  display: block;
+  max-width: 100%;
+}
+.p-code-box img,
+.p-code-box canvas {
+  width: 72px;
+  height: 72px;
+}
+.p-code-caption {
+  font-size: 9px;
+  color: var(--p-muted);
+  text-align: center;
+}
+.p-barcode-box {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+.p-barcode-box svg,
+.p-barcode-box canvas {
+  max-width: 220px;
+  height: 42px;
+}
+
 .p-footer {
-  margin-top: 30px;
+  margin-top: 26px;
   padding-top: 12px;
   border-top: 1px dashed var(--p-border);
   display: flex;
@@ -650,6 +684,13 @@
   grid-template-columns: 1fr;
   gap: 4px;
   margin-bottom: 10px;
+}
+.inv-paper[data-size="receipt"] .p-codes-row {
+  flex-direction: column;
+  align-items: center;
+}
+.inv-paper[data-size="receipt"] .p-barcode-box {
+  align-items: center;
 }
 
 /* ---------- Toast ---------- */
@@ -728,7 +769,6 @@
   }
 }
 
-/* ---------- 暗色微调（不影响纸张） ---------- */
 body.theme-dark .inv-panel input,
 body.theme-dark .inv-panel select,
 body.theme-dark .inv-panel textarea,

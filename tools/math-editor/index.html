@@ -24,7 +24,7 @@
 
   <aside class="me-panel">
     <h1 class="me-title">📜 数学公式编辑器</h1>
-    <p class="me-sub">LaTeX 公式 · 实时预览 · SVG 导出</p>
+    <p class="me-sub">LaTeX · MathJax/KaTeX · math.js 求值求导 · 卡片 PNG</p>
 
     <div class="me-section">
       <label class="me-label">显示模式</label>
@@ -32,6 +32,14 @@
         <label class="me-radio"><input type="radio" name="me-display" id="me-display-block" value="block" checked> 块级</label>
         <label class="me-radio"><input type="radio" name="me-display" id="me-display-inline" value="inline"> 行内</label>
       </div>
+    </div>
+
+    <div class="me-section">
+      <label class="me-label">渲染引擎</label>
+      <select id="me-engine" class="me-select">
+        <option value="mathjax" selected>MathJax SVG（离线稳定）</option>
+        <option value="katex">KaTeX（需配套 CSS）</option>
+      </select>
     </div>
 
     <div class="me-section">
@@ -61,19 +69,95 @@
       <label class="me-check"><input type="checkbox" id="me-show-border"> 显示预览边框</label>
     </div>
 
+    <!-- 公式求值（math.js） -->
+    <details class="me-section" open>
+      <summary>🧮 公式求值 / 化简 / 求导</summary>
+      <div class="me-form-row">
+        <label>变量输入（自动识别）</label>
+        <div id="me-var-inputs" class="me-var-inputs">
+          <div class="me-empty-small">输入含变量的公式后自动列出变量</div>
+        </div>
+      </div>
+      <div class="me-btn-row">
+        <button id="me-btn-eval" class="me-btn primary" type="button">🧮 求值</button>
+        <button id="me-btn-simplify" class="me-btn" type="button">📐 化简</button>
+      </div>
+      <div class="me-btn-row">
+        <button id="me-btn-deriv" class="me-btn" type="button">📈 关于 x 求导</button>
+      </div>
+      <div class="me-eval-result" id="me-eval-result">
+        <div class="me-empty-small">支持 \frac、\sqrt、^、积分符号外的代数表达式</div>
+      </div>
+    </details>
+
+    <!-- 卡片样式设置 -->
+    <details class="me-section" open>
+      <summary>🖼️ 公式卡片导出设置</summary>
+      <div class="me-form-row">
+        <label>卡片标题（可选）</label>
+        <input type="text" id="me-card-title" class="me-input" placeholder="例如：欧拉公式 / 二次方程求根">
+      </div>
+      <div class="me-form-row">
+        <label>底部水印（可选）</label>
+        <input type="text" id="me-card-watermark" class="me-input" placeholder="例如：数学公式编辑器">
+      </div>
+      <div class="me-form-row-2">
+        <div>
+          <label>背景色</label>
+          <input type="color" id="me-card-bg" value="#ffffff">
+        </div>
+        <div>
+          <label>文字色</label>
+          <input type="color" id="me-card-color" value="#2a2a2a">
+        </div>
+      </div>
+      <div class="me-form-row-2">
+        <div>
+          <label>边框色</label>
+          <input type="color" id="me-card-border" value="#d5c7a8">
+        </div>
+        <div>
+          <label>内边距</label>
+          <input type="number" id="me-card-padding" class="me-input" min="8" max="80" value="28">
+        </div>
+      </div>
+      <div class="me-form-row-2">
+        <div>
+          <label>圆角</label>
+          <input type="number" id="me-card-radius" class="me-input" min="0" max="48" value="16">
+        </div>
+        <div>
+          <label>阴影</label>
+          <select id="me-card-shadow" class="me-select">
+            <option value="soft" selected>柔和阴影</option>
+            <option value="none">无阴影</option>
+            <option value="strong">强阴影</option>
+          </select>
+        </div>
+      </div>
+      <div class="me-btn-row">
+        <button id="me-download-card-png" class="me-btn primary" type="button">🖼️ 导出卡片 PNG</button>
+      </div>
+    </details>
+
+    <!-- 原有导出 -->
     <div class="me-btn-row">
       <button id="me-copy-latex" class="me-btn primary">📋 复制 LaTeX</button>
       <button id="me-copy-svg" class="me-btn">📋 复制 SVG</button>
     </div>
     <div class="me-btn-row">
       <button id="me-download-svg" class="me-btn">⬇️ SVG</button>
-      <button id="me-download-png" class="me-btn">⬇️ PNG</button>
+      <button id="me-download-png" class="me-btn">⬇️ 纯公式 PNG</button>
+    </div>
+    <div class="me-btn-row">
+      <button id="me-copy-katex" class="me-btn ghost">📋 复制 KaTeX HTML</button>
     </div>
     <div class="me-btn-row">
       <button id="me-sample" class="me-btn ghost">示例</button>
       <button id="me-clear" class="me-btn ghost">清空</button>
     </div>
 
+    <!-- 历史 -->
     <div class="me-section me-history-section">
       <div class="me-history-head">
         <span class="me-label">🕘 历史</span>
@@ -82,6 +166,7 @@
       <div id="me-history" class="me-history"></div>
     </div>
 
+    <!-- 模板/符号 -->
     <div class="me-section">
       <label class="me-label">📚 模板 / 符号</label>
       <details class="me-cat">
@@ -115,6 +200,7 @@
     <div class="me-tabs">
       <button class="me-tab active" data-pane="input">输入</button>
       <button class="me-tab" data-pane="preview">预览</button>
+      <button class="me-tab" data-pane="card">🖼️ 卡片预览</button>
     </div>
 
     <div class="me-pane active" id="me-pane-input">
@@ -128,6 +214,18 @@
       </div>
       <div class="me-preview-meta" id="me-preview-meta">MathJax 加载中…</div>
     </div>
+
+    <div class="me-pane" id="me-pane-card">
+      <div class="me-card-stage">
+        <div class="me-card" id="me-card">
+          <div class="me-card-title" id="me-card-title-view">公式卡片</div>
+          <div class="me-card-body" id="me-card-body">
+            <div class="me-preview-empty">等待输入公式…</div>
+          </div>
+          <div class="me-card-footer" id="me-card-footer-view">数学公式编辑器</div>
+        </div>
+      </div>
+    </div>
   </section>
 
 </main>
@@ -135,6 +233,10 @@
 <div class="me-toast" id="me-toast"></div>
 
 <script src="../../js/libs/mathjax-tex-svg.js"></script>
+<script src="../../js/libs/katex.min.js"></script>
+<script src="../../js/libs/math.js"></script>
+<script src="../../js/libs/html2canvas.min.js"></script>
+<script src="../../js/libs/FileSaver.min.js"></script>
 <script src="../../js/math-editor.js"></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

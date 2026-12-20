@@ -23,8 +23,8 @@
 <main class="sf-wrap">
 
   <aside class="sf-panel">
-    <h1 class="sf-title">🗃️ SQL 格式化</h1>
-    <p class="sf-sub">粘贴或拖入 SQL，一键美化 / 压缩</p>
+    <h1 class="sf-title">🗃️ 数据库格式美化</h1>
+    <p class="sf-sub">多方言 · 语法高亮 · 表名分析 · 批量导出</p>
 
     <div class="sf-section">
       <label class="sf-label">数据库方言</label>
@@ -73,9 +73,8 @@
     </div>
 
     <div class="sf-section">
-      <label class="sf-label">每行最大宽度</label>
+      <label class="sf-label">每行最大宽度 <span class="sf-range-val" id="sf-expression-width-val">50</span></label>
       <input type="range" id="sf-expression-width" min="20" max="120" value="50" step="5">
-      <span id="sf-expression-width-val" class="sf-range-val">50</span>
     </div>
 
     <div class="sf-section sf-checks">
@@ -84,15 +83,57 @@
       <label class="sf-check"><input type="checkbox" id="sf-operator-newline"> 运算符前换行</label>
       <label class="sf-check"><input type="checkbox" id="sf-logical-newline" checked> AND/OR 前换行</label>
       <label class="sf-check"><input type="checkbox" id="sf-preserve-blank"> 保留空行</label>
+      <label class="sf-check"><input type="checkbox" id="sf-uppercase-ident"> 标识符转大写</label>
     </div>
+
+    <!-- 批量操作 -->
+    <details class="sf-section" open>
+      <summary>🧰 批量处理</summary>
+      <div class="sf-btn-row">
+        <button id="sf-uppercase" class="sf-btn" type="button">🔠 全转大写</button>
+        <button id="sf-lowercase" class="sf-btn" type="button">🔡 全转小写</button>
+      </div>
+      <div class="sf-btn-row">
+        <button id="sf-remove-blank" class="sf-btn" type="button">🧹 去空行</button>
+        <button id="sf-trim-lines" class="sf-btn" type="button">✂️ 去行首尾空格</button>
+      </div>
+      <div class="sf-btn-row">
+        <button id="sf-split-statements" class="sf-btn" type="button">✂️ 按 ; 拆分语句</button>
+      </div>
+    </details>
+
+    <!-- 模板库 -->
+    <details class="sf-section">
+      <summary>📚 SQL 模板库</summary>
+      <div class="sf-tpl-grid" id="sf-tpl-grid">
+        <button class="sf-tpl-btn" data-tpl="basic">基础查询</button>
+        <button class="sf-tpl-btn" data-tpl="join">多表 JOIN</button>
+        <button class="sf-tpl-btn" data-tpl="cte">CTE 子查询</button>
+        <button class="sf-tpl-btn" data-tpl="window">窗口函数</button>
+        <button class="sf-tpl-btn" data-tpl="aggregate">分组聚合</button>
+        <button class="sf-tpl-btn" data-tpl="pagination">分页查询</button>
+        <button class="sf-tpl-btn" data-tpl="insert">批量 INSERT</button>
+        <button class="sf-tpl-btn" data-tpl="update">条件 UPDATE</button>
+        <button class="sf-tpl-btn" data-tpl="ddl">建表 DDL</button>
+        <button class="sf-tpl-btn" data-tpl="case">CASE WHEN</button>
+      </div>
+    </details>
 
     <div class="sf-btn-row">
       <button id="sf-format" class="sf-btn primary">✨ 格式化</button>
       <button id="sf-compress" class="sf-btn">压缩</button>
     </div>
     <div class="sf-btn-row">
-      <button id="sf-copy" class="sf-btn">📋 复制结果</button>
-      <button id="sf-download" class="sf-btn">⬇️ 下载 .sql</button>
+      <button id="sf-copy" class="sf-btn">📋 复制 SQL</button>
+      <button id="sf-copy-html" class="sf-btn">📋 复制高亮HTML</button>
+    </div>
+    <div class="sf-btn-row">
+      <button id="sf-download" class="sf-btn">⬇️ .sql</button>
+      <button id="sf-download-html" class="sf-btn">⬇️ 高亮 .html</button>
+    </div>
+    <div class="sf-btn-row">
+      <button id="sf-download-json" class="sf-btn ghost">⬇️ 分析 JSON</button>
+      <button id="sf-download-csv" class="sf-btn ghost">⬇️ 分析 CSV</button>
     </div>
     <div class="sf-btn-row">
       <button id="sf-undo" class="sf-btn" disabled>↩️ 撤销</button>
@@ -107,21 +148,65 @@
   </aside>
 
   <section class="sf-main">
-    <div class="sf-tabs">
-      <button class="sf-tab active" data-pane="input">输入</button>
-      <button class="sf-tab" data-pane="output">输出</button>
+
+    <!-- 顶部工具条 -->
+    <div class="sf-toolbar">
+      <button class="sf-mode-btn active" data-mode="split" type="button">双栏对比</button>
+      <button class="sf-mode-btn" data-mode="output" type="button">仅输出</button>
+      <button class="sf-mode-btn" data-mode="analyze" type="button">🔍 结构分析</button>
+      <span class="sf-toolbar-spacer"></span>
+      <button id="sf-import-btn" class="sf-mini-btn" type="button">📂 导入文件</button>
+      <input type="file" id="sf-file-input" accept=".sql,.txt" hidden>
+      <span class="sf-hint">支持拖入 .sql / .txt</span>
     </div>
 
-    <div class="sf-pane active" id="sf-pane-input">
-      <textarea id="sf-input" spellcheck="false"
-        placeholder="粘贴 SQL，或把 .sql 文件拖到这里…&#10;&#10;快捷键：Ctrl+Enter 格式化 / Ctrl+Shift+C 压缩 / Ctrl+S 下载"></textarea>
-      <div class="sf-file-hint" id="sf-file-hint">支持拖入 .sql 文件</div>
+    <!-- 双栏/输出视图 -->
+    <div class="sf-workbench" id="sf-workbench">
+      <div class="sf-pane sf-pane-input" id="sf-pane-input">
+        <div class="sf-pane-head">
+          <span>输入 SQL</span>
+          <span class="sf-pane-meta" id="sf-input-meta">0 行</span>
+        </div>
+        <div class="sf-code-wrap">
+          <div class="sf-linenos" id="sf-input-linenos">1</div>
+          <textarea id="sf-input" spellcheck="false" placeholder="粘贴 SQL，或把 .sql / .txt 文件拖到这里…&#10;&#10;快捷键：Ctrl+Enter 格式化 / Ctrl+Shift+C 压缩 / Ctrl+S 下载"></textarea>
+        </div>
+      </div>
+
+      <div class="sf-pane sf-pane-output" id="sf-pane-output">
+        <div class="sf-pane-head">
+          <span>输出结果（语法高亮）</span>
+          <span class="sf-pane-meta" id="sf-output-meta">0 行</span>
+        </div>
+        <div class="sf-code-wrap">
+          <div class="sf-linenos" id="sf-output-linenos">1</div>
+          <pre id="sf-output" class="sf-output"><code id="sf-output-code" class="hljs language-sql"></code></pre>
+        </div>
+      </div>
     </div>
 
-    <div class="sf-pane" id="sf-pane-output">
-      <pre id="sf-output" class="sf-output"></pre>
-      <div class="sf-output-meta" id="sf-output-meta"></div>
+    <!-- 结构分析视图 -->
+    <div class="sf-analyze-view" id="sf-analyze-view" hidden>
+      <div class="sf-analyze-grid">
+        <div class="sf-card">
+          <div class="sf-card-title">📊 基础统计</div>
+          <div class="sf-card-body" id="sf-analysis-basic">等待分析</div>
+        </div>
+        <div class="sf-card">
+          <div class="sf-card-title">🗂️ 涉及的表</div>
+          <div class="sf-card-body" id="sf-analysis-tables">未提取到表名</div>
+        </div>
+        <div class="sf-card">
+          <div class="sf-card-title">🔑 关键字统计</div>
+          <div class="sf-card-body" id="sf-analysis-keywords">未统计</div>
+        </div>
+        <div class="sf-card">
+          <div class="sf-card-title">✂️ 语句拆分（<span id="sf-stmt-count">0</span>）</div>
+          <div class="sf-card-body" id="sf-analysis-statements">暂无语句</div>
+        </div>
+      </div>
     </div>
+
   </section>
 
 </main>
@@ -129,6 +214,9 @@
 <div class="sf-toast" id="sf-toast"></div>
 
 <script src="../../js/libs/sql-formatter.min.js"></script>
+<script src="../../js/libs/highlight.min.js"></script>
+<script src="../../js/libs/papaparse.min.js"></script>
+<script src="../../js/libs/FileSaver.min.js"></script>
 <script src="../../js/sql-formatter.js"></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

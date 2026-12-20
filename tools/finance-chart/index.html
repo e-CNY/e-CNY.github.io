@@ -24,13 +24,14 @@
 
   <aside class="fc-panel">
     <h1 class="fc-title">💹 金融图表分析器</h1>
-    <p class="fc-sub">K线/折线/面积 · 均线/MACD/RSI/KDJ/BOLL</p>
+    <p class="fc-sub">K线/Heikin-Ashi · 均线/MACD/RSI/KDJ/BOLL/VWAP/ATR · Excel</p>
 
     <!-- 主图类型 -->
     <div class="fc-section">
       <div class="fc-label">主图类型</div>
       <div class="fc-grid-3" id="fcChartTypeGrid">
         <button class="fc-tab active" data-type="candle">🕯️ K线</button>
+        <button class="fc-tab" data-type="ha">🕯️ 平均K</button>
         <button class="fc-tab" data-type="line">📈 折线</button>
         <button class="fc-tab" data-type="area">🏔️ 面积</button>
         <button class="fc-tab" data-type="bar">📊 柱线</button>
@@ -52,9 +53,10 @@
     <details class="fc-section" open>
       <summary>📐 主图叠加指标</summary>
       <div class="fc-checks">
-        <label class="fc-check"><input type="checkbox" id="fc-ind-ma" checked> MA 均线（5/10/20/60）</label>
+        <label class="fc-check"><input type="checkbox" id="fc-ind-ma" checked> MA 均线（5/10/20/60/120）</label>
         <label class="fc-check"><input type="checkbox" id="fc-ind-ema"> EMA 指数均线（12/26）</label>
         <label class="fc-check"><input type="checkbox" id="fc-ind-boll"> BOLL 布林带（20, 2）</label>
+        <label class="fc-check"><input type="checkbox" id="fc-ind-vwap"> VWAP 成交量加权均价</label>
       </div>
     </details>
 
@@ -66,6 +68,7 @@
         <label class="fc-check"><input type="checkbox" id="fc-sub-macd" checked> MACD（12, 26, 9）</label>
         <label class="fc-check"><input type="checkbox" id="fc-sub-rsi" checked> RSI（6, 12, 24）</label>
         <label class="fc-check"><input type="checkbox" id="fc-sub-kdj"> KDJ（9, 3, 3）</label>
+        <label class="fc-check"><input type="checkbox" id="fc-sub-atr"> ATR 真实波幅（14）</label>
       </div>
     </details>
 
@@ -113,6 +116,7 @@
             <option value="120">120 根</option>
             <option value="260" selected>260 根</option>
             <option value="500">500 根</option>
+            <option value="1000">1000 根</option>
           </select>
         </div>
         <div>
@@ -126,8 +130,13 @@
     <details class="fc-section" open>
       <summary>📥 行情数据输入</summary>
       <p class="fc-hint">
-        CSV/TSV 格式：<code>日期,开,高,低,收,成交量</code>（每行一条），支持 JSON 数组，拖入 <code>.csv/.json/.txt</code> 均可。
+        CSV 格式：<code>日期,开,高,低,收,成交量</code>（每行一条）<br>
+        支持拖入 <code>.xlsx / .xls / .csv / .json / .txt</code>，或直接粘贴 JSON 数组。
       </p>
+      <div class="fc-btn-row" style="margin-bottom:6px;">
+        <input type="file" id="fc-file-input" accept=".xlsx,.xls,.csv,.txt,.json" hidden>
+        <button id="fc-import-btn" class="fc-btn" type="button">📂 导入 Excel / CSV</button>
+      </div>
       <textarea id="fc-data" spellcheck="false" rows="7" placeholder="2024-01-02,100.5,102.3,99.8,101.6,125000&#10;2024-01-03,101.6,103.0,100.9,102.4,148000"></textarea>
       <div class="fc-btn-row" style="margin-top:6px;">
         <button id="fc-sample" class="fc-btn ghost">载入示例</button>
@@ -164,6 +173,9 @@
       <div class="fc-btn-row">
         <button id="fc-download-png" class="fc-btn">📷 下载 PNG</button>
         <button id="fc-download-html" class="fc-btn">⬇️ 独立 HTML</button>
+      </div>
+      <div class="fc-btn-row">
+        <button id="fc-download-xlsx" class="fc-btn primary">📊 导出 Excel (.xlsx)</button>
       </div>
       <div class="fc-btn-row">
         <button id="fc-copy-csv" class="fc-btn ghost">📋 复制 CSV</button>
@@ -222,12 +234,17 @@
         <div class="fc-pane-tag">KDJ (9, 3, 3)</div>
         <div id="fc-kdj-chart" class="fc-chart-sub"></div>
       </div>
+
+      <div class="fc-pane-wrap fc-pane-atr" id="pane-atr">
+        <div class="fc-pane-tag">ATR (14)</div>
+        <div id="fc-atr-chart" class="fc-chart-sub"></div>
+      </div>
     </div>
 
     <!-- 底部统计与信号 -->
     <div class="fc-bottom-grid">
       <div class="fc-card">
-        <div class="fc-card-title">📊 区间统计</div>
+        <div class="fc-card-title">📊 量化统计与风险评估</div>
         <div class="fc-detail-body" id="fc-summary-body">等待数据</div>
       </div>
       <div class="fc-card">
@@ -243,6 +260,12 @@
 <div class="fc-toast" id="fc-toast"></div>
 
 <script src="../../js/libs/lightweight-charts.js"></script>
+<script src="../../js/libs/xlsx.full.min.js"></script>
+<script src="../../js/libs/papaparse.min.js"></script>
+<script src="../../js/libs/decimal.min.js"></script>
+<script src="../../js/libs/dayjs.min.js"></script>
+<script src="../../js/libs/numeral.min.js"></script>
+<script src="../../js/libs/FileSaver.min.js"></script>
 <script src="../../js/finance-chart.js"></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

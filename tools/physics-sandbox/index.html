@@ -24,7 +24,7 @@
 
   <aside class="ps-panel">
     <h1 class="ps-title">📌 物理沙盒</h1>
-    <p class="ps-sub">15 种物体 · 拖拽 · 爆炸 · 黑洞 · 喷泉</p>
+    <p class="ps-sub">18 种物体 · 12 场景 · 约束链条 · GIF 录制</p>
 
     <!-- 工具模式 -->
     <div class="ps-section">
@@ -41,14 +41,32 @@
 
     <!-- 物体类型 -->
     <div class="ps-section">
-      <div class="ps-section-title">🧱 物体类型</div>
+      <div class="ps-section-title">🧱 物体形状</div>
       <div class="ps-shape-grid" id="shapeGrid"></div>
     </div>
 
-    <!-- 尺寸 -->
+    <!-- 材质预设 -->
     <div class="ps-section">
-      <div class="ps-section-title">📏 物体尺寸 <span class="ps-val" id="sizeVal">30</span>px</div>
-      <input type="range" id="sizeRange" min="10" max="80" value="30" step="2">
+      <div class="ps-section-title">🧪 材质预设</div>
+      <div class="ps-mat-grid" id="matGrid">
+        <button class="ps-mat active" data-mat="standard">标准</button>
+        <button class="ps-mat" data-mat="rubber">高弹</button>
+        <button class="ps-mat" data-mat="wood">木质</button>
+        <button class="ps-mat" data-mat="ice">冰块</button>
+        <button class="ps-mat" data-mat="steel">钢铁</button>
+        <button class="ps-mat" data-mat="balloon">气球</button>
+      </div>
+    </div>
+
+    <!-- 尺寸与数量 -->
+    <div class="ps-section">
+      <div class="ps-section-title">📏 尺寸与批量 <span class="ps-val" id="sizeVal">30</span>px</div>
+      <input type="range" id="sizeRange" min="10" max="90" value="30" step="2">
+      <div class="ps-param-row" style="margin-top:6px;">
+        <span class="ps-param-name">批量数</span>
+        <input type="range" id="batchCount" min="1" max="30" value="5" step="1">
+        <span class="ps-param-val" id="batchCountVal">5</span>
+      </div>
     </div>
 
     <!-- 物理参数 -->
@@ -56,12 +74,12 @@
       <summary>⚙️ 物理参数</summary>
       <div class="ps-param-row">
         <span class="ps-param-name">重力 X</span>
-        <input type="range" id="gravX" min="-1" max="1" value="0" step="0.1">
+        <input type="range" id="gravX" min="-1" max="1" value="0" step="0.05">
         <span class="ps-param-val" id="gravXVal">0</span>
       </div>
       <div class="ps-param-row">
         <span class="ps-param-name">重力 Y</span>
-        <input type="range" id="gravY" min="-1" max="1" value="1" step="0.1">
+        <input type="range" id="gravY" min="-1" max="1" value="1" step="0.05">
         <span class="ps-param-val" id="gravYVal">1</span>
       </div>
       <div class="ps-param-row">
@@ -76,19 +94,39 @@
       </div>
       <div class="ps-param-row">
         <span class="ps-param-name">弹性</span>
-        <input type="range" id="restitution" min="0" max="1" value="0.2" step="0.05">
-        <span class="ps-param-val" id="restitutionVal">0.2</span>
+        <input type="range" id="restitution" min="0" max="1" value="0.25" step="0.05">
+        <span class="ps-param-val" id="restitutionVal">0.25</span>
       </div>
       <div class="ps-param-row">
         <span class="ps-param-name">空气阻力</span>
         <input type="range" id="frictionAir" min="0" max="0.1" value="0.01" step="0.005">
         <span class="ps-param-val" id="frictionAirVal">0.01</span>
       </div>
+      <div class="ps-param-row">
+        <span class="ps-param-name">密度</span>
+        <input type="range" id="density" min="0.0005" max="0.01" value="0.001" step="0.0005">
+        <span class="ps-param-val" id="densityVal">0.001</span>
+      </div>
+      <div class="ps-form-row" style="margin-top:8px;">
+        <label>风力方向</label>
+        <select id="windDir" class="ps-select">
+          <option value="none" selected>无风</option>
+          <option value="right">向右 →</option>
+          <option value="left">向左 ←</option>
+          <option value="up">向上 ↑</option>
+          <option value="down">向下 ↓</option>
+        </select>
+      </div>
+      <div class="ps-param-row">
+        <span class="ps-param-name">风力强度</span>
+        <input type="range" id="windForce" min="0" max="0.0015" value="0.0003" step="0.0001">
+        <span class="ps-param-val" id="windForceVal">3e-4</span>
+      </div>
     </details>
 
-    <!-- 场景 -->
-    <div class="ps-section">
-      <div class="ps-section-title">🌍 场景预设</div>
+    <!-- 场景预设 -->
+    <details class="ps-section" open>
+      <summary>🌍 场景预设</summary>
       <div class="ps-scene-grid" id="sceneGrid">
         <button class="ps-scene" data-scene="standard">🌍 标准</button>
         <button class="ps-scene" data-scene="space">🌌 太空</button>
@@ -96,31 +134,64 @@
         <button class="ps-scene" data-scene="balls">⚽ 弹球池</button>
         <button class="ps-scene" data-scene="billiard">🎱 撞球台</button>
         <button class="ps-scene" data-scene="tower">🏰 积木塔</button>
+        <button class="ps-scene" data-scene="domino">🁣 多米诺</button>
+        <button class="ps-scene" data-scene="pyramid">🔺 金字塔</button>
+        <button class="ps-scene" data-scene="pendulum">⏱️ 单摆</button>
+        <button class="ps-scene" data-scene="seesaw">⚖️ 跷跷板</button>
+        <button class="ps-scene" data-scene="chain">⛓️ 绳索链</button>
+        <button class="ps-scene" data-scene="mix">🌀 大混战</button>
       </div>
-    </div>
+    </details>
+
+    <!-- 显示设置 -->
+    <details class="ps-section">
+      <summary>🎨 显示设置</summary>
+      <div class="ps-form-row">
+        <label>画布背景</label>
+        <select id="bgStyle" class="ps-select">
+          <option value="theme" selected>跟随主题</option>
+          <option value="light">明亮纸张</option>
+          <option value="dark">深空暗夜</option>
+          <option value="blueprint">蓝图网格</option>
+        </select>
+      </div>
+      <div class="ps-checks">
+        <label class="ps-check"><input type="checkbox" id="showConstraints" checked> 显示约束/链条线</label>
+        <label class="ps-check"><input type="checkbox" id="showTrails"> 显示物体运动速度指示</label>
+      </div>
+    </details>
 
     <!-- 操作按钮 -->
     <div class="ps-btn-row">
       <button id="btnPause" class="ps-btn">⏸️ 暂停</button>
-      <button id="btnReset" class="ps-btn">🔄 重置</button>
+      <button id="btnStep" class="ps-btn">⏭️ 单步</button>
+    </div>
+    <div class="ps-btn-row">
+      <button id="btnReset" class="ps-btn">🔄 重置场景</button>
+      <button id="btnClear" class="ps-btn ghost">🗑️ 清空</button>
+    </div>
+    <div class="ps-btn-row">
+      <button id="btnRandom" class="ps-btn ghost">🎲 随机 20 个</button>
     </div>
     <div class="ps-btn-row">
       <button id="btnScreenshot" class="ps-btn">📷 截图</button>
-      <button id="btnRecord" class="ps-btn">🎥 录 5s</button>
+      <button id="btnRecord" class="ps-btn">🎥 WebM</button>
     </div>
     <div class="ps-btn-row">
-      <button id="btnClear" class="ps-btn ghost">🗑️ 清空</button>
-      <button id="btnRandom" class="ps-btn ghost">🎲 随机 20 个</button>
+      <button id="btnRecordGif" class="ps-btn primary">🎞️ 录制 GIF (2.5s)</button>
     </div>
 
     <!-- 历史 -->
     <details class="ps-section">
       <summary>🕘 历史场景（<span id="historyCount">0</span>）</summary>
-      <div id="historyList" class="ps-history-list"></div>
-      <button id="btnClearHistory" class="ps-btn ghost" style="margin-top:6px;">清空历史</button>
+      <div class="ps-btn-row" style="margin-top:0;">
+        <button id="btnSaveSnap" class="ps-btn">💾 立即保存快照</button>
+        <button id="btnClearHistory" class="ps-btn ghost">清空历史</button>
+      </div>
+      <div id="historyList" class="ps-history-list" style="margin-top:6px;"></div>
     </details>
 
-    <div class="ps-stats" id="stats">物体 0 · FPS 60</div>
+    <div class="ps-stats" id="stats">物体 0 · 约束 0 · FPS 60</div>
   </aside>
 
   <section class="ps-main">
@@ -131,8 +202,11 @@
 </main>
 
 <div class="ps-toast" id="ps-toast"></div>
+
 <script src="../../js/libs/decomp.min.js"></script>
 <script src="../../js/libs/matter.min.js"></script>
+<script src="../../js/libs/gifshot.min.js"></script>
+<script src="../../js/libs/FileSaver.min.js"></script>
 <script src="../../js/physics-sandbox.js"></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

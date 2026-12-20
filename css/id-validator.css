@@ -2,7 +2,7 @@
 
 .iv-wrap {
   display: grid;
-  grid-template-columns: 300px 1fr;
+  grid-template-columns: 320px 1fr;
   gap: 16px;
   max-width: 1320px;
   margin: 0 auto;
@@ -21,16 +21,8 @@
   max-height: calc(100vh - 32px);
   overflow-y: auto;
 }
-.iv-title {
-  margin: 0 0 4px;
-  font-size: 1.15rem;
-  color: var(--theme-text, #3d3226);
-}
-.iv-sub {
-  margin: 0 0 14px;
-  font-size: .78rem;
-  color: var(--theme-text-muted, #6b5d47);
-}
+.iv-title { margin: 0 0 4px; font-size: 1.15rem; color: var(--theme-text, #3d3226); }
+.iv-sub { margin: 0 0 14px; font-size: .78rem; color: var(--theme-text-muted, #6b5d47); }
 .iv-section { margin-bottom: 12px; }
 .iv-label {
   display: block;
@@ -60,10 +52,7 @@
   align-items: center;
   gap: 6px;
 }
-.iv-mode:hover {
-  border-color: var(--theme-accent-hover, #b08a5a);
-  color: var(--theme-accent, #8a5a2b);
-}
+.iv-mode:hover { border-color: var(--theme-accent-hover, #b08a5a); color: var(--theme-accent, #8a5a2b); }
 .iv-mode.active {
   background: var(--theme-accent, #8a5a2b);
   border-color: var(--theme-accent, #8a5a2b);
@@ -76,6 +65,27 @@
   font-family: "SF Mono", Consolas, monospace;
 }
 
+/* 拖入文件区 */
+.iv-drop-zone {
+  border: 1.5px dashed var(--theme-border-2, #d5c7a8);
+  border-radius: 10px;
+  padding: 12px 10px;
+  text-align: center;
+  cursor: pointer;
+  transition: .15s;
+  background: var(--theme-surface-3, #fdf8ec);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+}
+.iv-drop-zone:hover, .iv-drop-zone.dragover {
+  border-color: var(--theme-accent, #8a5a2b);
+  background: var(--theme-surface, #f9f3e3);
+}
+.iv-drop-zone span { font-size: .8rem; color: var(--theme-text, #3d3226); font-weight: 600; }
+.iv-drop-zone small { font-size: .68rem; color: var(--theme-text-faint, #a0947c); }
+
 .iv-btn-row { display: flex; gap: 8px; margin-top: 8px; }
 .iv-btn {
   flex: 1;
@@ -84,7 +94,7 @@
   border: 1px solid var(--theme-border, #ddcfb3);
   background: var(--theme-surface-2, #fff);
   color: var(--theme-text, #3d3226);
-  font-size: .8rem;
+  font-size: .78rem;
   cursor: pointer;
   transition: .15s;
   font-family: inherit;
@@ -121,17 +131,9 @@
   border-radius: 4px;
   font-family: inherit;
 }
-.iv-history-clear:hover {
-  color: var(--theme-danger, #b3261e);
-  background: rgba(179, 38, 30, .08);
-}
+.iv-history-clear:hover { color: var(--theme-danger, #b3261e); background: rgba(179, 38, 30, .08); }
 .iv-history { max-height: 160px; overflow-y: auto; }
-.iv-history-empty {
-  font-size: .72rem;
-  color: var(--theme-text-faint, #a0947c);
-  text-align: center;
-  padding: 8px 0;
-}
+.iv-history-empty { font-size: .72rem; color: var(--theme-text-faint, #a0947c); text-align: center; padding: 8px 0; }
 .iv-history-item {
   padding: 6px 8px;
   font-size: .72rem;
@@ -148,17 +150,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.iv-history-item:hover {
-  border-color: var(--theme-accent, #8a5a2b);
-  color: var(--theme-accent, #8a5a2b);
-}
+.iv-history-item:hover { border-color: var(--theme-accent, #8a5a2b); color: var(--theme-accent, #8a5a2b); }
 
-.iv-stats {
-  margin-top: 12px;
-  font-size: .74rem;
-  color: var(--theme-text-faint, #a0947c);
-  text-align: center;
-}
+.iv-stats { margin-top: 12px; font-size: .74rem; color: var(--theme-text-faint, #a0947c); text-align: center; }
 
 /* ---------- 右侧主区 ---------- */
 .iv-main {
@@ -166,7 +160,7 @@
   border: 1px solid var(--theme-border, #ddcfb3);
   border-radius: 14px;
   padding: 20px;
-  min-height: 500px;
+  min-height: 520px;
 }
 .iv-input-wrap { margin-bottom: 16px; }
 .iv-input-label {
@@ -225,20 +219,10 @@
   font-weight: 600;
   margin-bottom: 12px;
 }
-.iv-status.ok {
-  background: rgba(46, 125, 50, .12);
-  color: var(--theme-success, #2e7d32);
-}
-.iv-status.fail {
-  background: rgba(179, 38, 30, .12);
-  color: var(--theme-danger, #b3261e);
-}
-body.theme-dark .iv-status.ok {
-  background: rgba(127, 227, 159, .14);
-}
-body.theme-dark .iv-status.fail {
-  background: rgba(224, 112, 92, .14);
-}
+.iv-status.ok { background: rgba(46, 125, 50, .12); color: var(--theme-success, #2e7d32); }
+.iv-status.fail { background: rgba(179, 38, 30, .12); color: var(--theme-danger, #b3261e); }
+body.theme-dark .iv-status.ok { background: rgba(127, 227, 159, .14); }
+body.theme-dark .iv-status.fail { background: rgba(224, 112, 92, .14); }
 
 .iv-result-row {
   display: flex;
@@ -250,7 +234,7 @@ body.theme-dark .iv-status.fail {
 }
 .iv-result-row:last-child { border-bottom: none; }
 .iv-result-key {
-  min-width: 100px;
+  min-width: 110px;
   color: var(--theme-text-muted, #6b5d47);
   flex-shrink: 0;
   font-weight: 500;
@@ -276,6 +260,34 @@ body.theme-dark .iv-status.fail {
   font-weight: 400;
 }
 
+/* 农历信息区 */
+.iv-lunar-box {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--theme-border, #ddcfb3);
+  background: var(--theme-surface-3, #fdf8ec);
+}
+.iv-lunar-title {
+  font-size: .8rem;
+  font-weight: 700;
+  color: var(--theme-accent, #8a5a2b);
+  margin-bottom: 8px;
+}
+.iv-lunar-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 6px 14px;
+  font-size: .8rem;
+}
+.iv-lunar-kv {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.iv-lunar-k { font-size: .68rem; color: var(--theme-text-faint, #a0947c); }
+.iv-lunar-v { font-size: .82rem; color: var(--theme-text, #3d3226); font-weight: 600; }
+
 /* ---------- 批量结果表 ---------- */
 .iv-batch-summary {
   display: flex;
@@ -285,16 +297,10 @@ body.theme-dark .iv-status.fail {
   border-radius: 8px;
   margin-bottom: 12px;
   font-size: .85rem;
+  flex-wrap: wrap;
 }
-.iv-batch-summary-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.iv-batch-summary-item .num {
-  font-weight: 700;
-  font-family: "SF Mono", Consolas, monospace;
-}
+.iv-batch-summary-item { display: flex; align-items: center; gap: 6px; }
+.iv-batch-summary-item .num { font-weight: 700; font-family: "SF Mono", Consolas, monospace; }
 .iv-batch-summary-item .num.ok { color: var(--theme-success, #2e7d32); }
 .iv-batch-summary-item .num.fail { color: var(--theme-danger, #b3261e); }
 
@@ -304,11 +310,7 @@ body.theme-dark .iv-status.fail {
   border: 1px solid var(--theme-border, #ddcfb3);
   border-radius: 8px;
 }
-.iv-batch-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: .78rem;
-}
+.iv-batch-table { width: 100%; border-collapse: collapse; font-size: .78rem; }
 .iv-batch-table th,
 .iv-batch-table td {
   padding: 7px 10px;
@@ -326,19 +328,13 @@ body.theme-dark .iv-status.fail {
   z-index: 1;
 }
 .iv-batch-table tr:last-child td { border-bottom: none; }
-.iv-batch-table td.ok {
-  color: var(--theme-success, #2e7d32);
-  font-weight: 600;
-}
-.iv-batch-table td.fail {
-  color: var(--theme-danger, #b3261e);
-  font-weight: 600;
-}
+.iv-batch-table td.ok { color: var(--theme-success, #2e7d32); font-weight: 600; }
+.iv-batch-table td.fail { color: var(--theme-danger, #b3261e); font-weight: 600; }
 .iv-batch-table td.reason {
   font-family: inherit;
   color: var(--theme-text-muted, #6b5d47);
   font-size: .74rem;
-  max-width: 280px;
+  max-width: 300px;
 }
 .iv-batch-table td.rownum {
   color: var(--theme-text-faint, #a0947c);
@@ -349,8 +345,7 @@ body.theme-dark .iv-status.fail {
 /* ---------- Toast ---------- */
 .iv-toast {
   position: fixed;
-  left: 50%;
-  bottom: 28px;
+  left: 50%; bottom: 28px;
   transform: translateX(-50%) translateY(20px);
   background: var(--theme-text, #3d3226);
   color: var(--theme-bg, #fdf8ec);
@@ -362,17 +357,15 @@ body.theme-dark .iv-status.fail {
   transition: .25s;
   z-index: 999;
 }
-.iv-toast.show {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0);
-}
+.iv-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
 /* ---------- 暗色微调 ---------- */
 body.theme-dark #iv-input,
 body.theme-dark .iv-result { background: #1a1510; }
 body.theme-dark .iv-history-item { background: #2a2418; }
 body.theme-dark .iv-batch-summary,
-body.theme-dark .iv-batch-table th { background: #241e14; }
+body.theme-dark .iv-batch-table th,
+body.theme-dark .iv-lunar-box { background: #241e14; }
 
 @media (max-width: 820px) {
   .iv-wrap { grid-template-columns: 1fr; }

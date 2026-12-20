@@ -1,11 +1,11 @@
-/* js/invoice-generator.js —— 发票收据生成器 */
+/* js/invoice-generator.js —— 发票收据生成器（增强版：二维码/条码/PNG/PDF） */
 (function () {
   'use strict';
 
   function $(id) { return document.getElementById(id); }
 
   /* ============================================================
-   * 数据状态
+   * 状态
    * ============================================================ */
   var state = {
     type: 'invoice',
@@ -24,11 +24,17 @@
     currencySymbol: '¥',
     style: 'white',
     paperSize: 'A4',
-    lang: 'zh'
+    lang: 'zh',
+    // 新增：二维码与条码
+    showQr: true,
+    qrContent: 'https://pay.example.com/order/001',
+    showBarcode: true,
+    barcodeFormat: 'CODE128',
+    barcodeContent: ''
   };
 
   /* ============================================================
-   * 类型 / 多语言 配置
+   * 类型与语言
    * ============================================================ */
   var TYPES = [
     { id: 'invoice',  name: '发票',     zh: '发票',       en: 'INVOICE' },
@@ -40,11 +46,10 @@
 
   var LANG = {
     zh: {
-      seller: '销售方',
-      buyer: '购买方',
+      sellerInfoTitle: '销售方',
+      buyerInfoTitle: '购买方',
       date: '日期',
       due: '截止',
-      number: '编号',
       desc: '商品/服务',
       qty: '数量',
       unit: '单位',
@@ -54,22 +59,20 @@
       discount: '折扣',
       shipping: '运费',
       taxRate: '税率',
-      taxAmount: '税额',
       grandTotal: '合计',
       words: '金额大写',
       notes: '备注',
       terms: '条款',
       signSeller: '销售方签章',
       signBuyer: '客户签收',
-      sellerInfoTitle: '销售方',
-      buyerInfoTitle: '购买方'
+      qrCaption: '扫码支付/验真',
+      barcodeCaption: '单据号'
     },
     en: {
-      seller: 'SELLER',
-      buyer: 'BILL TO',
+      sellerInfoTitle: 'SELLER',
+      buyerInfoTitle: 'BILL TO',
       date: 'Date',
       due: 'Due',
-      number: 'No.',
       desc: 'Description',
       qty: 'Qty',
       unit: 'Unit',
@@ -79,15 +82,14 @@
       discount: 'Discount',
       shipping: 'Shipping',
       taxRate: 'Tax Rate',
-      taxAmount: 'Tax',
       grandTotal: 'Total',
       words: 'Amount in Words',
       notes: 'Notes',
       terms: 'Terms',
       signSeller: 'Seller Signature',
       signBuyer: 'Buyer Signature',
-      sellerInfoTitle: 'SELLER',
-      buyerInfoTitle: 'BILL TO'
+      qrCaption: 'Scan to Pay / Verify',
+      barcodeCaption: 'Doc No.'
     }
   };
 
@@ -147,7 +149,7 @@
     document.body.removeChild(ta);
   }
   function downloadFile(content, filename, mime) {
-    var blob = new Blob([content], { type: mime });
+    var blob = (content instanceof Blob) ? content : new Blob([content], { type: mime });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url;
@@ -189,9 +191,7 @@
     var decStr = parts[1];
 
     var intResult = '';
-    if (intStr === '0') {
-      intResult = '';
-    } else {
+    if (intStr !== '0') {
       var sections = [];
       while (intStr.length > 0) {
         sections.unshift(intStr.slice(-4));
@@ -218,7 +218,6 @@
         if (secNum > 0) {
           intResult += secResult + bigUnit;
         } else if (i < sections.length - 1 && intResult) {
-          // 中间段全零补一个零
           if (intResult.charAt(intResult.length - 1) !== '零') intResult += '零';
         }
       }
@@ -226,23 +225,16 @@
     }
 
     var result = intResult ? intResult + '元' : '';
-
     var jiao = parseInt(decStr.charAt(0), 10);
     var fen = parseInt(decStr.charAt(1), 10);
 
     if (jiao === 0 && fen === 0) {
       result += '整';
     } else {
-      if (jiao > 0) {
-        result += DIGITS.charAt(jiao) + '角';
-      } else if (fen > 0 && result) {
-        result += '零';
-      }
-      if (fen > 0) {
-        result += DIGITS.charAt(fen) + '分';
-      }
+      if (jiao > 0) result += DIGITS.charAt(jiao) + '角';
+      else if (fen > 0 && result) result += '零';
+      if (fen > 0) result += DIGITS.charAt(fen) + '分';
     }
-
     return (isNeg ? '负' : '') + result;
   }
 
@@ -252,9 +244,7 @@
   function calcTotals() {
     var subtotal = 0;
     state.items.forEach(function (it) {
-      var q = parseFloat(it.qty) || 0;
-      var p = parseFloat(it.price) || 0;
-      subtotal += q * p;
+      subtotal += (parseFloat(it.qty) || 0) * (parseFloat(it.price) || 0);
     });
     var discountAmt = 0;
     var dv = parseFloat(state.discountValue) || 0;
@@ -280,7 +270,7 @@
   }
 
   /* ============================================================
-   * 渲染：明细编辑区
+   * 明细编辑
    * ============================================================ */
   var itemsListEl = $('items-list');
 
@@ -301,7 +291,6 @@
     itemsListEl.innerHTML = html;
   }
 
-  /* 明细区事件（委托） */
   itemsListEl.addEventListener('input', function (e) {
     var row = e.target.closest('.inv-item-row');
     if (!row) return;
@@ -315,14 +304,12 @@
     else if (e.target.classList.contains('inv-item-price')) it.price = e.target.value;
 
     var rt = row.querySelector('.inv-item-total');
-    if (rt) {
-      rt.textContent = money((parseFloat(it.qty) || 0) * (parseFloat(it.price) || 0));
-    }
-    // 触发预览 & 保存
+    if (rt) rt.textContent = money((parseFloat(it.qty) || 0) * (parseFloat(it.price) || 0));
     scheduleRender();
     scheduleSave();
     updateToolbarTotal();
   });
+
   itemsListEl.addEventListener('click', function (e) {
     var btn = e.target.closest('.inv-item-remove');
     if (!btn) return;
@@ -365,7 +352,7 @@
   });
 
   /* ============================================================
-   * 通用字段绑定
+   * 字段绑定
    * ============================================================ */
   var FIELD_MAP = {
     'doc-number':         function (v) { state.docNumber = v; },
@@ -391,6 +378,11 @@
     'shipping-value':     function (v) { state.shipping = v; },
     'tax-rate':           function (v) { state.taxRate = v; },
     'currency-symbol':    function (v) { state.currencySymbol = v; },
+    'opt-show-qr':        function (v) { state.showQr = v; },
+    'qr-content':         function (v) { state.qrContent = v; },
+    'opt-show-barcode':   function (v) { state.showBarcode = v; },
+    'barcode-format':     function (v) { state.barcodeFormat = v; },
+    'barcode-content':    function (v) { state.barcodeContent = v; },
     'style-theme':        function (v) { state.style = v; },
     'paper-size':         function (v) { state.paperSize = v; },
     'paper-lang':         function (v) { state.lang = v; }
@@ -401,18 +393,15 @@
       var el = $(id);
       if (!el) return;
       var setter = FIELD_MAP[id];
-      el.addEventListener('input', function () {
-        setter(el.value);
+      var handler = function () {
+        if (el.type === 'checkbox') setter(el.checked);
+        else setter(el.value);
         scheduleRender();
         scheduleSave();
         updateToolbarTotal();
-      });
-      el.addEventListener('change', function () {
-        setter(el.value);
-        scheduleRender();
-        scheduleSave();
-        updateToolbarTotal();
-      });
+      };
+      el.addEventListener('input', handler);
+      el.addEventListener('change', handler);
     });
   }
 
@@ -441,6 +430,9 @@
       'shipping-value': state.shipping,
       'tax-rate': state.taxRate,
       'currency-symbol': state.currencySymbol,
+      'qr-content': state.qrContent,
+      'barcode-format': state.barcodeFormat,
+      'barcode-content': state.barcodeContent,
       'style-theme': state.style,
       'paper-size': state.paperSize,
       'paper-lang': state.lang
@@ -449,13 +441,13 @@
       var el = $(id);
       if (el) el.value = map[id];
     });
+    $('opt-show-qr').checked = state.showQr;
+    $('opt-show-barcode').checked = state.showBarcode;
     renderLogoPreview();
   }
 
   /* Logo 上传 */
-  $('btn-logo-upload').addEventListener('click', function () {
-    $('seller-logo-file').click();
-  });
+  $('btn-logo-upload').addEventListener('click', function () { $('seller-logo-file').click(); });
   $('seller-logo-file').addEventListener('change', function () {
     var f = this.files[0];
     if (!f) return;
@@ -488,7 +480,7 @@
   }
 
   /* ============================================================
-   * 渲染预览纸张
+   * 渲染纸张
    * ============================================================ */
   var paperEl = $('inv-paper');
 
@@ -611,6 +603,26 @@
         '<span class="value">' + escapeHtml(toChineseAmount(totals.grand)) + '</span></div>';
     }
 
+    // 二维码与条形码区域
+    var codesHtml = '';
+    if (state.showQr || state.showBarcode) {
+      codesHtml = '<div class="p-codes-row">';
+      if (state.showQr) {
+        codesHtml += '<div class="p-code-box">' +
+          '<div id="p-qr-mount"></div>' +
+          '<div class="p-code-caption">' + escapeHtml(t('qrCaption')) + '</div>' +
+          '</div>';
+      }
+      if (state.showBarcode) {
+        codesHtml += '<div class="p-barcode-box">' +
+          '<svg id="p-barcode-svg"></svg>' +
+          '<div class="p-code-caption">' + escapeHtml(t('barcodeCaption')) + ': ' +
+            escapeHtml(state.barcodeContent || state.docNumber || 'INV-000') + '</div>' +
+          '</div>';
+      }
+      codesHtml += '</div>';
+    }
+
     // 备注条款
     var notesHtml = '';
     if (state.docNotes) {
@@ -624,22 +636,76 @@
 
     // 签名
     var footerHtml = '<div class="p-footer">' +
-      '<div>' +
-        '<div class="p-sign-line">' + escapeHtml(t('signSeller')) + '</div>' +
-      '</div>' +
-      '<div>' +
-        '<div class="p-sign-line">' + escapeHtml(t('signBuyer')) + '</div>' +
-      '</div>' +
+      '<div><div class="p-sign-line">' + escapeHtml(t('signSeller')) + '</div></div>' +
+      '<div><div class="p-sign-line">' + escapeHtml(t('signBuyer')) + '</div></div>' +
     '</div>';
 
-    paperEl.innerHTML = headerHtml + infoHtml + dateHtml + itemsHtml + summaryHtml + wordsHtml + notesHtml + footerHtml;
+    paperEl.innerHTML = headerHtml + infoHtml + dateHtml + itemsHtml + summaryHtml + wordsHtml + codesHtml + notesHtml + footerHtml;
 
-    // 更新工具栏
+    mountCodes();
     updateToolbarTotal();
-    $('toolbar-info').textContent = '已渲染 · ' + state.paperSize + ' · ' + (state.lang === 'zh' ? '中文' : (state.lang === 'en' ? 'EN' : '中英'));
-
-    // 纸张打印时用 @page 尺寸
+    $('toolbar-info').textContent = '已渲染 · ' + state.paperSize + ' · ' +
+      (state.lang === 'zh' ? '中文' : (state.lang === 'en' ? 'EN' : '中英'));
     updatePageSize();
+  }
+
+  /* ============================================================
+   * 挂载二维码与条形码
+   * ============================================================ */
+  function mountCodes() {
+    // 1. 二维码
+    var qrMount = $('p-qr-mount');
+    if (qrMount && state.showQr && state.qrContent) {
+      try {
+        if (window.QRCode) {
+          // 兼容 node-qrcode / qrcodejs
+          if (typeof QRCode.toDataURL === 'function') {
+            QRCode.toDataURL(state.qrContent, { width: 144, margin: 1 }, function (err, url) {
+              if (!err && url) {
+                qrMount.innerHTML = '<img src="' + url + '" alt="QR">';
+              }
+            });
+          } else {
+            qrMount.innerHTML = '';
+            new QRCode(qrMount, {
+              text: state.qrContent,
+              width: 72,
+              height: 72,
+              colorDark: '#000000',
+              colorLight: '#ffffff',
+              correctLevel: QRCode.CorrectLevel ? QRCode.CorrectLevel.M : 1
+            });
+          }
+        }
+      } catch (e) {
+        qrMount.innerHTML = '<div style="font-size:9px;color:#999;">QR 生成失败</div>';
+      }
+    }
+
+    // 2. 条形码
+    var bcEl = $('p-barcode-svg');
+    if (bcEl && state.showBarcode && window.JsBarcode) {
+      var bcValue = (state.barcodeContent || state.docNumber || 'INV0001').trim();
+      var fmt = state.barcodeFormat || 'CODE128';
+      if (fmt === 'EAN13' && !/^\d{12,13}$/.test(bcValue)) {
+        // 自动退化到 CODE128 防止报错
+        fmt = 'CODE128';
+      }
+      try {
+        window.JsBarcode(bcEl, bcValue, {
+          format: fmt,
+          width: 1.6,
+          height: 42,
+          displayValue: true,
+          fontSize: 10,
+          margin: 2,
+          lineColor: '#2a2a2a',
+          background: 'transparent'
+        });
+      } catch (e) {
+        bcEl.innerHTML = '<text x="0" y="20" fill="#999" font-size="10">条码生成失败</text>';
+      }
+    }
   }
 
   function updatePageSize() {
@@ -665,11 +731,84 @@
   }
 
   /* ============================================================
-   * 打印 / 下载 HTML / 复制 HTML
+   * 打印 / 下载 PNG / PDF / HTML
    * ============================================================ */
   $('btn-print').addEventListener('click', function () {
     renderPaper();
-    setTimeout(function () { window.print(); }, 100);
+    setTimeout(function () { window.print(); }, 150);
+  });
+
+  function capturePaperCanvas(scale) {
+    return window.html2canvas(paperEl, {
+      scale: scale || 2,
+      backgroundColor: '#ffffff',
+      useCORS: true,
+      logging: false
+    });
+  }
+
+  $('btn-download-png').addEventListener('click', function () {
+    if (typeof window.html2canvas !== 'function') {
+      toast('html2canvas.min.js 未加载，无法导出 PNG');
+      return;
+    }
+    renderPaper();
+    toast('正在生成 PNG...');
+    setTimeout(function () {
+      capturePaperCanvas(2).then(function (canvas) {
+        canvas.toBlob(function (blob) {
+          if (!blob) { toast('PNG 生成失败'); return; }
+          downloadFile(blob, (state.docNumber || 'invoice') + '.png', 'image/png');
+          toast('已下载 PNG');
+        }, 'image/png');
+      }).catch(function (err) {
+        toast('PNG 导出失败：' + (err.message || err));
+      });
+    }, 250);
+  });
+
+  $('btn-download-pdf').addEventListener('click', function () {
+    if (typeof window.html2canvas !== 'function' || !window.jspdf || !window.jspdf.jsPDF) {
+      toast('html2canvas 或 jspdf 未加载，无法导出 PDF');
+      return;
+    }
+    renderPaper();
+    toast('正在生成 PDF...');
+    setTimeout(function () {
+      capturePaperCanvas(2).then(function (canvas) {
+        var imgData = canvas.toDataURL('image/jpeg', 0.95);
+        var jsPDF = window.jspdf.jsPDF;
+
+        var pdf;
+        if (state.paperSize === 'A5') {
+          pdf = new jsPDF('p', 'mm', 'a5');
+        } else if (state.paperSize === 'receipt') {
+          pdf = new jsPDF('p', 'mm', [80, 160]);
+        } else {
+          pdf = new jsPDF('p', 'mm', 'a4');
+        }
+
+        var pageW = pdf.internal.pageSize.getWidth();
+        var pageH = pdf.internal.pageSize.getHeight();
+
+        // 计算图片比例并适配页宽
+        var imgW = pageW;
+        var imgH = canvas.height * (pageW / canvas.width);
+        if (imgH > pageH) {
+          // 超出一页时按页高缩放，保持宽高比
+          imgH = pageH;
+          imgW = canvas.width * (pageH / canvas.height);
+        }
+        var x = (pageW - imgW) / 2;
+        var y = 0;
+
+        pdf.addImage(imgData, 'JPEG', x, y, imgW, imgH);
+        pdf.save((state.docNumber || 'invoice') + '.pdf');
+        toast('已下载 PDF');
+      }).catch(function (err) {
+        toast('PDF 导出失败：' + (err.message || err));
+      });
+    }, 250);
   });
 
   $('btn-download-html').addEventListener('click', function () {
@@ -693,7 +832,6 @@
   }
 
   function getPaperStyles() {
-    // 获取纸张相关 CSS（从 document.styleSheets 里筛选 .inv-paper 相关）
     var out = '';
     for (var i = 0; i < document.styleSheets.length; i++) {
       var sheet = document.styleSheets[i];
@@ -712,6 +850,9 @@
               txt.indexOf('p-items') !== -1 ||
               txt.indexOf('p-summary') !== -1 ||
               txt.indexOf('p-words') !== -1 ||
+              txt.indexOf('p-codes') !== -1 ||
+              txt.indexOf('p-code') !== -1 ||
+              txt.indexOf('p-barcode') !== -1 ||
               txt.indexOf('p-notes') !== -1 ||
               txt.indexOf('p-terms') !== -1 ||
               txt.indexOf('p-footer') !== -1 ||
@@ -722,7 +863,6 @@
         }
       } catch (e) {}
     }
-    // 加一些基础样式
     out = 'body { margin: 0; padding: 20px; background: #e9e2cf; display: flex; justify-content: center; }\n' +
       '@media print { body { padding: 0; background: #fff; display: block; } }\n' + out;
     return out;
@@ -747,7 +887,6 @@
       if (!s) return false;
       var obj = JSON.parse(s);
       if (obj && typeof obj === 'object') {
-        // 合并，避免缺字段
         state.type = obj.type || 'invoice';
         state.docNumber = obj.docNumber || '';
         state.docDate = obj.docDate || '';
@@ -793,6 +932,11 @@
         state.style = obj.style || 'white';
         state.paperSize = obj.paperSize || 'A4';
         state.lang = obj.lang || 'zh';
+        if (typeof obj.showQr === 'boolean') state.showQr = obj.showQr;
+        if (typeof obj.qrContent === 'string') state.qrContent = obj.qrContent;
+        if (typeof obj.showBarcode === 'boolean') state.showBarcode = obj.showBarcode;
+        if (typeof obj.barcodeFormat === 'string') state.barcodeFormat = obj.barcodeFormat;
+        if (typeof obj.barcodeContent === 'string') state.barcodeContent = obj.barcodeContent;
         return true;
       }
     } catch (e) {}
@@ -909,6 +1053,11 @@
     state.style = 'blue';
     state.paperSize = 'A4';
     state.lang = 'zh';
+    state.showQr = true;
+    state.qrContent = 'https://pay.example.com/order/INV-20241220-001';
+    state.showBarcode = true;
+    state.barcodeFormat = 'CODE128';
+    state.barcodeContent = '';
 
     syncFieldsFromState();
     buildTypeButtons();
@@ -936,6 +1085,11 @@
     state.style = 'white';
     state.paperSize = 'A4';
     state.lang = 'zh';
+    state.showQr = true;
+    state.qrContent = 'https://pay.example.com/order/001';
+    state.showBarcode = true;
+    state.barcodeFormat = 'CODE128';
+    state.barcodeContent = '';
 
     syncFieldsFromState();
     buildTypeButtons();
@@ -949,6 +1103,7 @@
    * 快捷键
    * ============================================================ */
   document.addEventListener('keydown', function (e) {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
       e.preventDefault();
       $('btn-print').click();
@@ -962,7 +1117,6 @@
    * 初始化
    * ============================================================ */
   if (!loadState()) {
-    // 默认填入今天的日期
     state.docDate = todayStr();
     state.docNumber = 'INV-' + todayStr().replace(/-/g, '') + '-001';
   }

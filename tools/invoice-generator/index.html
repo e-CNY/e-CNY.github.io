@@ -24,7 +24,7 @@
 
   <aside class="inv-panel no-print">
     <h1 class="inv-title">🧾 发票收据生成</h1>
-    <p class="inv-sub">5 类型 · 自动计算 · 打印 / HTML 导出</p>
+    <p class="inv-sub">5 类型 · 二维码/条码 · PNG/PDF 导出</p>
 
     <!-- 单据类型 -->
     <div class="inv-section">
@@ -172,6 +172,35 @@
       </div>
     </details>
 
+    <!-- 二维码与条形码 -->
+    <details class="inv-section" open>
+      <summary>📱 票面二维码与条形码</summary>
+      <div class="inv-checks">
+        <label class="inv-check"><input type="checkbox" id="opt-show-qr" checked> 显示二维码（收款 / 验证链接）</label>
+      </div>
+      <div class="inv-form-row" style="margin-top:6px;">
+        <label>二维码内容（URL / 文本）</label>
+        <input id="qr-content" type="text" placeholder="https://pay.example.com/order/001">
+      </div>
+      <div class="inv-checks" style="margin-top:6px;">
+        <label class="inv-check"><input type="checkbox" id="opt-show-barcode" checked> 显示单据号条形码</label>
+      </div>
+      <div class="inv-form-row-2" style="margin-top:6px;">
+        <div>
+          <label>条码格式</label>
+          <select id="barcode-format">
+            <option value="CODE128" selected>CODE128（通用）</option>
+            <option value="CODE39">CODE39</option>
+            <option value="EAN13">EAN13（13位数字）</option>
+          </select>
+        </div>
+        <div>
+          <label>条码内容</label>
+          <input id="barcode-content" type="text" placeholder="留空则跟随单据编号">
+        </div>
+      </div>
+    </details>
+
     <!-- 样式设置 -->
     <details class="inv-section">
       <summary>🎨 样式设置</summary>
@@ -205,8 +234,13 @@
       </div>
     </details>
 
+    <!-- 操作按钮 -->
     <div class="inv-btn-row">
       <button id="btn-print" class="inv-btn primary" type="button">🖨️ 打印</button>
+      <button id="btn-download-pdf" class="inv-btn primary" type="button">📄 导出 PDF</button>
+    </div>
+    <div class="inv-btn-row">
+      <button id="btn-download-png" class="inv-btn" type="button">🖼️ 导出 PNG</button>
       <button id="btn-download-html" class="inv-btn" type="button">⬇️ 下载 HTML</button>
     </div>
     <div class="inv-btn-row">
@@ -242,6 +276,10 @@
 
 <div class="inv-toast" id="inv-toast"></div>
 
+<script src="../../js/libs/qrcode.js"></script>
+<script src="../../js/libs/JsBarcode.all.min.js"></script>
+<script src="../../js/libs/html2canvas.min.js"></script>
+<script src="../../js/libs/jspdf.umd.min.js"></script>
 <script src="../../js/invoice-generator.js"></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

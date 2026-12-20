@@ -13,7 +13,7 @@
 <!-- __THEME_INJECT_BEGIN__ -->
 <link rel="stylesheet" href="../../css/theme.css">
 <div class="theme-actions" data-act-styled="1" style="position:static!important;top:auto!important;left:auto!important;right:auto!important;z-index:auto!important;width:100%!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:8px 16px!important;margin:0!important;min-height:32px!important;box-sizing:border-box!important;">
-    <a class="cs-icon-btn" id="btn-back-home" href="../../index.html" title="返回首页" aria-label="返回首页" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:15px!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;">↩️</a>
+    <a class="cs-icon-btn" id="btn-back-home" href="../../index.html" title="返回首页" aria-label="返回首页" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:15px!important;border-radius:8px;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;">↩️</a>
     <button class="cs-icon-btn" id="btn-theme" type="button" title="切换主题" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:0!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;"></button>
   </div>
 <script src="../../js/theme.js"></script>
@@ -24,7 +24,7 @@
 
   <aside class="dt-panel">
     <h1 class="dt-title">🌳 目录树生成</h1>
-    <p class="dt-sub">缩进文本 / 路径列表 / 文件夹导入 → 一键转目录树</p>
+    <p class="dt-sub">目录树 · 脑图 Mermaid · ZIP 还原骨架</p>
 
     <div class="dt-section">
       <label class="dt-label">解析模式</label>
@@ -38,7 +38,7 @@
       <label class="dt-label">输出风格</label>
       <select id="dt-style" class="dt-select">
         <option value="standard" selected>标准树 ├─ └─</option>
-        <option value="ascii">ASCII 树 +-- </option>
+        <option value="ascii">ASCII 树 +--</option>
         <option value="markdown">Markdown 列表</option>
         <option value="emoji">Emoji 树 📁 📄</option>
         <option value="plain">纯缩进（2空格）</option>
@@ -81,16 +81,54 @@
       <label class="dt-check"><input type="checkbox" id="dt-show-stats" checked> 显示统计信息</label>
     </div>
 
+    <!-- Mermaid 脑图设置 -->
+    <details class="dt-section" open>
+      <summary>🧠 Mermaid 脑图设置</summary>
+      <div class="dt-form-row">
+        <label>排列方向</label>
+        <select id="dt-mm-dir" class="dt-select">
+          <option value="LR" selected>从左到右 (LR)</option>
+          <option value="TD">从上到下 (TD)</option>
+          <option value="RL">从右到左 (RL)</option>
+          <option value="BT">从下到上 (BT)</option>
+        </select>
+      </div>
+      <label class="dt-check"><input type="checkbox" id="dt-mm-emoji" checked> 节点显示 Emoji 图标</label>
+      <label class="dt-check"><input type="checkbox" id="dt-mm-size" checked> 节点显示文件大小</label>
+    </details>
+
+    <!-- ZIP 还原设置 -->
+    <details class="dt-section">
+      <summary>📦 ZIP 目录还原设置</summary>
+      <div class="dt-form-row">
+        <label>空文件/空文件夹占位方式</label>
+        <select id="dt-zip-placeholder" class="dt-select">
+          <option value="gitkeep" selected>空文件夹放 .gitkeep，文件留空</option>
+          <option value="txt">文件放占位文本，空文件夹放 .keep</option>
+          <option value="empty">纯空文件（文件 0 字节，文件夹 dir 条目）</option>
+        </select>
+      </div>
+      <label class="dt-check"><input type="checkbox" id="dt-zip-include-root" checked> ZIP 中包含根目录名</label>
+    </details>
+
+    <!-- 复制与下载 -->
     <div class="dt-btn-row">
       <button id="dt-generate" class="dt-btn primary">✨ 生成</button>
       <button id="dt-copy" class="dt-btn">📋 复制</button>
     </div>
     <div class="dt-btn-row">
-      <button id="dt-download-txt" class="dt-btn">⬇️ 下载 .txt</button>
-      <button id="dt-download-json" class="dt-btn">⬇️ 下载 .json</button>
+      <button id="dt-download-txt" class="dt-btn">⬇️ .txt</button>
+      <button id="dt-download-json" class="dt-btn">⬇️ .json</button>
     </div>
     <div class="dt-btn-row">
-      <button id="dt-copy-md" class="dt-btn">📝 复制 Markdown</button>
+      <button id="dt-download-zip" class="dt-btn primary">📦 导出 ZIP 骨架</button>
+    </div>
+    <div class="dt-btn-row">
+      <button id="dt-copy-md" class="dt-btn">📝 复制 MD</button>
+      <button id="dt-download-csv" class="dt-btn">📊 导出 CSV</button>
+    </div>
+    <div class="dt-btn-row">
+      <button id="dt-copy-mermaid" class="dt-btn">🧠 复制 Mermaid</button>
     </div>
     <div class="dt-btn-row">
       <button id="dt-sample" class="dt-btn ghost">示例</button>
@@ -104,13 +142,14 @@
     <div class="dt-tabs">
       <button class="dt-tab active" data-pane="input">输入</button>
       <button class="dt-tab" data-pane="output">输出</button>
+      <button class="dt-tab" data-pane="mermaid">🧠 脑图</button>
     </div>
 
     <div class="dt-pane active" id="dt-pane-input">
       <div class="dt-input-toolbar">
         <button id="dt-folder-btn" class="dt-tool-btn">📁 选择文件夹</button>
         <input type="file" id="dt-folder-input" webkitdirectory multiple hidden>
-        <span class="dt-hint">或拖入 .txt 文件</span>
+        <span class="dt-hint">或拖入 .txt / .csv / .md 文件</span>
       </div>
       <textarea id="dt-input" spellcheck="false" placeholder="缩进模式示例：&#10;myproject&#10;  src&#10;    index.js&#10;    utils&#10;      helper.js&#10;  README.md&#10;&#10;路径模式示例：&#10;myproject/src/index.js&#10;myproject/src/utils/helper.js&#10;myproject/README.md"></textarea>
     </div>
@@ -118,12 +157,36 @@
     <div class="dt-pane" id="dt-pane-output">
       <pre id="dt-output" class="dt-output"></pre>
     </div>
+
+    <div class="dt-pane" id="dt-pane-mermaid">
+      <div class="dt-mm-toolbar">
+        <button id="dt-mm-refresh" class="dt-tool-btn">🔄 重新渲染</button>
+        <button id="dt-mm-fit" class="dt-tool-btn">🔍 适应窗口</button>
+        <span class="dt-hint">滚轮或按钮缩放脑图</span>
+        <div class="dt-mm-zoom">
+          <button id="dt-mm-zoom-out" class="dt-tool-btn" title="缩小">➖</button>
+          <span id="dt-mm-zoom-label">100%</span>
+          <button id="dt-mm-zoom-in" class="dt-tool-btn" title="放大">➕</button>
+        </div>
+        <div class="dt-mm-spacer"></div>
+        <span class="dt-mm-info" id="dt-mm-info"></span>
+      </div>
+      <div class="dt-mm-container" id="dt-mm-container">
+        <div class="dt-mm-canvas" id="dt-mm-canvas">
+          <div class="dt-mm-empty">点击上方“🔄 重新渲染”生成目录脑图</div>
+        </div>
+      </div>
+    </div>
   </section>
 
 </main>
 
 <div class="dt-toast" id="dt-toast"></div>
 
+<script src="../../js/libs/jszip.min.js"></script>
+<script src="../../js/libs/FileSaver.min.js"></script>
+<script src="../../js/libs/mermaid.min.js"></script>
+<script src="../../js/libs/papaparse.min.js"></script>
 <script src="../../js/dir-tree.js"></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>
