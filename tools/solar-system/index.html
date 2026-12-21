@@ -24,9 +24,9 @@
 
   <aside class="ss-panel">
     <h1 class="ss-title">🪐 太阳系三维探索</h1>
-    <p class="ss-sub">太阳系 · 恒星光谱演化 · 星系深空</p>
+    <p class="ss-sub">太阳系 · 恒星光谱演化 · 星系深空 · 农历历法</p>
 
-    <!-- 模式切换 -->
+    <!-- 模式 -->
     <div class="ss-section">
       <div class="ss-section-title">🌌 探索模式</div>
       <div class="ss-mode-grid" id="ssModeGrid">
@@ -36,12 +36,12 @@
       </div>
     </div>
 
-    <!-- 时间控制（太阳系） -->
+    <!-- 时间控制 -->
     <div class="ss-section" id="ssTimeSection">
       <div class="ss-section-title">⏱️ 时间与公转</div>
       <div class="ss-btn-row">
-        <button id="ssPlay" class="ss-btn primary">⏸️ 暂停</button>
-        <button id="ssReverse" class="ss-btn">↩️ 反转</button>
+        <button id="ssPlay" class="ss-btn primary" type="button">⏸️ 暂停</button>
+        <button id="ssReverse" class="ss-btn" type="button">↩️ 反转</button>
       </div>
       <div class="ss-param-row">
         <span class="ss-param-name">流速</span>
@@ -55,6 +55,11 @@
           <option value="log">距离对数压缩</option>
           <option value="real">真实比例（巨大反差）</option>
         </select>
+      </div>
+      <div class="ss-param-row">
+        <span class="ss-param-name">相机过渡</span>
+        <input type="range" id="ssCamDuration" min="0.2" max="2.5" step="0.1" value="0.9">
+        <span class="ss-param-val" id="ssCamDurationVal">0.9s</span>
       </div>
     </div>
 
@@ -72,7 +77,7 @@
     </details>
 
     <!-- 视角预设 -->
-    <details class="ss-section">
+    <details class="ss-section" open>
       <summary>🎥 视角预设</summary>
       <div class="ss-view-grid" id="ssViewGrid">
         <button class="ss-view" data-view="overview">俯视全景</button>
@@ -81,27 +86,63 @@
         <button class="ss-view" data-view="earth">跟随地球</button>
         <button class="ss-view" data-view="jupiter">跟随木星</button>
         <button class="ss-view" data-view="saturn">跟随土星</button>
+        <button class="ss-view" data-view="selected">跟随选中</button>
+        <button class="ss-view" data-view="free">自由视角</button>
       </div>
     </details>
 
-    <!-- 天体列表 -->
+    <!-- 天体目录 -->
     <details class="ss-section" open>
       <summary>🔭 天体目录（<span id="ssObjectCount">0</span>）</summary>
       <div class="ss-list-filter">
-        <input type="search" id="ssListSearch" placeholder="搜索天体名称…" autocomplete="off">
+        <input type="search" id="ssListSearch" class="ss-input" placeholder="搜索天体名称…" autocomplete="off">
       </div>
       <div id="ssObjectList" class="ss-object-list"></div>
     </details>
 
-    <!-- 操作 -->
+    <!-- 导出与操作 -->
+    <details class="ss-section" open>
+      <summary>📤 截图与导出</summary>
+      <div class="ss-form-row-2">
+        <div>
+          <label>PNG 倍率</label>
+          <select id="ssPngScale" class="ss-select">
+            <option value="1">1× 标准</option>
+            <option value="2" selected>2× 高清</option>
+            <option value="3">3× 超清</option>
+          </select>
+        </div>
+        <div>
+          <label>背景</label>
+          <select id="ssPngBg" class="ss-select">
+            <option value="scene" selected>跟随 3D 场景</option>
+            <option value="black">纯黑</option>
+            <option value="transparent">透明</option>
+          </select>
+        </div>
+      </div>
+      <div class="ss-btn-row">
+        <button id="ssScreenshot" class="ss-btn primary" type="button">📷 截图 PNG</button>
+        <button id="ssDownloadHtml" class="ss-btn" type="button">⬇️ 独立 HTML</button>
+      </div>
+    </details>
+
     <div class="ss-btn-row">
-      <button id="ssScreenshot" class="ss-btn">📷 截图 PNG</button>
-      <button id="ssResetView" class="ss-btn ghost">🔄 重置视角</button>
+      <button id="ssRandomStar" class="ss-btn ghost" type="button">🎲 随机恒星</button>
+      <button id="ssHideUI" class="ss-btn ghost" type="button">👁️ 隐藏界面</button>
     </div>
-    <div class="ss-btn-row">
-      <button id="ssRandomStar" class="ss-btn ghost">🎲 随机恒星</button>
-      <button id="ssHideUI" class="ss-btn ghost">👁️ 隐藏界面</button>
-    </div>
+
+    <!-- 农历历法卡片 -->
+    <details class="ss-section" open>
+      <summary>📅 模拟日期与农历历法</summary>
+      <div class="ss-calendar-box" id="ssCalendarBox">
+        <div class="ss-cal-row"><span>公历</span><span id="ssCalDate">—</span></div>
+        <div class="ss-cal-row"><span>农历</span><span id="ssCalLunar">—</span></div>
+        <div class="ss-cal-row"><span>干支</span><span id="ssCalGanzhi">—</span></div>
+        <div class="ss-cal-row"><span>节气</span><span id="ssCalJieqi">—</span></div>
+        <div class="ss-cal-row"><span>生肖</span><span id="ssCalZodiac">—</span></div>
+      </div>
+    </details>
 
     <div class="ss-stats" id="ssStats">模拟 0 天 · 天体 0</div>
   </aside>
@@ -110,17 +151,17 @@
     <div id="ssCanvasWrap" class="ss-canvas-wrap">
       <div id="ssLabels" class="ss-labels"></div>
       <div id="ssTimeBadge" class="ss-time-badge">地球时间：0 天</div>
-      <button id="ssShowUI" class="ss-show-ui" hidden>👁️ 显示界面</button>
+      <button id="ssShowUI" class="ss-show-ui" hidden type="button">👁️ 显示界面</button>
     </div>
 
     <!-- 信息面板 -->
     <div class="ss-info" id="ssInfo">
       <div class="ss-info-head">
         <div class="ss-info-title" id="ssInfoTitle">点击任意天体查看详情</div>
-        <button class="ss-info-close" id="ssInfoClose" title="关闭">×</button>
+        <button class="ss-info-close" id="ssInfoClose" title="关闭" type="button">×</button>
       </div>
       <div class="ss-info-body" id="ssInfoBody">
-        <div class="ss-info-empty">拖拽旋转 · 滚轮缩放 · 右键平移 · 点击天体聚焦</div>
+        <div class="ss-info-empty">拖拽旋转 · 滚轮缩放 · 右键平移 · 点击天体平滑聚焦并跟随</div>
       </div>
     </div>
   </section>
@@ -131,6 +172,9 @@
 
 <script src="../../js/libs/three.min.js"></script>
 <script src="../../js/libs/OrbitControls.js"></script>
+<script src="../../js/libs/gsap.min.js"></script>
+<script src="../../js/libs/lunar.min.js"></script>
+<script src="../../js/libs/FileSaver.min.js"></script>
 <script src="../../js/solar-system.js"></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

@@ -1,21 +1,29 @@
-/* js/geo-distance.js —— 坐标距离计算器 */
+/* js/geo-distance.js —— 坐标距离计算器（升级版：ECharts 可视化 + Decimal 高精度 + 距离矩阵 + Geohash + Mercator） */
 (function () {
   'use strict';
 
   function $(id) { return document.getElementById(id); }
 
-  /* ---------- DOM ---------- */
+  /* ============================================================
+   * DOM
+   * ============================================================ */
   var algoEl        = $('gd-algo');
   var unitEl        = $('gd-unit');
   var precisionEl   = $('gd-precision');
   var precisionVal  = $('gd-precision-val');
+  var useDecimalEl  = $('gd-use-decimal');
   var cityFromEl    = $('gd-city-from');
   var cityToEl      = $('gd-city-to');
+  var showLabelsEl  = $('gd-show-labels');
+  var showGridEl    = $('gd-show-grid');
+  var connectLastEl = $('gd-connect-last');
 
   var btnCalc       = $('gd-calc');
   var btnCopy       = $('gd-copy');
   var btnDlJson     = $('gd-download-json');
   var btnDlCsv      = $('gd-download-csv');
+  var btnDlChart    = $('gd-download-chart');
+  var btnClearChart = $('gd-clear-chart');
   var btnSample     = $('gd-sample');
   var btnClear      = $('gd-clear');
   var toastEl       = $('gd-toast');
@@ -23,13 +31,17 @@
   var historyEl     = $('gd-history');
   var historyClear  = $('gd-history-clear');
 
-  var modes = Array.prototype.slice.call(document.querySelectorAll('.gd-mode'));
+  var chartEl       = $('gd-chart');
+  var chartEmptyEl  = $('gd-chart-empty');
+  var chartInfoEl   = $('gd-chart-info');
+
+  var modeBtns = Array.prototype.slice.call(document.querySelectorAll('.gd-mode'));
   var panes = {};
   Array.prototype.forEach.call(document.querySelectorAll('.gd-pane'), function (p) {
     panes[p.dataset.pane] = p;
   });
 
-  /* 两点模式输入 */
+  /* 两点 */
   var lat1El = $('gd-lat1'), lng1El = $('gd-lng1');
   var lat2El = $('gd-lat2'), lng2El = $('gd-lng2');
   var resultTwoPointEl = $('gd-result-two-point');
@@ -42,22 +54,40 @@
   var pgInputEl = $('gd-pg-input');
   var resultPgEl = $('gd-result-polygon');
 
-  /* 坐标系 */
+  /* 矩阵 */
+  var mxInputEl = $('gd-mx-input');
+  var resultMxEl = $('gd-result-matrix');
+
+  /* 坐标系转换 */
   var cvLatEl = $('gd-cv-lat'), cvLngEl = $('gd-cv-lng');
   var cvFromEl = $('gd-cv-from'), cvToEl = $('gd-cv-to');
   var resultCvEl = $('gd-result-convert');
+  var mercXEl = $('gd-merc-x'), mercYEl = $('gd-merc-y');
+  var mercResultEl = $('gd-merc-result');
+
+  /* Geohash */
+  var ghLatEl = $('gd-gh-lat'), ghLngEl = $('gd-gh-lng');
+  var ghPrecisionEl = $('gd-gh-precision');
+  var ghCodeEl = $('gd-gh-code');
+  var resultGhEl = $('gd-result-geohash');
 
   /* 批量 */
   var batchInputEl = $('gd-batch-input');
   var resultBatchEl = $('gd-result-batch');
 
-  /* ---------- 状态 ---------- */
+  /* ============================================================
+   * 状态
+   * ============================================================ */
   var activeMode = 'two-point';
   var lastResult = null;
   var lastResultMode = null;
+  var chartInstance = null;
 
-  /* ---------- 城市预设 ---------- */
+  /* ============================================================
+   * 城市预设（60+）
+   * ============================================================ */
   var CITIES = [
+    // 中国
     { name: '北京', lat: 39.9042, lng: 116.4074 },
     { name: '上海', lat: 31.2304, lng: 121.4737 },
     { name: '广州', lat: 23.1291, lng: 113.2644 },
@@ -68,16 +98,65 @@
     { name: '武汉', lat: 30.5928, lng: 114.3055 },
     { name: '西安', lat: 34.3416, lng: 108.9398 },
     { name: '南京', lat: 32.0603, lng: 118.7969 },
+    { name: '天津', lat: 39.3434, lng: 117.3616 },
+    { name: '苏州', lat: 31.2989, lng: 120.5853 },
+    { name: '郑州', lat: 34.7466, lng: 113.6253 },
+    { name: '长沙', lat: 28.2282, lng: 112.9388 },
+    { name: '东莞', lat: 23.0207, lng: 113.7518 },
+    { name: '青岛', lat: 36.0671, lng: 120.3826 },
+    { name: '沈阳', lat: 41.8057, lng: 123.4315 },
+    { name: '宁波', lat: 29.8683, lng: 121.5440 },
+    { name: '昆明', lat: 25.0389, lng: 102.7183 },
+    { name: '合肥', lat: 31.8206, lng: 117.2272 },
+    { name: '佛山', lat: 23.0219, lng: 113.1214 },
+    { name: '福州', lat: 26.0745, lng: 119.2965 },
+    { name: '哈尔滨', lat: 45.8038, lng: 126.5349 },
+    { name: '济南', lat: 36.6512, lng: 117.1201 },
+    { name: '温州', lat: 27.9938, lng: 120.6994 },
+    { name: '长春', lat: 43.8171, lng: 125.3235 },
+    { name: '石家庄', lat: 38.0428, lng: 114.5149 },
+    { name: '常州', lat: 31.8112, lng: 119.9741 },
+    { name: '泉州', lat: 24.8741, lng: 118.6757 },
+    { name: '南宁', lat: 22.8170, lng: 108.3665 },
+    { name: '贵阳', lat: 26.6470, lng: 106.6302 },
+    { name: '南昌', lat: 28.6820, lng: 115.8579 },
+    { name: '金华', lat: 29.0790, lng: 119.6474 },
+    { name: '徐州', lat: 34.2044, lng: 117.2858 },
+    { name: '太原', lat: 37.8706, lng: 112.5489 },
+    { name: '嘉兴', lat: 30.7461, lng: 120.7555 },
+    { name: '烟台', lat: 37.4638, lng: 121.4479 },
+    { name: '惠州', lat: 23.1115, lng: 114.4152 },
+    { name: '保定', lat: 38.8740, lng: 115.4646 },
+    { name: '台州', lat: 28.6564, lng: 121.4207 },
+    { name: '中山', lat: 22.5176, lng: 113.3928 },
+    { name: '绍兴', lat: 30.0023, lng: 120.5810 },
+    { name: '乌鲁木齐', lat: 43.8256, lng: 87.6168 },
+    { name: '潍坊', lat: 36.7069, lng: 119.1618 },
+    { name: '兰州', lat: 36.0611, lng: 103.8343 },
+    { name: '珠海', lat: 22.2710, lng: 113.5767 },
     { name: '香港', lat: 22.3193, lng: 114.1694 },
+    { name: '澳门', lat: 22.1987, lng: 113.5439 },
     { name: '台北', lat: 25.0330, lng: 121.5654 },
+    { name: '拉萨', lat: 29.6520, lng: 91.1721 },
+    { name: '海口', lat: 20.0440, lng: 110.3417 },
+    { name: '呼和浩特', lat: 40.8414, lng: 111.7519 },
+    { name: '银川', lat: 38.4872, lng: 106.2309 },
+    { name: '西宁', lat: 36.6171, lng: 101.7782 },
+    // 国际
     { name: '东京', lat: 35.6762, lng: 139.6503 },
+    { name: '首尔', lat: 37.5665, lng: 126.9780 },
+    { name: '新加坡', lat: 1.3521, lng: 103.8198 },
+    { name: '曼谷', lat: 13.7563, lng: 100.5018 },
+    { name: '悉尼', lat: -33.8688, lng: 151.2093 },
     { name: '纽约', lat: 40.7128, lng: -74.0060 },
+    { name: '洛杉矶', lat: 34.0522, lng: -118.2437 },
     { name: '伦敦', lat: 51.5074, lng: -0.1278 },
     { name: '巴黎', lat: 48.8566, lng: 2.3522 },
-    { name: '悉尼', lat: -33.8688, lng: 151.2093 },
+    { name: '柏林', lat: 52.5200, lng: 13.4050 },
     { name: '莫斯科', lat: 55.7558, lng: 37.6173 },
-    { name: '洛杉矶', lat: 34.0522, lng: -118.2437 },
-    { name: '新加坡', lat: 1.3521, lng: 103.8198 }
+    { name: '迪拜', lat: 25.2048, lng: 55.2708 },
+    { name: '开罗', lat: 30.0444, lng: 31.2357 },
+    { name: '里约热内卢', lat: -22.9068, lng: -43.1729 }
   ];
 
   /* ============================================================
@@ -100,12 +179,9 @@
   }
   function copyText(text) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () {
-        toast('已复制到剪贴板');
-      }).catch(function () { fallbackCopy(text); });
-    } else {
-      fallbackCopy(text);
-    }
+      navigator.clipboard.writeText(text).then(function () { toast('已复制到剪贴板'); })
+        .catch(function () { fallbackCopy(text); });
+    } else fallbackCopy(text);
   }
   function fallbackCopy(text) {
     var ta = document.createElement('textarea');
@@ -115,11 +191,15 @@
     document.body.appendChild(ta);
     ta.select();
     try { document.execCommand('copy'); toast('已复制到剪贴板'); }
-    catch (e) { toast('复制失败，请手动选择复制'); }
+    catch (e) { toast('复制失败'); }
     document.body.removeChild(ta);
   }
   function downloadFile(content, filename, mime) {
-    var blob = new Blob([content], { type: mime });
+    var blob = (content instanceof Blob) ? content : new Blob([content], { type: mime });
+    if (typeof window.saveAs === 'function') {
+      window.saveAs(blob, filename);
+      return;
+    }
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url;
@@ -132,20 +212,33 @@
   function getPrecision() {
     return parseInt(precisionEl.value, 10) || 3;
   }
+  function useDecimal() {
+    return !!(useDecimalEl && useDecimalEl.checked && typeof window.Decimal === 'function');
+  }
+  function D(v) {
+    if (useDecimal()) {
+      try { return new window.Decimal(v || 0); } catch (e) {}
+    }
+    return null;
+  }
   function roundTo(n, p) {
+    if (n == null || isNaN(n)) return NaN;
     var f = Math.pow(10, p);
     return Math.round(n * f) / f;
   }
+  function fmtNum(v, p) {
+    if (v == null || isNaN(v)) return '--';
+    return Number(v).toFixed(p);
+  }
 
   /* ============================================================
-   * 坐标解析（DD 和 DMS 都支持）
+   * 坐标解析（DD / DMS）
    * ============================================================ */
   function parseCoord(str) {
     if (str == null) return NaN;
     str = String(str).trim();
     if (!str) return NaN;
 
-    // 有 ° 符号 → 尝试 DMS
     if (str.indexOf('°') !== -1) {
       var m = str.match(/([+-]?[\d.]+)\s*[°d]\s*([\d.]+)?\s*['m′]?\s*([\d.]+)?\s*["s″]?\s*([NSEWnsew])?/);
       if (!m) return NaN;
@@ -157,7 +250,6 @@
       return val;
     }
 
-    // 纯数字 → DD
     var dd = parseFloat(str);
     return isNaN(dd) ? NaN : dd;
   }
@@ -179,10 +271,9 @@
   function toRad(d) { return d * Math.PI / 180; }
   function toDeg(r) { return r * 180 / Math.PI; }
 
-  var R_MEAN = 6371000;         // 平均半径（米）
-  var R_SPHERE = 6371008.8;     // 球面
+  var R_MEAN = 6371000;
+  var R_SPHERE = 6371008.8;
 
-  // Haversine（大圆距离）
   function haversine(lat1, lng1, lat2, lng2) {
     var φ1 = toRad(lat1), φ2 = toRad(lat2);
     var Δφ = toRad(lat2 - lat1);
@@ -194,7 +285,6 @@
     return R_MEAN * c;
   }
 
-  // 球面（另一种写法，同半径 6371008.8）
   function sphereDist(lat1, lng1, lat2, lng2) {
     var φ1 = toRad(lat1), φ2 = toRad(lat2);
     var cosD = Math.sin(φ1) * Math.sin(φ2) +
@@ -203,7 +293,6 @@
     return R_SPHERE * Math.acos(cosD);
   }
 
-  // Vincenty（椭球面，WGS84）
   function vincenty(lat1, lng1, lat2, lng2) {
     var a = 6378137.0, b = 6356752.314245, f = 1 / 298.257223563;
     var L = toRad(lng2 - lng1);
@@ -243,7 +332,6 @@
     return b * A * (sigma - Δσ);
   }
 
-  // 欧几里得（近似，平地）
   function euclideanDist(lat1, lng1, lat2, lng2) {
     var dLat = toRad(lat2 - lat1) * R_MEAN;
     var avgLat = toRad((lat1 + lat2) / 2);
@@ -259,8 +347,20 @@
     return haversine(lat1, lng1, lat2, lng2);
   }
 
-  /* ---------- 单位换算 ---------- */
+  /* 单位换算（Decimal 高精度） */
   function convertUnit(meters, unit) {
+    if (useDecimal()) {
+      var d = D(meters);
+      if (d) {
+        try {
+          if (unit === 'm')   return d.toNumber();
+          if (unit === 'km')  return d.div(1000).toNumber();
+          if (unit === 'mi')  return d.div('1609.344').toNumber();
+          if (unit === 'nmi') return d.div(1852).toNumber();
+          if (unit === 'ft')  return d.div('0.3048').toNumber();
+        } catch (e) {}
+      }
+    }
     if (unit === 'm')   return meters;
     if (unit === 'km')  return meters / 1000;
     if (unit === 'mi')  return meters / 1609.344;
@@ -272,7 +372,7 @@
     return { m: 'm', km: 'km', mi: 'mi', nmi: 'nmi', ft: 'ft' }[u] || 'km';
   }
 
-  /* ---------- 方位角 ---------- */
+  /* 方位角 */
   function bearing(lat1, lng1, lat2, lng2) {
     var φ1 = toRad(lat1), φ2 = toRad(lat2);
     var Δλ = toRad(lng2 - lng1);
@@ -295,7 +395,6 @@
   function outOfChina(lat, lng) {
     return (lng < 72.004 || lng > 137.8347) || (lat < 0.8293 || lat > 55.8271);
   }
-
   function transformLat(x, y) {
     var ret = -100.0 + 2.0 * x + 3.0 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * Math.sqrt(Math.abs(x));
     ret += (20.0 * Math.sin(6.0 * x * Math.PI) + 20.0 * Math.sin(2.0 * x * Math.PI)) * 2.0 / 3.0;
@@ -310,7 +409,6 @@
     ret += (150.0 * Math.sin(x / 12.0 * Math.PI) + 300.0 * Math.sin(x / 30.0 * Math.PI)) * 2.0 / 3.0;
     return ret;
   }
-
   function wgs84ToGcj02(lat, lng) {
     if (outOfChina(lat, lng)) return [lat, lng];
     var a = 6378245.0, ee = 0.00669342162296594323;
@@ -324,28 +422,23 @@
     dLng = (dLng * 180.0) / (a / sqrtMagic * Math.cos(radLat) * Math.PI);
     return [lat + dLat, lng + dLng];
   }
-
   function gcj02ToWgs84(lat, lng) {
     if (outOfChina(lat, lng)) return [lat, lng];
     var g = wgs84ToGcj02(lat, lng);
     return [lat * 2 - g[0], lng * 2 - g[1]];
   }
-
   var X_PI = 3.14159265358979324 * 3000.0 / 180.0;
-
   function gcj02ToBd09(lat, lng) {
     var z = Math.sqrt(lng * lng + lat * lat) + 0.00002 * Math.sin(lat * X_PI);
     var theta = Math.atan2(lat, lng) + 0.000003 * Math.cos(lng * X_PI);
     return [z * Math.sin(theta) + 0.006, z * Math.cos(theta) + 0.0065];
   }
-
   function bd09ToGcj02(lat, lng) {
     var x = lng - 0.0065, y = lat - 0.006;
     var z = Math.sqrt(x * x + y * y) - 0.00002 * Math.sin(y * X_PI);
     var theta = Math.atan2(y, x) - 0.000003 * Math.cos(x * X_PI);
     return [z * Math.sin(theta), z * Math.cos(theta)];
   }
-
   function convertCoord(lat, lng, from, to) {
     if (from === to) return [lat, lng];
     var g;
@@ -361,23 +454,306 @@
   }
 
   /* ============================================================
-   * 多边形面积（球面）
+   * Web Mercator（EPSG:3857）
+   * ============================================================ */
+  function lngLatToMercator(lng, lat) {
+    var x = lng * 20037508.34 / 180;
+    var y = Math.log(Math.tan((90 + lat) * Math.PI / 360)) / (Math.PI / 180);
+    y = y * 20037508.34 / 180;
+    return [x, y];
+  }
+  function mercatorToLngLat(x, y) {
+    var lng = (x / 20037508.34) * 180;
+    var lat = (y / 20037508.34) * 180;
+    lat = 180 / Math.PI * (2 * Math.atan(Math.exp(lat * Math.PI / 180)) - Math.PI / 2);
+    return [lng, lat];
+  }
+
+  /* ============================================================
+   * Geohash 编解码
+   * ============================================================ */
+  var GEOHASH_BASE32 = '0123456789bcdefghjkmnpqrstuvwxyz';
+
+  function encodeGeohash(lat, lng, precision) {
+    precision = precision || 6;
+    var latRange = [-90, 90];
+    var lngRange = [-180, 180];
+    var hash = '';
+    var bits = 0;
+    var bitCount = 0;
+    var isEven = true;
+
+    while (hash.length < precision) {
+      var mid;
+      if (isEven) {
+        mid = (lngRange[0] + lngRange[1]) / 2;
+        if (lng >= mid) {
+          bits = (bits << 1) | 1;
+          lngRange[0] = mid;
+        } else {
+          bits = bits << 1;
+          lngRange[1] = mid;
+        }
+      } else {
+        mid = (latRange[0] + latRange[1]) / 2;
+        if (lat >= mid) {
+          bits = (bits << 1) | 1;
+          latRange[0] = mid;
+        } else {
+          bits = bits << 1;
+          latRange[1] = mid;
+        }
+      }
+      isEven = !isEven;
+      bitCount++;
+      if (bitCount === 5) {
+        hash += GEOHASH_BASE32.charAt(bits);
+        bits = 0;
+        bitCount = 0;
+      }
+    }
+    return hash;
+  }
+
+  function decodeGeohash(hash) {
+    hash = String(hash || '').trim().toLowerCase();
+    if (!hash) return null;
+    var latRange = [-90, 90];
+    var lngRange = [-180, 180];
+    var isEven = true;
+    var error = false;
+
+    for (var i = 0; i < hash.length; i++) {
+      var c = hash.charAt(i);
+      var cd = GEOHASH_BASE32.indexOf(c);
+      if (cd === -1) { error = true; break; }
+      for (var mask = 16; mask > 0; mask >>= 1) {
+        var bit = (cd & mask) ? 1 : 0;
+        if (isEven) {
+          var midL = (lngRange[0] + lngRange[1]) / 2;
+          if (bit === 1) lngRange[0] = midL;
+          else lngRange[1] = midL;
+        } else {
+          var midA = (latRange[0] + latRange[1]) / 2;
+          if (bit === 1) latRange[0] = midA;
+          else latRange[1] = midA;
+        }
+        isEven = !isEven;
+      }
+    }
+    if (error) return null;
+    var lat = (latRange[0] + latRange[1]) / 2;
+    var lng = (lngRange[0] + lngRange[1]) / 2;
+    var latErr = (latRange[1] - latRange[0]) / 2;
+    var lngErr = (lngRange[1] - lngRange[0]) / 2;
+    return {
+      lat: lat,
+      lng: lng,
+      latMin: latRange[0], latMax: latRange[1],
+      lngMin: lngRange[0], lngMax: lngRange[1],
+      latErr: latErr, lngErr: lngErr
+    };
+  }
+
+  /* ============================================================
+   * 多边形面积
    * ============================================================ */
   function polygonArea(points) {
     if (!points || points.length < 3) return 0;
     var R = R_MEAN;
     var total = 0;
-    for (var i = 0; i < points.length; i++) {
-      var p1 = points[i];
-      var p2 = points[(i + 1) % points.length];
-      total += toRad(p2.lng - p1.lng) *
-               (2 + Math.sin(toRad(p1.lat)) + Math.sin(toRad(p2.lat)));
+    if (useDecimal()) {
+      try {
+        var totalD = D(0);
+        for (var i = 0; i < points.length; i++) {
+          var p1 = points[i];
+          var p2 = points[(i + 1) % points.length];
+          var lngDiff = toRad(p2.lng - p1.lng);
+          var term = lngDiff * (2 + Math.sin(toRad(p1.lat)) + Math.sin(toRad(p2.lat)));
+          totalD = totalD.plus(term);
+        }
+        var area = totalD.abs().times(R).times(R).div(2);
+        return area.toNumber();
+      } catch (e) {}
+    }
+    for (var j = 0; j < points.length; j++) {
+      var a = points[j];
+      var b = points[(j + 1) % points.length];
+      total += toRad(b.lng - a.lng) *
+               (2 + Math.sin(toRad(a.lat)) + Math.sin(toRad(b.lat)));
     }
     return Math.abs(total) * R * R / 2;
   }
 
   /* ============================================================
-   * 结果渲染
+   * ECharts 可视化
+   * ============================================================ */
+  function ensureChart() {
+    if (!window.echarts) return null;
+    if (!chartInstance) {
+      chartInstance = window.echarts.init(chartEl);
+    }
+    return chartInstance;
+  }
+
+  function isDark() {
+    return document.body.classList.contains('theme-dark');
+  }
+
+  function clearChart() {
+    if (chartInstance) {
+      chartInstance.clear();
+      chartEmptyEl.style.display = 'flex';
+      chartInfoEl.textContent = '等待计算';
+    }
+  }
+
+  function renderScatterChart(points, lines, polygons, labels) {
+    var chart = ensureChart();
+    if (!chart) {
+      chartEmptyEl.textContent = '⚠️ echarts.min.js 未加载，无法显示可视化';
+      chartEmptyEl.style.display = 'flex';
+      return;
+    }
+    if ((!points || !points.length) && (!lines || !lines.length) && (!polygons || !polygons.length)) {
+      clearChart();
+      return;
+    }
+
+    chartEmptyEl.style.display = 'none';
+    var dark = isDark();
+    var textColor = dark ? '#e5e7eb' : '#3d3226';
+    var gridColor = dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)';
+    var bg = dark ? '#1a1510' : '#ffffff';
+    var accent = dark ? '#e0b04a' : '#8a5a2b';
+
+    // 收集所有坐标以确定坐标轴范围
+    var allLngs = [], allLats = [];
+    (points || []).forEach(function (p) { allLngs.push(p.lng); allLats.push(p.lat); });
+    (lines || []).forEach(function (l) {
+      (l.coords || []).forEach(function (c) { allLngs.push(c[0]); allLats.push(c[1]); });
+    });
+    (polygons || []).forEach(function (poly) {
+      poly.forEach(function (p) { allLngs.push(p.lng); allLats.push(p.lat); });
+    });
+    if (!allLngs.length) { clearChart(); return; }
+
+    var minLng = Math.min.apply(null, allLngs), maxLng = Math.max.apply(null, allLngs);
+    var minLat = Math.min.apply(null, allLats), maxLat = Math.max.apply(null, allLats);
+    var spanLng = maxLng - minLng || 0.02;
+    var spanLat = maxLat - minLat || 0.02;
+    var padLng = spanLng * 0.18, padLat = spanLat * 0.18;
+
+    var series = [];
+    var colors = ['#2563eb', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899'];
+
+    // 多边形
+    (polygons || []).forEach(function (poly, idx) {
+      var data = poly.map(function (p) { return [p.lng, p.lat]; });
+      if (connectLastEl.checked) data.push([poly[0].lng, poly[0].lat]);
+      series.push({
+        type: 'line',
+        data: data,
+        symbol: 'none',
+        lineStyle: { color: colors[idx % colors.length], width: 2 },
+        areaStyle: { color: colors[idx % colors.length] + '33' },
+        silent: true,
+        z: 1
+      });
+    });
+
+    // 路径/连线
+    (lines || []).forEach(function (ln, idx) {
+      if (!ln.coords || ln.coords.length < 2) return;
+      var data = ln.coords.map(function (c) { return [c[0], c[1]]; });
+      series.push({
+        type: 'line',
+        data: data,
+        symbol: 'none',
+        lineStyle: {
+          color: ln.color || colors[idx % colors.length],
+          width: 2,
+          type: ln.dashed ? 'dashed' : 'solid'
+        },
+        z: 2
+      });
+    });
+
+    // 散点
+    if (points && points.length) {
+      var scatterData = points.map(function (p, i) {
+        return {
+          value: [p.lng, p.lat],
+          name: p.name || ('P' + (i + 1)),
+          label: { show: !!showLabelsEl.checked, formatter: p.label || (p.name || ('P' + (i + 1))), position: 'top', color: textColor, fontSize: 10 }
+        };
+      });
+      series.push({
+        type: 'scatter',
+        data: scatterData,
+        symbolSize: 10,
+        itemStyle: {
+          color: function (params) {
+            return (points[params.dataIndex] && points[params.dataIndex].color) || accent;
+          },
+          borderColor: '#fff',
+          borderWidth: 1.5
+        },
+        label: { show: !!showLabelsEl.checked, color: textColor },
+        emphasis: { scale: 1.5 },
+        z: 5
+      });
+    }
+
+    var option = {
+      backgroundColor: bg,
+      animation: false,
+      grid: { left: 52, right: 24, top: 28, bottom: 44 },
+      tooltip: {
+        trigger: 'item',
+        backgroundColor: dark ? 'rgba(26,21,16,0.94)' : 'rgba(255,255,255,0.96)',
+        borderColor: dark ? '#4a4030' : '#ddcfb3',
+        textStyle: { color: textColor, fontSize: 12 },
+        formatter: function (params) {
+          if (params.seriesType === 'scatter') {
+            var v = params.value || [];
+            return '<b>' + escapeHtml(params.name) + '</b><br>' +
+              '经度：' + Number(v[0]).toFixed(6) + '<br>' +
+              '纬度：' + Number(v[1]).toFixed(6);
+          }
+          return '';
+        }
+      },
+      xAxis: {
+        type: 'value',
+        name: '经度',
+        nameTextStyle: { color: textColor, fontSize: 11 },
+        min: minLng - padLng,
+        max: maxLng + padLng,
+        axisLine: { lineStyle: { color: gridColor } },
+        axisLabel: { color: textColor, fontSize: 10, formatter: function (v) { return Number(v).toFixed(3); } },
+        splitLine: { show: !!showGridEl.checked, lineStyle: { color: gridColor } }
+      },
+      yAxis: {
+        type: 'value',
+        name: '纬度',
+        nameTextStyle: { color: textColor, fontSize: 11 },
+        min: minLat - padLat,
+        max: maxLat + padLat,
+        axisLine: { lineStyle: { color: gridColor } },
+        axisLabel: { color: textColor, fontSize: 10, formatter: function (v) { return Number(v).toFixed(3); } },
+        splitLine: { show: !!showGridEl.checked, lineStyle: { color: gridColor } }
+      },
+      series: series
+    };
+
+    chart.setOption(option, true);
+    chartInfoEl.textContent = '范围：经度 ' + minLng.toFixed(3) + '~' + maxLng.toFixed(3) +
+      ' · 纬度 ' + minLat.toFixed(3) + '~' + maxLat.toFixed(3);
+  }
+
+  /* ============================================================
+   * 结果渲染辅助
    * ============================================================ */
   function renderResultRow(key, val, big) {
     return '<div class="gd-result-row">' +
@@ -426,9 +802,20 @@
     html += renderResultRow('终点 DMS', ddToDms(lat2, true) + ' ' + ddToDms(lng2, false));
 
     resultTwoPointEl.innerHTML = html;
-    lastResult = { mode: 'two-point', distM: distM, dist: dist, unit: unit, bearing: brg,
-      points: [[lat1, lng1], [lat2, lng2]] };
+    lastResult = {
+      mode: 'two-point', distM: distM, dist: dist, unit: unit, bearing: brg,
+      points: [[lat1, lng1], [lat2, lng2]]
+    };
     lastResultMode = 'two-point';
+
+    renderScatterChart(
+      [
+        { lat: lat1, lng: lng1, name: '起点', label: '起点' },
+        { lat: lat2, lng: lng2, name: '终点', label: '终点', color: '#ef4444' }
+      ],
+      [{ coords: [[lng1, lat1], [lng2, lat2]], color: '#2563eb' }],
+      null
+    );
 
     var summary = '两点 ' + roundTo(dist, prec) + ' ' + unit;
     statsEl.textContent = summary;
@@ -442,7 +829,7 @@
   }
 
   /* ============================================================
-   * 模式 2：多点路径
+   * 多点解析辅助
    * ============================================================ */
   function parsePointList(text) {
     var lines = text.split(/\r?\n/);
@@ -450,7 +837,7 @@
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i].trim();
       if (!line) continue;
-      var parts = line.split(/[,，\t]/);
+      var parts = line.split(/[,，\t]+/);
       if (parts.length < 2) continue;
       var lat = parseCoord(parts[0]);
       var lng = parseCoord(parts[1]);
@@ -460,6 +847,42 @@
     return points;
   }
 
+  function parseNamedPoints(text) {
+    var lines = text.split(/\r?\n/);
+    var points = [];
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i].trim();
+      if (!line) continue;
+      var parts = line.split(/[,，\t]+/);
+      var name, lat, lng;
+      if (parts.length >= 3) {
+        var p0 = parseCoord(parts[0]);
+        if (!isNaN(p0)) {
+          // 纯数字三列：lat,lng,? 不使用
+          lat = parseCoord(parts[0]);
+          lng = parseCoord(parts[1]);
+          name = 'P' + (points.length + 1);
+        } else {
+          name = parts[0];
+          lat = parseCoord(parts[1]);
+          lng = parseCoord(parts[2]);
+        }
+      } else if (parts.length === 2) {
+        lat = parseCoord(parts[0]);
+        lng = parseCoord(parts[1]);
+        name = 'P' + (points.length + 1);
+      } else {
+        continue;
+      }
+      if (isNaN(lat) || isNaN(lng)) continue;
+      points.push({ name: name, lat: lat, lng: lng });
+    }
+    return points;
+  }
+
+  /* ============================================================
+   * 模式 2：多点路径
+   * ============================================================ */
   function calcMultiPoint() {
     var points = parsePointList(mpInputEl.value);
     if (points.length < 2) {
@@ -471,15 +894,16 @@
     var prec = getPrecision();
     var totalM = 0;
     var segs = [];
+    var lineCoords = [];
 
     for (var i = 1; i < points.length; i++) {
       var dM = calcDistance(points[i - 1].lat, points[i - 1].lng, points[i].lat, points[i].lng);
       totalM += dM;
       segs.push({ i: i, from: points[i - 1], to: points[i], distM: dM });
     }
+    points.forEach(function (p) { lineCoords.push([p.lng, p.lat]); });
 
     var total = convertUnit(totalM, unitEl.value);
-
     var html = '';
     html += renderResultRow('总距离（' + unit + '）', roundTo(total, prec) + ' ' + unit, true);
     html += renderResultRow('总距离（米）', roundTo(totalM, 2) + ' m');
@@ -489,15 +913,22 @@
     for (var j = 0; j < segs.length; j++) {
       var s = segs[j];
       var sd = convertUnit(s.distM, unitEl.value);
+      var segBrg = bearing(s.from.lat, s.from.lng, s.to.lat, s.to.lng);
       html += '<div class="gd-segment-row">' +
         '<span class="gd-segment-num">#' + s.i + '</span>' +
         '<span class="gd-segment-coord">' + s.from.lat.toFixed(4) + ',' + s.from.lng.toFixed(4) +
-          ' → ' + s.to.lat.toFixed(4) + ',' + s.to.lng.toFixed(4) + '</span>' +
+          ' → ' + s.to.lat.toFixed(4) + ',' + s.to.lng.toFixed(4) +
+          ' · ' + segBrg.toFixed(1) + '°</span>' +
         '<span class="gd-segment-dist">' + roundTo(sd, prec) + ' ' + unit + '</span>' +
         '</div>';
     }
     html += '</div>';
     resultMpEl.innerHTML = html;
+
+    var chartPoints = points.map(function (p, idx) {
+      return { lat: p.lat, lng: p.lng, name: 'P' + (idx + 1), label: String(idx + 1), color: idx === 0 ? '#10b981' : (idx === points.length - 1 ? '#ef4444' : '#2563eb') };
+    });
+    renderScatterChart(chartPoints, [{ coords: lineCoords, color: '#8a5a2b' }], null);
 
     lastResult = { mode: 'multi-point', totalM: totalM, total: total, unit: unit, segments: segs, points: points };
     lastResultMode = 'multi-point';
@@ -526,9 +957,9 @@
     var areaKm2 = areaM2 / 1e6;
     var areaHa = areaM2 / 1e4;
     var areaMi2 = areaM2 / 2589988.11;
+    var areaMu = areaM2 / 666.6666667;
     var prec = getPrecision();
 
-    // 周长
     var perimM = 0;
     for (var i = 0; i < points.length; i++) {
       var p1 = points[i];
@@ -542,12 +973,18 @@
     html += renderResultRow('面积（平方公里）', roundTo(areaKm2, prec) + ' km²', true);
     html += renderResultRow('面积（平方米）', roundTo(areaM2, 2) + ' m²');
     html += renderResultRow('面积（公顷）', roundTo(areaHa, prec) + ' ha');
+    html += renderResultRow('面积（亩）', roundTo(areaMu, prec) + ' 亩');
     html += renderResultRow('面积（平方英里）', roundTo(areaMi2, prec) + ' mi²');
     html += renderResultRow('周长（' + unit + '）', roundTo(perim, prec) + ' ' + unit);
     html += renderResultRow('周长（米）', roundTo(perimM, 2) + ' m');
     html += renderResultRow('顶点数', points.length + ' 个');
 
     resultPgEl.innerHTML = html;
+
+    var chartPoints = points.map(function (p, idx) {
+      return { lat: p.lat, lng: p.lng, name: 'V' + (idx + 1), label: 'V' + (idx + 1) };
+    });
+    renderScatterChart(chartPoints, null, [points]);
 
     lastResult = { mode: 'polygon', areaM2: areaM2, areaKm2: areaKm2, perimeterM: perimM, points: points };
     lastResultMode = 'polygon';
@@ -563,7 +1000,69 @@
   }
 
   /* ============================================================
-   * 模式 4：坐标系转换
+   * 模式 4：距离矩阵
+   * ============================================================ */
+  function calcMatrix() {
+    var points = parseNamedPoints(mxInputEl.value);
+    if (points.length < 2) {
+      renderError(resultMxEl, '至少需要 2 个点');
+      return;
+    }
+    var unit = unitLabel(unitEl.value);
+    var prec = getPrecision();
+    var matrix = [];
+    var maxD = 0;
+
+    for (var i = 0; i < points.length; i++) {
+      var row = [];
+      for (var j = 0; j < points.length; j++) {
+        if (i === j) { row.push(0); continue; }
+        var dM = calcDistance(points[i].lat, points[i].lng, points[j].lat, points[j].lng);
+        var d = convertUnit(dM, unitEl.value);
+        row.push(d);
+        if (d > maxD) maxD = d;
+      }
+      matrix.push(row);
+    }
+
+    var html = '<div class="gd-matrix-wrap"><table class="gd-matrix-table">';
+    html += '<thead><tr><th class="corner">点 \\ 点</th>';
+    points.forEach(function (p) {
+      html += '<th>' + escapeHtml(p.name) + '</th>';
+    });
+    html += '</tr></thead><tbody>';
+    points.forEach(function (p, i) {
+      html += '<tr><td class="rowname">' + escapeHtml(p.name) + '</td>';
+      matrix[i].forEach(function (val, j) {
+        if (i === j) html += '<td class="diag">—</td>';
+        else html += '<td>' + roundTo(val, prec) + '</td>';
+      });
+      html += '</tr>';
+    });
+    html += '</tbody></table></div>';
+    resultMxEl.innerHTML = html;
+
+    renderScatterChart(
+      points.map(function (p, idx) { return { lat: p.lat, lng: p.lng, name: p.name, label: p.name }; }),
+      null,
+      null
+    );
+
+    lastResult = { mode: 'matrix', points: points, matrix: matrix, unit: unit };
+    lastResultMode = 'matrix';
+
+    var summary = '矩阵 ' + points.length + '×' + points.length;
+    statsEl.textContent = summary;
+    addHistory(summary, function () {
+      mxInputEl.value = points.map(function (p) { return p.name + ',' + p.lat + ',' + p.lng; }).join('\n');
+      setMode('matrix');
+      calcMatrix();
+    });
+    return lastResult;
+  }
+
+  /* ============================================================
+   * 模式 5：坐标系转换
    * ============================================================ */
   function calcConvert() {
     var lat = parseCoord(cvLatEl.value);
@@ -574,11 +1073,8 @@
     }
     var from = cvFromEl.value;
     var to = cvToEl.value;
-
     var result = convertCoord(lat, lng, from, to);
     var outLat = result[0], outLng = result[1];
-    var prec = getPrecision();
-
     var fromLabel = { wgs84: 'WGS84', gcj02: 'GCJ02', bd09: 'BD09' }[from];
     var toLabel = { wgs84: 'WGS84', gcj02: 'GCJ02', bd09: 'BD09' }[to];
 
@@ -588,12 +1084,20 @@
     html += renderResultRow('目标 DMS', ddToDms(outLat, true) + ' ' + ddToDms(outLng, false));
     html += renderResultRow('纬度偏移', roundTo(outLat - lat, 6) + '°');
     html += renderResultRow('经度偏移', roundTo(outLng - lng, 6) + '°');
-
     if (outOfChina(lat, lng)) {
       html += renderResultRow('提示', '位于中国境外，GCJ02 转换不生效');
     }
-
     resultCvEl.innerHTML = html;
+
+    // 可视化：源点与目标点（距离远时明显，距离近时也会重叠标注）
+    renderScatterChart(
+      [
+        { lat: lat, lng: lng, name: '源 ' + fromLabel, label: '源' },
+        { lat: outLat, lng: outLng, name: '目标 ' + toLabel, label: '目标', color: '#ef4444' }
+      ],
+      [{ coords: [[lng, lat], [outLng, outLat]], color: '#2563eb', dashed: true }],
+      null
+    );
 
     lastResult = { mode: 'convert', from: from, to: to, in: [lat, lng], out: [outLat, outLng] };
     lastResultMode = 'convert';
@@ -609,8 +1113,121 @@
     return lastResult;
   }
 
+  /* 墨卡托按钮 */
+  $('gd-merc-l2m').addEventListener('click', function () {
+    var lat = parseCoord(cvLatEl.value);
+    var lng = parseCoord(cvLngEl.value);
+    if (isNaN(lat) || isNaN(lng)) {
+      mercResultEl.textContent = '请先在上方填入有效的纬度和经度';
+      return;
+    }
+    var xy = lngLatToMercator(lng, lat);
+    mercXEl.value = xy[0].toFixed(2);
+    mercYEl.value = xy[1].toFixed(2);
+    mercResultEl.textContent = 'WGS84 (' + lat.toFixed(6) + ', ' + lng.toFixed(6) + ') → EPSG:3857 X=' + xy[0].toFixed(2) + 'm, Y=' + xy[1].toFixed(2) + 'm';
+  });
+
+  $('gd-merc-m2l').addEventListener('click', function () {
+    var x = parseFloat(mercXEl.value);
+    var y = parseFloat(mercYEl.value);
+    if (isNaN(x) || isNaN(y)) {
+      mercResultEl.textContent = '请输入有效的 X / Y 米制坐标';
+      return;
+    }
+    var ll = mercatorToLngLat(x, y);
+    cvLngEl.value = ll[0].toFixed(6);
+    cvLatEl.value = ll[1].toFixed(6);
+    mercResultEl.textContent = 'EPSG:3857 X=' + x + ', Y=' + y + ' → WGS84 经度 ' + ll[0].toFixed(6) + ', 纬度 ' + ll[1].toFixed(6);
+  });
+
   /* ============================================================
-   * 模式 5：批量 CSV
+   * 模式 6：Geohash
+   * ============================================================ */
+  function doGeohashEncode() {
+    var lat = parseCoord(ghLatEl.value);
+    var lng = parseCoord(ghLngEl.value);
+    var prec = parseInt(ghPrecisionEl.value, 10) || 6;
+    if (isNaN(lat) || isNaN(lng)) {
+      renderError(resultGhEl, '请输入有效的纬度和经度');
+      return;
+    }
+    if (lat < -90 || lat > 90) {
+      renderError(resultGhEl, '纬度必须在 -90 到 90 之间');
+      return;
+    }
+    var code = encodeGeohash(lat, lng, prec);
+    ghCodeEl.value = code;
+    var decoded = decodeGeohash(code);
+
+    var html = '';
+    html += renderResultRow('Geohash', code, true);
+    html += renderResultRow('精度位数', prec + ' 位');
+    html += renderResultRow('中心坐标', decoded.lat.toFixed(6) + ', ' + decoded.lng.toFixed(6));
+    html += renderResultRow('经纬度误差', '±' + decoded.latErr.toFixed(6) + '°, ±' + decoded.lngErr.toFixed(6) + '°');
+    resultGhEl.innerHTML = html;
+
+    // 可视化：展示包围盒四角
+    var boxPoints = [
+      { lat: decoded.latMin, lng: decoded.lngMin, name: 'SW', label: '' },
+      { lat: decoded.latMin, lng: decoded.lngMax, name: 'SE', label: '' },
+      { lat: decoded.latMax, lng: decoded.lngMax, name: 'NE', label: '' },
+      { lat: decoded.latMax, lng: decoded.lngMin, name: 'NW', label: '' }
+    ];
+    renderScatterChart(
+      [{ lat: lat, lng: lng, name: '中心点', label: code, color: '#ef4444' }],
+      null,
+      [boxPoints]
+    );
+
+    lastResult = { mode: 'geohash', action: 'encode', lat: lat, lng: lng, precision: prec, code: code, decoded: decoded };
+    lastResultMode = 'geohash';
+    statsEl.textContent = 'Geohash ' + code;
+  }
+
+  function doGeohashDecode() {
+    var code = ghCodeEl.value.trim().toLowerCase();
+    if (!code) {
+      renderError(resultGhEl, '请输入 Geohash 字符串');
+      return;
+    }
+    var decoded = decodeGeohash(code);
+    if (!decoded) {
+      renderError(resultGhEl, '无效的 Geohash 字符串（仅允许数字和小写字母，排除 a/i/l/o）');
+      return;
+    }
+    ghLatEl.value = decoded.lat.toFixed(6);
+    ghLngEl.value = decoded.lng.toFixed(6);
+
+    var html = '';
+    html += renderResultRow('中心纬度', decoded.lat.toFixed(6), true);
+    html += renderResultRow('中心经度', decoded.lng.toFixed(6), true);
+    html += renderResultRow('包围盒纬度', decoded.latMin.toFixed(6) + ' ~ ' + decoded.latMax.toFixed(6));
+    html += renderResultRow('包围盒经度', decoded.lngMin.toFixed(6) + ' ~ ' + decoded.lngMax.toFixed(6));
+    html += renderResultRow('中心误差', '±' + decoded.latErr.toFixed(6) + '° 纬度 / ±' + decoded.lngErr.toFixed(6) + '° 经度');
+    resultGhEl.innerHTML = html;
+
+    var boxPoints = [
+      { lat: decoded.latMin, lng: decoded.lngMin, name: 'SW', label: '' },
+      { lat: decoded.latMin, lng: decoded.lngMax, name: 'SE', label: '' },
+      { lat: decoded.latMax, lng: decoded.lngMax, name: 'NE', label: '' },
+      { lat: decoded.latMax, lng: decoded.lngMin, name: 'NW', label: '' }
+    ];
+    renderScatterChart(
+      [{ lat: decoded.lat, lng: decoded.lng, name: code, label: code, color: '#ef4444' }],
+      null,
+      [boxPoints]
+    );
+
+    lastResult = { mode: 'geohash', action: 'decode', code: code, decoded: decoded };
+    lastResultMode = 'geohash';
+    statsEl.textContent = '解码 ' + code + ' → ' + decoded.lat.toFixed(4) + ',' + decoded.lng.toFixed(4);
+  }
+
+  $('gd-gh-encode').addEventListener('click', doGeohashEncode);
+  $('gd-gh-decode').addEventListener('click', doGeohashDecode);
+
+  /* ============================================================
+   * 模式 7：批量 CSV
    * ============================================================ */
   function calcBatch() {
     var text = batchInputEl.value.trim();
@@ -619,60 +1236,110 @@
       return;
     }
 
-    var lines = text.split(/\r?\n/).filter(function (l) { return l.trim(); });
     var rows = [];
-    var hasHeader = false;
-
-    // 检测表头
-    if (lines.length && /[a-zA-Z]/.test(lines[0].split(/[,，]/)[0])) {
-      hasHeader = true;
-    }
-
-    var startIdx = hasHeader ? 1 : 0;
-    for (var i = startIdx; i < lines.length; i++) {
-      var parts = lines[i].split(/[,，\t]/).map(function (s) { return s.trim(); });
-      if (parts.length < 4) continue;
-      var lat1 = parseCoord(parts[0]);
-      var lng1 = parseCoord(parts[1]);
-      var lat2 = parseCoord(parts[2]);
-      var lng2 = parseCoord(parts[3]);
-      if (isNaN(lat1) || isNaN(lng1) || isNaN(lat2) || isNaN(lng2)) continue;
-      var dM = calcDistance(lat1, lng1, lat2, lng2);
-      var d = convertUnit(dM, unitEl.value);
-      rows.push({
-        lat1: lat1, lng1: lng1, lat2: lat2, lng2: lng2,
-        distM: dM, dist: d, row: i + 1
+    if (window.Papa && typeof window.Papa.parse === 'function') {
+      var parsed = window.Papa.parse(text, { skipEmptyLines: true, dynamicTyping: false });
+      rows = parsed.data || [];
+    } else {
+      rows = text.split(/\r?\n/).filter(function (l) { return l.trim(); }).map(function (l) {
+        return l.split(/[,，\t]/);
       });
     }
 
     if (!rows.length) {
+      renderError(resultBatchEl, '没有解析到有效行');
+      return;
+    }
+
+    // 检测表头
+    var hasHeader = false;
+    if (rows.length && rows[0] && rows[0].length) {
+      var firstCell = String(rows[0][0] || '').trim();
+      if (/[a-zA-Z\u4e00-\u9fa5]/.test(firstCell) && isNaN(parseCoord(firstCell))) {
+        hasHeader = true;
+      }
+    }
+
+    var startIdx = hasHeader ? 1 : 0;
+    var resultRows = [];
+    var unit = unitLabel(unitEl.value);
+    var prec = getPrecision();
+
+    for (var i = startIdx; i < rows.length; i++) {
+      var parts = rows[i].map(function (s) { return String(s == null ? '' : s).trim(); });
+      if (parts.length < 4) continue;
+      var name = '';
+      var offset = 0;
+      if (parts.length >= 5) {
+        // 第一列可能是名称
+        var first = parts[0];
+        if (isNaN(parseCoord(first))) {
+          name = first;
+          offset = 1;
+        }
+      }
+      var lat1 = parseCoord(parts[offset]);
+      var lng1 = parseCoord(parts[offset + 1]);
+      var lat2 = parseCoord(parts[offset + 2]);
+      var lng2 = parseCoord(parts[offset + 3]);
+      if (isNaN(lat1) || isNaN(lng1) || isNaN(lat2) || isNaN(lng2)) continue;
+      var dM = calcDistance(lat1, lng1, lat2, lng2);
+      var d = convertUnit(dM, unitEl.value);
+      var brg = bearing(lat1, lng1, lat2, lng2);
+      resultRows.push({
+        row: i + 1,
+        name: name,
+        lat1: lat1, lng1: lng1,
+        lat2: lat2, lng2: lng2,
+        distM: dM, dist: d, bearing: brg
+      });
+    }
+
+    if (!resultRows.length) {
       renderError(resultBatchEl, '没有识别到有效数据行（需要 4 列：lat1,lng1,lat2,lng2）');
       return;
     }
 
-    var unit = unitLabel(unitEl.value);
-    var prec = getPrecision();
+    var sumDist = 0;
+    resultRows.forEach(function (r) { sumDist += r.dist; });
 
-    var html = '<div class="gd-batch-table-wrap"><table class="gd-batch-table">' +
-      '<thead><tr>' +
-      '<th>行号</th><th>起点</th><th>终点</th><th>距离(' + unit + ')</th>' +
-      '</tr></thead><tbody>';
-    for (var j = 0; j < rows.length; j++) {
-      var r = rows[j];
+    var html = '<div class="gd-batch-summary">' +
+      '<div class="gd-batch-summary-item"><span>总行数</span><span class="num">' + resultRows.length + '</span></div>' +
+      '<div class="gd-batch-summary-item"><span>距离合计</span><span class="num">' + roundTo(sumDist, prec) + ' ' + unit + '</span></div>' +
+      '<div class="gd-batch-summary-item"><span>平均距离</span><span class="num">' + roundTo(sumDist / resultRows.length, prec) + ' ' + unit + '</span></div>' +
+      '</div>';
+
+    html += '<div class="gd-batch-table-wrap"><table class="gd-batch-table">' +
+      '<thead><tr><th>#</th><th>名称</th><th>起点</th><th>终点</th><th>距离(' + unit + ')</th><th>方位角</th></tr></thead><tbody>';
+
+    for (var j = 0; j < resultRows.length; j++) {
+      var r = resultRows[j];
       html += '<tr>' +
         '<td>' + r.row + '</td>' +
+        '<td>' + escapeHtml(r.name || '—') + '</td>' +
         '<td>' + r.lat1.toFixed(4) + ', ' + r.lng1.toFixed(4) + '</td>' +
         '<td>' + r.lat2.toFixed(4) + ', ' + r.lng2.toFixed(4) + '</td>' +
         '<td class="num">' + roundTo(r.dist, prec) + '</td>' +
+        '<td class="num">' + roundTo(r.bearing, 1) + '°</td>' +
         '</tr>';
     }
     html += '</tbody></table></div>';
     resultBatchEl.innerHTML = html;
 
-    lastResult = { mode: 'batch', rows: rows, unit: unit };
+    // 可视化：所有起终点 + 连线
+    var points = [];
+    var lines = [];
+    resultRows.forEach(function (r, idx) {
+      points.push({ lat: r.lat1, lng: r.lng1, name: (r.name ? r.name + ' 起' : '起' + (idx + 1)), label: r.name || ('起' + (idx + 1)) });
+      points.push({ lat: r.lat2, lng: r.lng2, name: (r.name ? r.name + ' 终' : '终' + (idx + 1)), label: '', color: '#ef4444' });
+      lines.push({ coords: [[r.lng1, r.lat1], [r.lng2, r.lat2]], color: '#2563eb' });
+    });
+    renderScatterChart(points, lines, null);
+
+    lastResult = { mode: 'batch', rows: resultRows, unit: unit };
     lastResultMode = 'batch';
 
-    var summary = '批量 ' + rows.length + ' 行';
+    var summary = '批量 ' + resultRows.length + ' 行 · 合计 ' + roundTo(sumDist, prec) + ' ' + unit;
     statsEl.textContent = summary;
     return lastResult;
   }
@@ -684,7 +1351,9 @@
     if (activeMode === 'two-point') return calcTwoPoint();
     if (activeMode === 'multi-point') return calcMultiPoint();
     if (activeMode === 'polygon') return calcPolygon();
+    if (activeMode === 'matrix') return calcMatrix();
     if (activeMode === 'convert') return calcConvert();
+    if (activeMode === 'geohash') { doGeohashEncode(); return lastResult; }
     if (activeMode === 'batch') return calcBatch();
   }
 
@@ -693,7 +1362,7 @@
    * ============================================================ */
   function setMode(name) {
     activeMode = name;
-    modes.forEach(function (b) {
+    modeBtns.forEach(function (b) {
       b.classList.toggle('active', b.dataset.mode === name);
     });
     Object.keys(panes).forEach(function (k) {
@@ -701,7 +1370,7 @@
     });
   }
 
-  modes.forEach(function (b) {
+  modeBtns.forEach(function (b) {
     b.addEventListener('click', function () {
       setMode(b.dataset.mode);
     });
@@ -710,7 +1379,7 @@
   /* ============================================================
    * 历史记录
    * ============================================================ */
-  var HISTORY_KEY = 'geo_distance_history_v1';
+  var HISTORY_KEY = 'geo_distance_history_v2';
   var historyData = [];
   try {
     var saved = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
@@ -722,15 +1391,13 @@
   }
 
   function addHistory(summary, restoreFn) {
-    // 去重
     historyData = historyData.filter(function (h) { return h.summary !== summary; });
     historyData.unshift({
       summary: summary,
-      time: Date.now()
+      time: Date.now(),
+      _restore: restoreFn
     });
     if (historyData.length > 20) historyData.length = 20;
-    // restoreFn 只在本次会话可用，不存 localStorage
-    historyData[0]._restore = restoreFn;
     saveHistory();
     renderHistory();
   }
@@ -800,13 +1467,8 @@
   /* ============================================================
    * 复制 / 下载
    * ============================================================ */
-  btnCopy.addEventListener('click', function () {
-    if (!lastResult) { toast('还没有计算结果'); return; }
-    var text = formatResultAsText(lastResult);
-    copyText(text);
-  });
-
   function formatResultAsText(r) {
+    if (!r) return '';
     var lines = [];
     if (r.mode === 'two-point') {
       lines.push('两点距离：' + r.dist + ' ' + r.unit);
@@ -819,7 +1481,7 @@
       for (var i = 0; i < r.segments.length; i++) {
         var s = r.segments[i];
         var sd = convertUnit(s.distM, r.unit);
-        lines.push('  段 #' + s.i + ': ' + sd + ' ' + r.unit);
+        lines.push('  段 #' + s.i + ': ' + sd.toFixed(3) + ' ' + r.unit);
       }
       lines.push('总距离：' + r.total + ' ' + r.unit);
       lines.push('总距离(米)：' + r.totalM.toFixed(2) + ' m');
@@ -827,10 +1489,23 @@
       lines.push('多边形面积：' + r.areaKm2.toFixed(6) + ' km²');
       lines.push('面积(平方米)：' + r.areaM2.toFixed(2) + ' m²');
       lines.push('周长(米)：' + r.perimeterM.toFixed(2) + ' m');
+    } else if (r.mode === 'matrix') {
+      lines.push('距离矩阵：');
+      r.points.forEach(function (p, i) {
+        lines.push(p.name + ': ' + r.matrix[i].map(function (v) { return v.toFixed(3); }).join(', '));
+      });
     } else if (r.mode === 'convert') {
       lines.push('坐标系转换：' + r.from + ' → ' + r.to);
       lines.push('源：' + r.in[0].toFixed(6) + ', ' + r.in[1].toFixed(6));
       lines.push('目标：' + r.out[0].toFixed(6) + ', ' + r.out[1].toFixed(6));
+    } else if (r.mode === 'geohash') {
+      if (r.action === 'encode') {
+        lines.push('Geohash 编码：' + r.code);
+        lines.push('中心：' + r.decoded.lat.toFixed(6) + ', ' + r.decoded.lng.toFixed(6));
+      } else {
+        lines.push('Geohash 解码：' + r.code);
+        lines.push('中心：' + r.decoded.lat.toFixed(6) + ', ' + r.decoded.lng.toFixed(6));
+      }
     } else if (r.mode === 'batch') {
       lines.push('批量结果：' + r.rows.length + ' 行');
       for (var j = 0; j < r.rows.length; j++) {
@@ -840,6 +1515,11 @@
     }
     return lines.join('\n');
   }
+
+  btnCopy.addEventListener('click', function () {
+    if (!lastResult) { toast('还没有计算结果'); return; }
+    copyText(formatResultAsText(lastResult));
+  });
 
   btnDlJson.addEventListener('click', function () {
     if (!lastResult) { toast('还没有计算结果'); return; }
@@ -857,11 +1537,24 @@
              lastResult.points[1][0] + ',' + lastResult.points[1][1] + ',' +
              lastResult.distM + ',' + lastResult.dist + ',' + lastResult.bearing.toFixed(4) + '\n';
     } else if (lastResult.mode === 'batch') {
-      csv = 'row,lat1,lng1,lat2,lng2,dist_m,dist_' + lastResult.unit + '\n';
-      for (var i = 0; i < lastResult.rows.length; i++) {
-        var r = lastResult.rows[i];
-        csv += r.row + ',' + r.lat1 + ',' + r.lng1 + ',' + r.lat2 + ',' + r.lng2 + ',' +
-               r.distM.toFixed(2) + ',' + r.dist + '\n';
+      var rows = lastResult.rows.map(function (r) {
+        return {
+          row: r.row,
+          name: r.name || '',
+          lat1: r.lat1, lng1: r.lng1,
+          lat2: r.lat2, lng2: r.lng2,
+          dist_m: r.distM.toFixed(2),
+          dist: r.dist,
+          bearing: r.bearing.toFixed(2)
+        };
+      });
+      if (window.Papa && typeof window.Papa.unparse === 'function') {
+        csv = window.Papa.unparse(rows);
+      } else {
+        csv = 'row,name,lat1,lng1,lat2,lng2,dist_m,dist,bearing\n';
+        rows.forEach(function (r) {
+          csv += [r.row, r.name, r.lat1, r.lng1, r.lat2, r.lng2, r.dist_m, r.dist, r.bearing].join(',') + '\n';
+        });
       }
     } else if (lastResult.mode === 'multi-point') {
       csv = 'seg,lat_from,lng_from,lat_to,lng_to,dist_m\n';
@@ -869,6 +1562,16 @@
         var s = lastResult.segments[j];
         csv += s.i + ',' + s.from.lat + ',' + s.from.lng + ',' + s.to.lat + ',' + s.to.lng + ',' +
                s.distM.toFixed(2) + '\n';
+      }
+    } else if (lastResult.mode === 'matrix') {
+      var mrows = [['点'].concat(lastResult.points.map(function (p) { return p.name; }))];
+      lastResult.points.forEach(function (p, i) {
+        mrows.push([p.name].concat(lastResult.matrix[i].map(function (v) { return Number(v.toFixed(3)); })));
+      });
+      if (window.Papa && typeof window.Papa.unparse === 'function') {
+        csv = window.Papa.unparse(mrows);
+      } else {
+        csv = mrows.map(function (r) { return r.join(','); }).join('\n');
       }
     } else {
       toast('该模式不支持 CSV 导出');
@@ -878,8 +1581,46 @@
     toast('已下载 geo-result.csv');
   });
 
+  btnDlChart.addEventListener('click', function () {
+    var chart = ensureChart();
+    if (!chart || chartEmptyEl.style.display !== 'none') {
+      toast('还没有可导出的图表');
+      return;
+    }
+    try {
+      var url = chart.getDataURL({
+        type: 'png',
+        pixelRatio: 2,
+        backgroundColor: isDark() ? '#1a1510' : '#ffffff'
+      });
+      if (window.saveAs) {
+        var byteString = atob(url.split(',')[1]);
+        var ab = new ArrayBuffer(byteString.length);
+        var ia = new Uint8Array(ab);
+        for (var i = 0; i < byteString.length; i++) ia[i] = byteString.charCodeAt(i);
+        var blob = new Blob([ab], { type: 'image/png' });
+        window.saveAs(blob, 'geo-chart-' + Date.now() + '.png');
+      } else {
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'geo-chart-' + Date.now() + '.png';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
+      toast('已下载图表 PNG');
+    } catch (e) {
+      toast('图表导出失败');
+    }
+  });
+
+  btnClearChart.addEventListener('click', function () {
+    clearChart();
+    toast('已清空图表');
+  });
+
   /* ============================================================
-   * 按钮 & 快捷键
+   * 按钮与快捷键
    * ============================================================ */
   btnCalc.addEventListener('click', function () {
     calculate();
@@ -898,10 +1639,17 @@
     } else if (activeMode === 'polygon') {
       pgInputEl.value = '30.2741,120.1551\n30.2741,120.1901\n30.2541,120.1901\n30.2541,120.1551';
       calculate();
+    } else if (activeMode === 'matrix') {
+      mxInputEl.value = '上海,31.2304,121.4737\n杭州,30.2741,120.1551\n北京,39.9042,116.4074\n深圳,22.5431,114.0579';
+      calculate();
     } else if (activeMode === 'convert') {
       cvLatEl.value = '39.9042'; cvLngEl.value = '116.4074';
       cvFromEl.value = 'wgs84'; cvToEl.value = 'gcj02';
       calculate();
+    } else if (activeMode === 'geohash') {
+      ghLatEl.value = '39.9042'; ghLngEl.value = '116.4074';
+      ghPrecisionEl.value = '6';
+      doGeohashEncode();
     } else if (activeMode === 'batch') {
       batchInputEl.value = 'lat1,lng1,lat2,lng2\n31.2304,121.4737,39.9042,116.4074\n23.1291,113.2644,22.5431,114.0579';
       calculate();
@@ -919,15 +1667,22 @@
     } else if (activeMode === 'polygon') {
       pgInputEl.value = '';
       resultPgEl.innerHTML = '<div class="gd-result-empty">输入顶点后点"计算"</div>';
+    } else if (activeMode === 'matrix') {
+      mxInputEl.value = '';
+      resultMxEl.innerHTML = '<div class="gd-result-empty">输入点后点"计算"生成矩阵</div>';
     } else if (activeMode === 'convert') {
       cvLatEl.value = ''; cvLngEl.value = '';
       resultCvEl.innerHTML = '<div class="gd-result-empty">填入坐标后点"计算"</div>';
+    } else if (activeMode === 'geohash') {
+      ghLatEl.value = ''; ghLngEl.value = ''; ghCodeEl.value = '';
+      resultGhEl.innerHTML = '<div class="gd-result-empty">点击上方按钮进行编码或解码</div>';
     } else if (activeMode === 'batch') {
       batchInputEl.value = '';
       resultBatchEl.innerHTML = '<div class="gd-result-empty">填入数据后点"计算"</div>';
     }
     statsEl.textContent = '等待输入';
     lastResult = null;
+    clearChart();
     toast('已清空');
   });
 
@@ -935,7 +1690,7 @@
     precisionVal.textContent = precisionEl.value;
   });
 
-  // 拖入 CSV 文件
+  // 批量拖入文件
   batchInputEl.addEventListener('dragover', function (e) {
     e.preventDefault();
     batchInputEl.style.borderColor = 'var(--theme-accent)';
@@ -959,8 +1714,20 @@
     reader.readAsText(f);
   });
 
-  // 快捷键
+  // 主题变化重绘图表
+  new MutationObserver(function () {
+    if (lastResult) {
+      if (lastResultMode === 'two-point') calcTwoPoint();
+      else if (lastResultMode === 'multi-point') calcMultiPoint();
+      else if (lastResultMode === 'polygon') calcPolygon();
+      else if (lastResultMode === 'matrix') calcMatrix();
+      else if (lastResultMode === 'convert') calcConvert();
+      else if (lastResultMode === 'batch') calcBatch();
+    }
+  }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+
   document.addEventListener('keydown', function (e) {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
       e.preventDefault();
       calculate();
@@ -970,7 +1737,9 @@
     }
   });
 
-  /* ---------- 初始化 ---------- */
+  /* ============================================================
+   * 初始化
+   * ============================================================ */
   initCities();
   renderHistory();
   setMode('two-point');

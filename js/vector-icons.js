@@ -1,4 +1,4 @@
-/* js/vector-icons.js —— 矢量图标浏览器（Lucide 单文件版） */
+/* js/vector-icons.js —— 矢量图标浏览器（Lucide 版·升级：SVG ZIP + 卡片 PNG + 多格式复制） */
 (function () {
   'use strict';
 
@@ -42,6 +42,10 @@
   }
   function downloadFile(content, filename, mime) {
     var blob = (content instanceof Blob) ? content : new Blob([content], { type: mime });
+    if (typeof window.saveAs === 'function') {
+      window.saveAs(blob, filename);
+      return;
+    }
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url;
@@ -60,12 +64,19 @@
   var loadMoreBtn = $('vi-load-more');
   var statsEl = $('vi-stats');
   var searchEl = $('vi-search');
-  var styleGridEl = $('vi-style-grid');
+  var strokeGridEl = $('vi-stroke-grid');
   var letterGridEl = $('vi-letter-grid');
+
   var sizeEl = $('vi-size');
   var sizeValEl = $('vi-size-val');
   var colorEl = $('vi-color');
   var colorTextEl = $('vi-color-text');
+  var fillModeEl = $('vi-fill-mode');
+  var linecapEl = $('vi-linecap');
+  var rotateEl = $('vi-rotate');
+  var rotateValEl = $('vi-rotate-val');
+  var flipXEl = $('vi-flip-x');
+  var flipYEl = $('vi-flip-y');
   var bgEl = $('vi-bg');
   var bgEnableEl = $('vi-bg-enable');
   var radiusEl = $('vi-radius');
@@ -73,19 +84,35 @@
   var paddingEl = $('vi-padding');
   var paddingValEl = $('vi-padding-val');
   var pngScaleEl = $('vi-png-scale');
+
   var previewBoxEl = $('vi-preview-box');
   var previewIconEl = $('vi-preview-icon');
   var previewNameEl = $('vi-preview-name');
   var previewClassEl = $('vi-preview-class');
   var previewFavBtn = $('vi-preview-fav');
 
+  var cardBgEl = $('vi-card-bg');
+  var cardTextColorEl = $('vi-card-text-color');
+  var cardIconColorEl = $('vi-card-icon-color');
+  var cardTitleIn = $('vi-card-title');
+  var btnPreviewCard = $('vi-preview-card');
+  var btnDownloadCard = $('vi-download-card');
+
+  var cardModal = $('vi-card-modal');
+  var cardClose = $('vi-card-close');
+  var cardBox = $('vi-card-box');
+  var cardTitleEl = $('vi-card-title-el');
+  var cardIconEl = $('vi-card-icon-el');
+  var cardNameEl = $('vi-card-name-el');
+  var cardWatermarkEl = $('vi-card-watermark-el');
+  var cardTipEl = $('vi-card-tip');
+  var cardDownloadInside = $('vi-card-download-inside');
+
   /* ============================================================
    * 检查 Lucide
    * ============================================================ */
   if (typeof window.lucide === 'undefined' || !window.lucide.icons) {
-    if (gridEl) {
-      gridEl.innerHTML = '<div class="vi-empty">⚠️ Lucide 未加载，请确认 <code>js/libs/lucide.min.js</code> 已存在并按顺序引入。</div>';
-    }
+    if (gridEl) gridEl.innerHTML = '<div class="vi-empty">⚠️ Lucide 未加载，请确认 <code>js/libs/lucide.min.js</code> 已存在。</div>';
     if (statsEl) statsEl.textContent = '图标 0 · 未加载';
     return;
   }
@@ -97,7 +124,6 @@
       .toLowerCase();
   }
 
-  /* 提取所有图标 */
   var allIcons = [];
   var rawIcons = window.lucide.icons || {};
   Object.keys(rawIcons).forEach(function (rawName) {
@@ -118,12 +144,15 @@
     return;
   }
 
+  var iconMap = {};
+  allIcons.forEach(function (ic) { iconMap[ic.name] = ic; });
+
   /* ============================================================
    * 状态
    * ============================================================ */
   var state = {
     query: '',
-    strokeWidth: 2,     // 1.5 / 2 / 2.8
+    strokeWidth: 2,
     letter: 'all',
     favOnly: false,
     recentOnly: false,
@@ -131,6 +160,11 @@
     selectedName: null,
     size: 48,
     color: '#3d3226',
+    fillMode: 'none',
+    linecap: 'round',
+    rotate: 0,
+    flipX: false,
+    flipY: false,
     bg: '#ffffff',
     bgEnable: false,
     radius: 8,
@@ -138,10 +172,15 @@
     pngScale: 2,
     colorManual: false
   };
-  var PAGE_SIZE = 120;
+  var PAGE_SIZE = 150;
 
-  var FAV_KEY = 'vi_favs_v2';
-  var RECENT_KEY = 'vi_recent_v2';
+  /* ============================================================
+   * 存储
+   * ============================================================ */
+  var FAV_KEY = 'vi_favs_v3';
+  var RECENT_KEY = 'vi_recent_v3';
+  var SETTINGS_KEY = 'vi_settings_v3';
+
   var favs = [];
   var recents = [];
   try {
@@ -154,31 +193,41 @@
   function saveFavs() { try { localStorage.setItem(FAV_KEY, JSON.stringify(favs)); } catch (e) {} }
   function saveRecents() { try { localStorage.setItem(RECENT_KEY, JSON.stringify(recents)); } catch (e) {} }
 
-  var SETTINGS_KEY = 'vi_settings_v2';
   try {
     var s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
     if (s && typeof s === 'object') {
       if (typeof s.size === 'number') state.size = s.size;
       if (typeof s.color === 'string' && s.color) { state.color = s.color; state.colorManual = true; }
+      if (typeof s.strokeWidth === 'number') state.strokeWidth = s.strokeWidth;
+      if (typeof s.fillMode === 'string') state.fillMode = s.fillMode;
+      if (typeof s.linecap === 'string') state.linecap = s.linecap;
+      if (typeof s.rotate === 'number') state.rotate = s.rotate;
+      if (typeof s.flipX === 'boolean') state.flipX = s.flipX;
+      if (typeof s.flipY === 'boolean') state.flipY = s.flipY;
       if (typeof s.bg === 'string' && s.bg) state.bg = s.bg;
       if (typeof s.bgEnable === 'boolean') state.bgEnable = s.bgEnable;
       if (typeof s.radius === 'number') state.radius = s.radius;
       if (typeof s.padding === 'number') state.padding = s.padding;
       if (typeof s.pngScale === 'number') state.pngScale = s.pngScale;
-      if (typeof s.strokeWidth === 'number') state.strokeWidth = s.strokeWidth;
     }
   } catch (e) {}
+
   function saveSettings() {
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify({
         size: state.size,
         color: state.color,
+        strokeWidth: state.strokeWidth,
+        fillMode: state.fillMode,
+        linecap: state.linecap,
+        rotate: state.rotate,
+        flipX: state.flipX,
+        flipY: state.flipY,
         bg: state.bg,
         bgEnable: state.bgEnable,
         radius: state.radius,
         padding: state.padding,
-        pngScale: state.pngScale,
-        strokeWidth: state.strokeWidth
+        pngScale: state.pngScale
       }));
     } catch (e) {}
   }
@@ -203,20 +252,31 @@
   }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
   /* ============================================================
-   * 构建 Lucide SVG
+   * 构建 SVG
    * ============================================================ */
-  function createLucideSvg(icon, size, color, strokeWidth) {
-    var svg = window.lucide.createElement(icon.node);
+  function createLucideSvg(ic, size, color, strokeWidth) {
+    var svg = window.lucide.createElement(ic.node);
     svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
     svg.setAttribute('width', size);
     svg.setAttribute('height', size);
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', state.fillMode === 'none' ? 'none' : color);
     svg.setAttribute('stroke', color);
     svg.setAttribute('stroke-width', strokeWidth);
-    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke-linecap', state.linecap || 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
     svg.style.width = size + 'px';
     svg.style.height = size + 'px';
     svg.style.color = color;
     svg.style.display = 'block';
+    if (state.fillMode === 'semi') {
+      svg.style.fillOpacity = '0.22';
+    }
+    var transforms = [];
+    if (state.rotate) transforms.push('rotate(' + state.rotate + 'deg)');
+    if (state.flipX) transforms.push('scaleX(-1)');
+    if (state.flipY) transforms.push('scaleY(-1)');
+    if (transforms.length) svg.style.transform = transforms.join(' ');
     return svg;
   }
 
@@ -315,10 +375,7 @@
   }
 
   function findIconByName(name) {
-    for (var i = 0; i < allIcons.length; i++) {
-      if (allIcons[i].name === name) return allIcons[i];
-    }
-    return null;
+    return iconMap[name] || null;
   }
 
   /* ============================================================
@@ -361,7 +418,7 @@
     var idx = recents.indexOf(name);
     if (idx !== -1) recents.splice(idx, 1);
     recents.unshift(name);
-    if (recents.length > 20) recents.length = 20;
+    if (recents.length > 30) recents.length = 30;
     saveRecents();
 
     var cards = gridEl.querySelectorAll('.vi-card');
@@ -372,14 +429,13 @@
   }
 
   /* ============================================================
-   * SVG 导出
+   * SVG 字符串与多格式导出
    * ============================================================ */
   function getSvgString(ic, size, color, strokeWidth) {
     if (!ic) return '';
     var svg = createLucideSvg(ic, size, color, strokeWidth);
     var serializer = new XMLSerializer();
-    var str = serializer.serializeToString(svg);
-    return str;
+    return serializer.serializeToString(svg);
   }
 
   function copySelectedSvg() {
@@ -407,17 +463,24 @@
 
     var scale = state.pngScale || 2;
     var px = state.size * scale;
+    var pad = state.padding * scale;
+    var total = px + pad * 2;
 
     var svgBlob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
     var url = URL.createObjectURL(svgBlob);
     var img = new Image();
     img.onload = function () {
       var canvas = document.createElement('canvas');
-      canvas.width = px;
-      canvas.height = px;
+      canvas.width = total;
+      canvas.height = total;
       var ctx = canvas.getContext('2d');
-      ctx.clearRect(0, 0, px, px);
-      ctx.drawImage(img, 0, 0, px, px);
+      if (state.bgEnable) {
+        ctx.fillStyle = state.bg;
+        ctx.fillRect(0, 0, total, total);
+      } else {
+        ctx.clearRect(0, 0, total, total);
+      }
+      ctx.drawImage(img, pad, pad, px, px);
       URL.revokeObjectURL(url);
       canvas.toBlob(function (blob) {
         if (!blob) { toast('PNG 导出失败'); return; }
@@ -439,7 +502,7 @@
       return '<i data-lucide="' + ic.name + '"></i>';
     });
     copyText(lines.join('\n'));
-    toast('已复制 ' + lines.length + ' 个图标的 HTML 标签');
+    toast('已复制 ' + lines.length + ' 个 HTML 标签');
   }
 
   function batchCopySvg() {
@@ -458,9 +521,8 @@
     if (idx === -1) { favs.push(name); toast('已收藏'); }
     else { favs.splice(idx, 1); toast('已取消收藏'); }
     saveFavs();
-    if (state.favOnly) {
-      renderGrid(true);
-    } else {
+    if (state.favOnly) renderGrid(true);
+    else {
       var card = gridEl.querySelector('.vi-card[data-name="' + name + '"]');
       if (card) {
         var btn = card.querySelector('.vi-fav-btn');
@@ -475,22 +537,133 @@
   }
 
   /* ============================================================
-   * 风格按钮改造成线条粗细
+   * 批量导出 ZIP
    * ============================================================ */
-  function buildStrokeButtons() {
-    styleGridEl.innerHTML =
-      '<button class="vi-style' + (state.strokeWidth === 2 ? ' active' : '') + '" data-stroke="2">标准 2</button>' +
-      '<button class="vi-style' + (state.strokeWidth === 1.5 ? ' active' : '') + '" data-stroke="1.5">细线 1.5</button>' +
-      '<button class="vi-style' + (state.strokeWidth === 2.8 ? ' active' : '') + '" data-stroke="2.8">粗线 2.8</button>' +
-      '<button class="vi-style' + (state.strokeWidth === 1 ? ' active' : '') + '" data-stroke="1">极细 1</button>';
-  }
-  buildStrokeButtons();
+  function exportSvgZip() {
+    var list = getFiltered().slice(0, state.shownCount);
+    if (!list.length) { toast('没有可导出的图标'); return; }
+    if (typeof window.JSZip === 'undefined') {
+      toast('jszip.min.js 未加载，无法打包 ZIP');
+      return;
+    }
+    var btn = $('vi-download-zip');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    var oldText = btn.textContent;
+    btn.textContent = '正在打包...';
 
-  styleGridEl.addEventListener('click', function (e) {
+    try {
+      var zip = new window.JSZip();
+      var manifest = [];
+      list.forEach(function (ic) {
+        var svg = getSvgString(ic, state.size, state.color, state.strokeWidth);
+        zip.file(ic.name + '.svg', svg);
+        manifest.push({
+          name: ic.name,
+          rawName: ic.rawName,
+          size: state.size,
+          color: state.color,
+          strokeWidth: state.strokeWidth
+        });
+      });
+      zip.file('manifest.json', JSON.stringify(manifest, null, 2));
+
+      zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }).then(function (blob) {
+        btn.disabled = false;
+        btn.textContent = oldText;
+        downloadFile(blob, 'lucide-svg-icons-' + list.length + '.zip', 'application/zip');
+        toast('已导出 ZIP（' + list.length + ' 个 SVG）');
+      }).catch(function (err) {
+        btn.disabled = false;
+        btn.textContent = oldText;
+        toast('ZIP 打包失败：' + (err.message || err));
+      });
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = oldText;
+      toast('ZIP 打包失败：' + (err.message || err));
+    }
+  }
+
+  /* ============================================================
+   * 卡片预览与导出
+   * ============================================================ */
+  function updateCardModal() {
+    if (!state.selectedName) {
+      cardTipEl.textContent = '请先选择一个图标';
+      return;
+    }
+    var ic = findIconByName(state.selectedName);
+    if (!ic) return;
+
+    cardTitleEl.textContent = cardTitleIn.value.trim() || '矢量图标';
+    cardNameEl.textContent = ic.name;
+    cardBox.setAttribute('data-bg', cardBgEl.value || 'ocean');
+    cardBox.style.color = cardTextColorEl.value || '#ffffff';
+
+    cardIconEl.innerHTML = '';
+    var iconColor = cardIconColorEl.value || '#ffffff';
+    if (cardBgEl.value === 'paper' && cardIconColorEl.value === '#ffffff') {
+      iconColor = '#3d3226';
+      cardBox.style.color = '#3d3226';
+    }
+    cardIconEl.appendChild(createLucideSvg(ic, 88, iconColor, state.strokeWidth));
+    cardTipEl.textContent = '当前图标：' + ic.name + ' · 描边 ' + state.strokeWidth;
+  }
+
+  function openCardModal() {
+    if (!state.selectedName) { toast('请先选择一个图标'); return; }
+    updateCardModal();
+    cardModal.hidden = false;
+  }
+  function closeCardModal() { cardModal.hidden = true; }
+
+  [cardBgEl, cardTextColorEl, cardIconColorEl, cardTitleIn].forEach(function (el) {
+    if (!el) return;
+    el.addEventListener('input', function () { if (!cardModal.hidden) updateCardModal(); });
+    el.addEventListener('change', function () { if (!cardModal.hidden) updateCardModal(); });
+  });
+
+  function downloadCardPng() {
+    if (!state.selectedName) { toast('请先选择一个图标'); return; }
+    if (typeof window.html2canvas !== 'function') {
+      toast('html2canvas.min.js 未加载');
+      return;
+    }
+    updateCardModal();
+    var scale = parseInt(pngScaleEl.value, 10) || 2;
+    toast('正在生成卡片 PNG...');
+    setTimeout(function () {
+      window.html2canvas(cardBox, {
+        scale: scale,
+        backgroundColor: null,
+        useCORS: true,
+        logging: false
+      }).then(function (canvas) {
+        canvas.toBlob(function (blob) {
+          if (!blob) { toast('卡片 PNG 导出失败'); return; }
+          downloadFile(blob, 'icon-card-' + state.selectedName + '-' + Date.now() + '.png', 'image/png');
+          toast('已下载卡片 PNG (' + scale + '×)');
+        }, 'image/png');
+      }).catch(function (err) {
+        toast('卡片导出失败：' + (err.message || err));
+      });
+    }, 120);
+  }
+
+  /* ============================================================
+   * 事件绑定
+   * ============================================================ */
+  searchEl.addEventListener('input', function () {
+    state.query = this.value;
+    scheduleRender();
+  });
+
+  strokeGridEl.addEventListener('click', function (e) {
     var btn = e.target.closest('.vi-style');
     if (!btn) return;
     state.strokeWidth = parseFloat(btn.dataset.stroke) || 2;
-    Array.prototype.forEach.call(styleGridEl.children, function (b) {
+    Array.prototype.forEach.call(strokeGridEl.children, function (b) {
       b.classList.toggle('active', b === btn);
     });
     saveSettings();
@@ -498,9 +671,7 @@
     updatePreview();
   });
 
-  /* ============================================================
-   * 首字母 / 搜索 / 网格事件
-   * ============================================================ */
+  /* 首字母 */
   function buildLetterButtons() {
     var letters = ['all'];
     for (var c = 65; c <= 90; c++) letters.push(String.fromCharCode(c));
@@ -511,8 +682,6 @@
     });
     letterGridEl.innerHTML = html;
   }
-  buildLetterButtons();
-
   letterGridEl.addEventListener('click', function (e) {
     var btn = e.target.closest('.vi-letter');
     if (!btn) return;
@@ -521,11 +690,6 @@
       b.classList.toggle('active', b === btn);
     });
     renderGrid(true);
-  });
-
-  searchEl.addEventListener('input', function () {
-    state.query = this.value;
-    scheduleRender();
   });
 
   gridEl.addEventListener('click', function (e) {
@@ -546,9 +710,7 @@
     renderGrid(false);
   });
 
-  /* ============================================================
-   * 样式设置
-   * ============================================================ */
+  /* 样式设置 */
   sizeEl.value = state.size;
   sizeValEl.textContent = state.size + 'px';
   sizeEl.addEventListener('input', function () {
@@ -579,6 +741,47 @@
       renderGrid(false);
       updatePreview();
     }
+  });
+
+  fillModeEl.value = state.fillMode;
+  fillModeEl.addEventListener('change', function () {
+    state.fillMode = this.value;
+    saveSettings();
+    renderGrid(false);
+    updatePreview();
+  });
+
+  linecapEl.value = state.linecap;
+  linecapEl.addEventListener('change', function () {
+    state.linecap = this.value;
+    saveSettings();
+    renderGrid(false);
+    updatePreview();
+  });
+
+  rotateEl.value = state.rotate;
+  rotateValEl.textContent = state.rotate + '°';
+  rotateEl.addEventListener('input', function () {
+    state.rotate = parseInt(this.value, 10) || 0;
+    rotateValEl.textContent = state.rotate + '°';
+    saveSettings();
+    renderGrid(false);
+    updatePreview();
+  });
+
+  flipXEl.checked = state.flipX;
+  flipYEl.checked = state.flipY;
+  flipXEl.addEventListener('change', function () {
+    state.flipX = this.checked;
+    saveSettings();
+    renderGrid(false);
+    updatePreview();
+  });
+  flipYEl.addEventListener('change', function () {
+    state.flipY = this.checked;
+    saveSettings();
+    renderGrid(false);
+    updatePreview();
   });
 
   bgEl.value = state.bg;
@@ -622,7 +825,7 @@
     saveSettings();
   });
 
-  /* 收藏/最近筛选 */
+  /* 收藏 / 最近 */
   var favOnlyBtn = $('vi-fav-only');
   var recentOnlyBtn = $('vi-recent-only');
   favOnlyBtn.addEventListener('click', function () {
@@ -652,7 +855,7 @@
     toast('已清空最近使用');
   });
 
-  /* 复制 / 下载 */
+  /* 单图标复制/下载 */
   $('vi-copy-class').addEventListener('click', function () {
     if (!state.selectedName) { toast('请先选择一个图标'); return; }
     copyText('<i data-lucide="' + state.selectedName + '"></i>');
@@ -660,8 +863,60 @@
   $('vi-copy-svg').addEventListener('click', copySelectedSvg);
   $('vi-download-svg').addEventListener('click', downloadSelectedSvg);
   $('vi-download-png').addEventListener('click', downloadSelectedPng);
+
+  $('vi-copy-jsx').addEventListener('click', function () {
+    if (!state.selectedName) { toast('请先选择一个图标'); return; }
+    var rawName = (findIconByName(state.selectedName) || {}).rawName || state.selectedName;
+    copyText('import { ' + rawName + ' } from "lucide-react";\n\n<' + rawName + ' size={' + state.size + '} color="' + state.color + '" strokeWidth={' + state.strokeWidth + '} />');
+  });
+
+  $('vi-copy-vue').addEventListener('click', function () {
+    if (!state.selectedName) { toast('请先选择一个图标'); return; }
+    var rawName = (findIconByName(state.selectedName) || {}).rawName || state.selectedName;
+    copyText('<component :is="' + rawName + '" :size="' + state.size + '" color="' + state.color + '" :stroke-width="' + state.strokeWidth + '" />');
+  });
+
+  /* 卡片导出 */
+  btnPreviewCard.addEventListener('click', openCardModal);
+  btnDownloadCard.addEventListener('click', downloadCardPng);
+  cardDownloadInside.addEventListener('click', downloadCardPng);
+  cardClose.addEventListener('click', closeCardModal);
+  cardModal.addEventListener('click', function (e) {
+    if (e.target === cardModal) closeCardModal();
+  });
+
+  /* 批量操作 */
   $('vi-batch-class').addEventListener('click', batchCopyClasses);
   $('vi-batch-svg').addEventListener('click', batchCopySvg);
+  $('vi-download-zip').addEventListener('click', exportSvgZip);
+
+  $('vi-download-txt-list').addEventListener('click', function () {
+    var list = getFiltered().slice(0, state.shownCount);
+    if (!list.length) { toast('没有可导出的图标'); return; }
+    var txt = list.map(function (ic) { return ic.name; }).join('\n');
+    downloadFile(txt, 'lucide-icon-names.txt', 'text/plain;charset=utf-8');
+    toast('已下载名称 TXT');
+  });
+
+  $('vi-download-json-list').addEventListener('click', function () {
+    var list = getFiltered().slice(0, state.shownCount);
+    if (!list.length) { toast('没有可导出的图标'); return; }
+    var payload = {
+      count: list.length,
+      style: {
+        size: state.size,
+        color: state.color,
+        strokeWidth: state.strokeWidth,
+        fillMode: state.fillMode,
+        linecap: state.linecap
+      },
+      icons: list.map(function (ic) {
+        return { name: ic.name, rawName: ic.rawName };
+      })
+    };
+    downloadFile(JSON.stringify(payload, null, 2), 'lucide-icons.json', 'application/json;charset=utf-8');
+    toast('已下载清单 JSON');
+  });
 
   previewFavBtn.addEventListener('click', function () {
     if (state.selectedName) toggleFav(state.selectedName);
@@ -669,7 +924,7 @@
 
   /* 快捷键 */
   document.addEventListener('keydown', function (e) {
-    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) {
       if (e.key === 'Escape') searchEl.blur();
       return;
     }
@@ -686,9 +941,14 @@
     }
   });
 
-  /* 初始化 */
+  /* ============================================================
+   * 初始化
+   * ============================================================ */
   syncDefaultColorIfNeeded();
   buildLetterButtons();
+  Array.prototype.forEach.call(strokeGridEl.children, function (b) {
+    b.classList.toggle('active', parseFloat(b.dataset.stroke) === state.strokeWidth);
+  });
   renderGrid(true);
   updatePreview();
 })();

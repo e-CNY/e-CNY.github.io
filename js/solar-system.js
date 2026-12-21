@@ -1,12 +1,9 @@
-/* js/solar-system.js —— 太阳系三维探索（太阳系 / 恒星光谱演化 / 星系深空） */
+/* js/solar-system.js —— 太阳系三维探索（升级版：GSAP 平滑视角 + 农历历法 + HTML 报告） */
 (function () {
   'use strict';
 
   function $(id) { return document.getElementById(id); }
 
-  /* ============================================================
-   * 基础检查
-   * ============================================================ */
   var canvasWrap = $('ssCanvasWrap');
   var labelsEl = $('ssLabels');
   var toastEl = $('ssToast');
@@ -26,13 +23,29 @@
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
   }
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+  function downloadFile(content, filename, mime) {
+    var blob = (content instanceof Blob) ? content : new Blob([content], { type: mime });
+    if (typeof window.saveAs === 'function') {
+      window.saveAs(blob, filename);
+      return;
+    }
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
 
   if (typeof window.THREE === 'undefined') {
-    canvasWrap.innerHTML = '<div style="color:#fff;padding:40px;text-align:center;font-size:14px;">⚠️ three.min.js 未加载，请检查 js/libs/three.min.js</div>';
+    canvasWrap.innerHTML = '<div style="color:#fff;padding:40px;text-align:center;">⚠️ three.min.js 未加载，请检查 js/libs/three.min.js</div>';
     return;
   }
   if (typeof window.THREE.OrbitControls === 'undefined') {
-    canvasWrap.innerHTML = '<div style="color:#fff;padding:40px;text-align:center;font-size:14px;">⚠️ OrbitControls.js 未加载，请检查 js/libs/OrbitControls.js</div>';
+    canvasWrap.innerHTML = '<div style="color:#fff;padding:40px;text-align:center;">⚠️ OrbitControls.js 未加载，请检查 js/libs/OrbitControls.js</div>';
     return;
   }
 
@@ -40,7 +53,7 @@
   var DEG = Math.PI / 180;
 
   /* ============================================================
-   * 渲染器 / 场景 / 相机
+   * 渲染器 / 场景 / 相机 / 控制器
    * ============================================================ */
   var renderer = new THREE.WebGLRenderer({
     antialias: true,
@@ -64,13 +77,12 @@
   controls.rotateSpeed = 0.7;
   controls.zoomSpeed = 0.9;
   controls.panSpeed = 0.8;
-  controls.minDistance = 2;
+  controls.minDistance = 0.4;
   controls.maxDistance = 3500;
 
-  /* 环境光 + 点光源 */
-  var ambientLight = new THREE.AmbientLight(0xffffff, 0.22);
+  /* 灯光 */
+  var ambientLight = new THREE.AmbientLight(0xffffff, 0.24);
   scene.add(ambientLight);
-
   var sunLight = new THREE.PointLight(0xfff2cc, 2.2, 4000, 0.6);
   sunLight.position.set(0, 0, 0);
   scene.add(sunLight);
@@ -83,18 +95,73 @@
   scene.add(rootStars);
   scene.add(rootGalaxies);
 
-  /* 星空背景（始终显示） */
+  /* 星空背景 */
   var starfieldGroup = new THREE.Group();
   scene.add(starfieldGroup);
   buildBackgroundStars();
 
+  /* 相机动画打断 */
+  var camAnimating = false;
+  function cancelCameraAnimation() {
+    if (!camAnimating) return;
+    if (window.gsap) {
+      try {
+        window.gsap.killTweensOf(camera.position);
+        window.gsap.killTweensOf(controls.target);
+      } catch (e) {}
+    }
+    camAnimating = false;
+    controls.enabled = true;
+  }
+  renderer.domElement.addEventListener('pointerdown', cancelCameraAnimation);
+  renderer.domElement.addEventListener('wheel', cancelCameraAnimation, { passive: true });
+
+  function flyCamera(toPos, toTarget, duration) {
+    if (duration == null) duration = state.camDuration;
+    if (!(duration > 0.05)) duration = 0.05;
+
+    if (window.gsap && typeof window.gsap.to === 'function') {
+      try {
+        window.gsap.killTweensOf(camera.position);
+        window.gsap.killTweensOf(controls.target);
+      } catch (e) {}
+      camAnimating = true;
+      controls.enabled = false;
+      var done = 0;
+      function finish() {
+        done++;
+        if (done >= 2) {
+          camAnimating = false;
+          controls.enabled = true;
+          controls.update();
+        }
+      }
+      window.gsap.to(camera.position, {
+        x: toPos.x, y: toPos.y, z: toPos.z,
+        duration: duration,
+        ease: 'power2.inOut',
+        onUpdate: function () { if (camAnimating) controls.update(); },
+        onComplete: finish
+      });
+      window.gsap.to(controls.target, {
+        x: toTarget.x, y: toTarget.y, z: toTarget.z,
+        duration: duration,
+        ease: 'power2.inOut',
+        onComplete: finish
+      });
+    } else {
+      camera.position.copy(toPos);
+      controls.target.copy(toTarget);
+      controls.update();
+    }
+  }
+
   /* ============================================================
-   * 程序化纹理工具
+   * 程序化纹理
    * ============================================================ */
   function createCanvas(w, h) {
     var c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
+    c.width = w; c.height = h;
     return c;
   }
 
@@ -103,13 +170,10 @@
     var h = opts.height || 128;
     var c = createCanvas(w, h);
     var ctx = c.getContext('2d');
-
-    // 基础渐变
     ctx.fillStyle = opts.base || '#888';
     ctx.fillRect(0, 0, w, h);
 
     if (opts.bands) {
-      // 气体行星条带
       var colors = opts.bandColors || [opts.accent || '#aaa', opts.base || '#888'];
       var count = opts.bandCount || 14;
       for (var i = 0; i < count; i++) {
@@ -118,7 +182,6 @@
         ctx.fillStyle = colors[Math.floor(Math.random() * colors.length)];
         ctx.globalAlpha = 0.55 + Math.random() * 0.35;
         ctx.fillRect(0, y, w, bh);
-        // 波浪扰动
         ctx.globalAlpha = 0.18;
         for (var x = 0; x < w; x += 8) {
           var dy = Math.sin((x / w) * Math.PI * 6 + i) * 2;
@@ -129,19 +192,16 @@
     }
 
     if (opts.spot) {
-      // 大红斑 / 风暴
       ctx.save();
       ctx.globalAlpha = 0.85;
       ctx.fillStyle = opts.spot.color || '#c65d42';
       ctx.beginPath();
-      ctx.ellipse(w * (opts.spot.x || 0.68), h * (opts.spot.y || 0.58),
-        w * 0.075, h * 0.09, 0, 0, Math.PI * 2);
+      ctx.ellipse(w * (opts.spot.x || 0.68), h * (opts.spot.y || 0.58), w * 0.075, h * 0.09, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.globalAlpha = 0.5;
       ctx.fillStyle = '#f0b090';
       ctx.beginPath();
-      ctx.ellipse(w * (opts.spot.x || 0.68), h * (opts.spot.y || 0.58),
-        w * 0.04, h * 0.05, 0, 0, Math.PI * 2);
+      ctx.ellipse(w * (opts.spot.x || 0.68), h * (opts.spot.y || 0.58), w * 0.04, h * 0.05, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -152,20 +212,15 @@
         var cx = Math.random() * w;
         var cy = Math.random() * h;
         var r = 2 + Math.random() * 7;
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(0,0,0,0.35)';
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(cx - r * 0.25, cy - r * 0.25, r * 0.65, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(255,255,255,0.18)';
-        ctx.fill();
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fill();
+        ctx.beginPath(); ctx.arc(cx - r * 0.25, cy - r * 0.25, r * 0.65, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fill();
       }
       ctx.globalAlpha = 1;
     }
 
     if (opts.continents) {
-      // 地球 / 类地行星大陆
       var landColor = opts.landColor || '#3f7d3a';
       for (var k = 0; k < 28; k++) {
         var lx = Math.random() * w;
@@ -178,7 +233,6 @@
         ctx.ellipse(lx, ly, lw, lh, Math.random() * Math.PI, 0, Math.PI * 2);
         ctx.fill();
       }
-      // 极地冰盖
       ctx.globalAlpha = 0.9;
       ctx.fillStyle = '#f4f9ff';
       ctx.fillRect(0, 0, w, h * 0.08);
@@ -191,8 +245,7 @@
       ctx.fillStyle = '#ffffff';
       for (var m = 0; m < 40; m++) {
         ctx.beginPath();
-        ctx.ellipse(Math.random() * w, Math.random() * h,
-          10 + Math.random() * 26, 4 + Math.random() * 10, Math.random() * Math.PI, 0, Math.PI * 2);
+        ctx.ellipse(Math.random() * w, Math.random() * h, 10 + Math.random() * 26, 4 + Math.random() * 10, Math.random() * Math.PI, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.globalAlpha = 1;
@@ -207,7 +260,7 @@
     }
 
     if (opts.marsCanyon) {
-      ctx.strokeStyle = 'rgba(90, 35, 20, 0.55)';
+      ctx.strokeStyle = 'rgba(90,35,20,0.55)';
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.moveTo(w * 0.2, h * 0.55);
@@ -238,7 +291,7 @@
     ctx.clearRect(0, 0, 256, 16);
     for (var x = 0; x < 256; x++) {
       var alpha = 0.15 + 0.55 * Math.abs(Math.sin(x * 0.22) * Math.cos(x * 0.07));
-      if (x > 95 && x < 112) alpha = 0.04; // 卡西尼缝
+      if (x > 95 && x < 112) alpha = 0.04;
       if (x < 14 || x > 246) alpha *= 0.3;
       ctx.fillStyle = (x % 17 < 8) ? baseColor : bandColor;
       ctx.globalAlpha = alpha;
@@ -250,20 +303,15 @@
     return tex;
   }
 
-  /* ============================================================
-   * 背景星空（按恒星温度着色）
-   * ============================================================ */
+  /* 星空背景 */
   function buildBackgroundStars() {
-    // 1) 全天球星星
     var count = 3200;
     var positions = new Float32Array(count * 3);
     var colors = new Float32Array(count * 3);
     var starPalette = [
-      new THREE.Color(0x9bb0ff), // O/B 蓝白
-      new THREE.Color(0xcbd9ff), // A 白
-      new THREE.Color(0xfff4e8), // F/G 黄白
-      new THREE.Color(0xffd2a1), // K 橙
-      new THREE.Color(0xffb07a)  // M 红橙
+      new THREE.Color(0x9bb0ff), new THREE.Color(0xcbd9ff),
+      new THREE.Color(0xfff4e8), new THREE.Color(0xffd2a1),
+      new THREE.Color(0xffb07a)
     ];
     for (var i = 0; i < count; i++) {
       var r = 900 + Math.random() * 1800;
@@ -273,25 +321,17 @@
       positions[i * 3 + 1] = r * Math.cos(phi);
       positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
       var col = starPalette[Math.floor(Math.random() * starPalette.length)];
-      colors[i * 3] = col.r;
-      colors[i * 3 + 1] = col.g;
-      colors[i * 3 + 2] = col.b;
+      colors[i * 3] = col.r; colors[i * 3 + 1] = col.g; colors[i * 3 + 2] = col.b;
     }
     var geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     var mat = new THREE.PointsMaterial({
-      size: 2.2,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.9,
-      sizeAttenuation: true,
-      depthWrite: false
+      size: 2.2, vertexColors: true, transparent: true, opacity: 0.9,
+      sizeAttenuation: true, depthWrite: false
     });
-    var stars = new THREE.Points(geo, mat);
-    starfieldGroup.add(stars);
+    starfieldGroup.add(new THREE.Points(geo, mat));
 
-    // 2) 银河带
     var mwCount = 2400;
     var mwPos = new Float32Array(mwCount * 3);
     var mwCol = new Float32Array(mwCount * 3);
@@ -299,35 +339,25 @@
       var rr = 500 + Math.random() * 1600;
       var ang = Math.random() * Math.PI * 2;
       var tilt = (Math.random() - 0.5) * 0.18;
-      var x = rr * Math.cos(ang);
-      var z = rr * Math.sin(ang);
-      var y = rr * tilt + (Math.random() - 0.5) * 90;
-      mwPos[j * 3] = x;
-      mwPos[j * 3 + 1] = y;
-      mwPos[j * 3 + 2] = z;
+      mwPos[j * 3] = rr * Math.cos(ang);
+      mwPos[j * 3 + 1] = rr * tilt + (Math.random() - 0.5) * 90;
+      mwPos[j * 3 + 2] = rr * Math.sin(ang);
       var c2 = starPalette[Math.floor(Math.random() * starPalette.length)];
-      mwCol[j * 3] = c2.r * 0.85;
-      mwCol[j * 3 + 1] = c2.g * 0.85;
-      mwCol[j * 3 + 2] = c2.b * 0.9;
+      mwCol[j * 3] = c2.r * 0.85; mwCol[j * 3 + 1] = c2.g * 0.85; mwCol[j * 3 + 2] = c2.b * 0.9;
     }
     var mwGeo = new THREE.BufferGeometry();
     mwGeo.setAttribute('position', new THREE.BufferAttribute(mwPos, 3));
     mwGeo.setAttribute('color', new THREE.BufferAttribute(mwCol, 3));
     var mwMat = new THREE.PointsMaterial({
-      size: 2.6,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.45,
-      depthWrite: false
+      size: 2.6, vertexColors: true, transparent: true, opacity: 0.45, depthWrite: false
     });
     var mw = new THREE.Points(mwGeo, mwMat);
-    mw.rotation.x = 0.5;
-    mw.rotation.z = 0.25;
+    mw.rotation.x = 0.5; mw.rotation.z = 0.25;
     starfieldGroup.add(mw);
   }
 
   /* ============================================================
-   * 天体数据定义
+   * 天体数据（太阳系、矮行星、卫星）
    * ============================================================ */
   var SOLAR_DATA = [
     {
@@ -446,8 +476,6 @@
       tags: ['矮行星', '离散盘', '触发重新分类'],
       tex: { base: '#c6c9ce', accent: '#959aa2', craters: 25 }
     },
-
-    /* ---------- 主要卫星 ---------- */
     {
       id: 'moon', name: '月球', en: 'Moon', type: '卫星', parent: 'earth',
       color: '#c8c8c8', radius: 0.65, distance: 4.2, orbitDays: 27.32, rotationDays: 27.32,
@@ -538,7 +566,7 @@
     }
   ];
 
-  /* 恒星光谱与演化数据（宇宙学学习重点） */
+  /* 恒星光谱与演化数据 */
   var STAR_DATA = [
     {
       id: 'star-o', name: 'O型蓝巨星', en: 'O-type Blue Giant', type: '主序星', class: 'O',
@@ -703,7 +731,7 @@
     }
   ];
 
-  /* 星系 / 深空数据 */
+  /* 星系与深空 */
   var GALAXY_DATA = [
     {
       id: 'gal-milkyway', name: '旋涡星系（银河系）', en: 'Spiral Galaxy', type: '星系',
@@ -764,43 +792,41 @@
   ];
 
   /* ============================================================
-   * 交互状态
+   * 状态
    * ============================================================ */
   var currentMode = 'solar';
   var simDays = 0;
   var playing = true;
   var reverse = false;
-  var speedDaysPerSec = 1; // 由滑块计算
+  var speedDaysPerSec = 1;
   var selectedId = null;
-  var followObject = null; // { data, worldPosFn }
+  var followObject = null;
   var scaleMode = 'visual';
+  var camDuration = 0.9;
+  var simBaseDate = new Date(2024, 0, 1).getTime();
 
-  /* 注册表：id -> { data, mesh, orbitGroup, pivotGroup, labelEl, type } */
   var registry = {};
   var labelItems = [];
-  var solarObjects = []; // 用于动画
+  var solarObjects = [];
   var starVisuals = [];
   var galaxyVisuals = [];
-  var ringsGroup = null;
   var beltPoints = null;
   var kuiperPoints = null;
   var cometObj = null;
+
+  function isDarkTheme() {
+    return document.body.classList.contains('theme-dark');
+  }
 
   /* ============================================================
    * 构建太阳系
    * ============================================================ */
   function getDistanceForMode(d) {
     if (d === 0) return 0;
-    if (scaleMode === 'log') {
-      return 26 + Math.log10(d + 1) * 78;
-    }
-    if (scaleMode === 'real') {
-      // 真实比例会大到看不到内行星，但 AU 压缩后能看出巨大反差
-      return d * 3.2;
-    }
-    return d; // visual
+    if (scaleMode === 'log') return 26 + Math.log10(d + 1) * 78;
+    if (scaleMode === 'real') return d * 3.2;
+    return d;
   }
-
   function getRadiusForMode(data, r) {
     if (scaleMode === 'real') {
       if (data.type === '恒星') return r * 1.2;
@@ -812,116 +838,104 @@
     return r;
   }
 
+  function clearGroup(group) {
+    while (group.children.length) {
+      var child = group.children[group.children.length - 1];
+      group.remove(child);
+      disposeObject(child);
+    }
+  }
+  function disposeObject(obj) {
+    obj.traverse(function (o) {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) {
+        if (Array.isArray(o.material)) o.material.forEach(function (m) { if (m.map) m.map.dispose(); m.dispose(); });
+        else { if (o.material.map) o.material.map.dispose(); o.material.dispose(); }
+      }
+    });
+  }
+
   function buildSolarSystem() {
     clearGroup(rootSolar);
     registry = {};
     solarObjects = [];
-    labelItems = [];
+    labelItems = labelItems.filter(function (x) { return x.mode !== 'solar'; });
 
-    // 太阳
     var sunData = null;
     for (var i = 0; i < SOLAR_DATA.length; i++) {
       if (SOLAR_DATA[i].id === 'sun') { sunData = SOLAR_DATA[i]; break; }
     }
     var sunTex = makePlanetTexture({ base: '#ffb81f', accent: '#ff6a00', bands: true, bandCount: 16, bandColors: ['#ffd54a', '#ff9a1f', '#ff6b00'] });
-    var sunMat = new THREE.MeshBasicMaterial({ map: sunTex });
-    var sunMesh = new THREE.Mesh(new THREE.SphereGeometry(18, 48, 32), sunMat);
+    var sunMesh = new THREE.Mesh(new THREE.SphereGeometry(18, 48, 32), new THREE.MeshBasicMaterial({ map: sunTex }));
     rootSolar.add(sunMesh);
 
-    // 太阳光晕
-    var glowTex = makeGlowTexture('rgba(255,255,255,1)', 'rgba(255,160,40,0.55)');
     var glowSprite = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: glowTex,
-      transparent: true,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
+      map: makeGlowTexture('rgba(255,255,255,1)', 'rgba(255,160,40,0.55)'),
+      transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
     }));
     glowSprite.scale.set(96, 96, 1);
     rootSolar.add(glowSprite);
 
-    // 注册太阳
     registry.sun = {
       data: sunData,
       mesh: sunMesh,
       orbitGroup: sunMesh,
+      radius: 18,
       worldPosFn: function () { return new THREE.Vector3(0, 0, 0); },
       labelEl: null
     };
-    addLabelItem(sunData, sunMesh, false);
+    addLabelItem(sunData, sunMesh, false, 'solar');
 
-    // 分组容器
     var orbitsGroup = new THREE.Group();
     orbitsGroup.name = 'orbits';
     rootSolar.add(orbitsGroup);
-
     var moonsGroup = new THREE.Group();
     moonsGroup.name = 'moons';
     rootSolar.add(moonsGroup);
-
     var planetsGroup = new THREE.Group();
     planetsGroup.name = 'planets';
     rootSolar.add(planetsGroup);
 
-    /* 先放太阳系行星 + 矮行星 */
     SOLAR_DATA.forEach(function (data) {
-      if (data.id === 'sun') return;
-      if (data.type === '卫星') return;
-
+      if (data.id === 'sun' || data.type === '卫星') return;
       var dist = getDistanceForMode(data.distance);
       var rad = getRadiusForMode(data, data.radius);
 
-      // 轨道线
       var orbitRing = createOrbitLine(dist, data.inclination || 0, data.color);
       if (orbitRing) orbitsGroup.add(orbitRing);
 
       var orbitGroup = new THREE.Group();
-      var inc = (data.inclination || 0) * DEG;
-      orbitGroup.rotation.x = inc;
-
+      orbitGroup.rotation.x = (data.inclination || 0) * DEG;
       var pivot = new THREE.Group();
       orbitGroup.add(pivot);
       planetsGroup.add(orbitGroup);
 
-      // 行星球体
       var tex = makePlanetTexture(data.tex || { base: data.color, accent: '#ffffff', craters: 20 });
-      var mat = new THREE.MeshStandardMaterial({
-        map: tex,
-        roughness: 0.75,
-        metalness: 0.05
-      });
+      var mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75, metalness: 0.05 });
       var mesh = new THREE.Mesh(new THREE.SphereGeometry(rad, 32, 24), mat);
       mesh.position.x = dist;
       pivot.add(mesh);
 
-      // 土星/天王星环
       if (data.ring) {
         var rInner = rad * (data.ring.inner / data.radius);
         var rOuter = rad * (data.ring.outer / data.radius);
         var ringTex = makeRingTexture(data.ring.color, data.ring.band);
         var ringGeo = new THREE.RingGeometry(rInner, rOuter, 64);
-        // 修正 UV 让纹理沿半径方向
         var pos = ringGeo.attributes.position;
         var uv = ringGeo.attributes.uv;
         for (var k = 0; k < pos.count; k++) {
           var vx = pos.getX(k), vy = pos.getY(k);
           var r = Math.sqrt(vx * vx + vy * vy);
-          var u = (r - rInner) / (rOuter - rInner);
-          uv.setXY(k, u, 0.5);
+          uv.setXY(k, (r - rInner) / (rOuter - rInner), 0.5);
         }
-        var ringMat = new THREE.MeshBasicMaterial({
-          map: ringTex,
-          side: THREE.DoubleSide,
-          transparent: true,
-          opacity: 0.9,
-          depthWrite: false
-        });
-        var ringMesh = new THREE.Mesh(ringGeo, ringMat);
-        ringMesh.rotation.x = data.ring.vertical ? Math.PI / 2 : Math.PI / 2;
+        var ringMesh = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({
+          map: ringTex, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthWrite: false
+        }));
+        ringMesh.rotation.x = Math.PI / 2;
         if (data.ring.vertical) ringMesh.rotation.z = 0.08;
         mesh.add(ringMesh);
       }
 
-      // 存储数据
       var entry = {
         data: data,
         mesh: mesh,
@@ -930,18 +944,13 @@
         distance: dist,
         radius: rad,
         initialAngle: Math.random() * Math.PI * 2,
-        worldPosFn: function () {
-          var v = new THREE.Vector3();
-          mesh.getWorldPosition(v);
-          return v;
-        }
+        worldPosFn: function () { var v = new THREE.Vector3(); mesh.getWorldPosition(v); return v; }
       };
       registry[data.id] = entry;
       solarObjects.push(entry);
-      addLabelItem(data, mesh, false);
+      addLabelItem(data, mesh, false, 'solar');
     });
 
-    /* 卫星 */
     SOLAR_DATA.forEach(function (data) {
       if (data.type !== '卫星') return;
       var parentEntry = registry[data.parent];
@@ -949,17 +958,14 @@
 
       var mDist = data.distance;
       var mRad = Math.max(0.18, getRadiusForMode(data, data.radius) * 0.5);
-
       var mPivot = new THREE.Group();
       parentEntry.mesh.add(mPivot);
 
       var mTex = makePlanetTexture(data.tex || { base: data.color, accent: '#dddddd', craters: 30 });
-      var mMat = new THREE.MeshStandardMaterial({ map: mTex, roughness: 0.85 });
-      var mMesh = new THREE.Mesh(new THREE.SphereGeometry(mRad, 18, 14), mMat);
+      var mMesh = new THREE.Mesh(new THREE.SphereGeometry(mRad, 18, 14), new THREE.MeshStandardMaterial({ map: mTex, roughness: 0.85 }));
       mMesh.position.x = mDist;
       mPivot.add(mMesh);
 
-      // 卫星小轨道线
       var mOrbit = new THREE.Mesh(
         new THREE.RingGeometry(mDist - 0.02, mDist + 0.02, 48),
         new THREE.MeshBasicMaterial({ color: 0x557799, transparent: true, opacity: 0.28, side: THREE.DoubleSide })
@@ -977,28 +983,15 @@
         initialAngle: Math.random() * Math.PI * 2,
         isMoon: true,
         parentData: parentEntry.data,
-        worldPosFn: function () {
-          var v = new THREE.Vector3();
-          mMesh.getWorldPosition(v);
-          return v;
-        }
+        worldPosFn: function () { var v = new THREE.Vector3(); mMesh.getWorldPosition(v); return v; }
       };
       registry[data.id] = entry;
       solarObjects.push(entry);
-      addLabelItem(data, mMesh, true);
+      addLabelItem(data, mMesh, true, 'solar');
     });
 
-    /* 小行星带 & 柯伊伯带 */
     buildBelt(orbitsGroup);
-
-    /* 哈雷彗星 */
     buildComet(orbitsGroup);
-
-    return {
-      orbitsGroup: orbitsGroup,
-      planetsGroup: planetsGroup,
-      moonsGroup: moonsGroup
-    };
   }
 
   function createOrbitLine(radius, inclinationDeg, color) {
@@ -1012,8 +1005,7 @@
     var geo = new THREE.BufferGeometry().setFromPoints(pts);
     var mat = new THREE.LineBasicMaterial({
       color: new THREE.Color(color || '#88aacc'),
-      transparent: true,
-      opacity: 0.35
+      transparent: true, opacity: 0.35
     });
     var line = new THREE.Line(geo, mat);
     line.rotation.x = (inclinationDeg || 0) * DEG;
@@ -1021,64 +1013,46 @@
   }
 
   function buildBelt(parent) {
-    // 小行星带（谷神星附近）
     var count = 1600;
     var pos = new Float32Array(count * 3);
     for (var i = 0; i < count; i++) {
       var r = getDistanceForMode(88) + (Math.random() - 0.5) * 14;
       var a = Math.random() * Math.PI * 2;
-      var y = (Math.random() - 0.5) * 2.6;
       pos[i * 3] = Math.cos(a) * r;
-      pos[i * 3 + 1] = y;
+      pos[i * 3 + 1] = (Math.random() - 0.5) * 2.6;
       pos[i * 3 + 2] = Math.sin(a) * r;
     }
     var geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    var mat = new THREE.PointsMaterial({
-      color: 0xb8a98e,
-      size: 0.55,
-      transparent: true,
-      opacity: 0.8,
-      depthWrite: false
-    });
-    beltPoints = new THREE.Points(geo, mat);
+    beltPoints = new THREE.Points(geo, new THREE.PointsMaterial({
+      color: 0xb8a98e, size: 0.55, transparent: true, opacity: 0.8, depthWrite: false
+    }));
     beltPoints.name = 'asteroidBelt';
     parent.add(beltPoints);
 
-    // 柯伊伯带
     var kCount = 1800;
     var kPos = new Float32Array(kCount * 3);
     for (var j = 0; j < kCount; j++) {
       var kr = getDistanceForMode(290) + (Math.random() - 0.5) * 60;
       var ka = Math.random() * Math.PI * 2;
-      var ky = (Math.random() - 0.5) * 12;
       kPos[j * 3] = Math.cos(ka) * kr;
-      kPos[j * 3 + 1] = ky;
+      kPos[j * 3 + 1] = (Math.random() - 0.5) * 12;
       kPos[j * 3 + 2] = Math.sin(ka) * kr;
     }
     var kGeo = new THREE.BufferGeometry();
     kGeo.setAttribute('position', new THREE.BufferAttribute(kPos, 3));
-    var kMat = new THREE.PointsMaterial({
-      color: 0x7f98b8,
-      size: 0.7,
-      transparent: true,
-      opacity: 0.55,
-      depthWrite: false
-    });
-    kuiperPoints = new THREE.Points(kGeo, kMat);
+    kuiperPoints = new THREE.Points(kGeo, new THREE.PointsMaterial({
+      color: 0x7f98b8, size: 0.7, transparent: true, opacity: 0.55, depthWrite: false
+    }));
     kuiperPoints.name = 'kuiperBelt';
     parent.add(kuiperPoints);
   }
 
   function buildComet(parent) {
     var group = new THREE.Group();
-    var core = new THREE.Mesh(
-      new THREE.SphereGeometry(0.55, 12, 10),
-      new THREE.MeshBasicMaterial({ color: 0xbbeeff })
-    );
+    var core = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 10), new THREE.MeshBasicMaterial({ color: 0xbbeeff }));
     group.add(core);
 
-    // 彗尾（Points）
     var tailCount = 320;
     var tailPos = new Float32Array(tailCount * 3);
     for (var i = 0; i < tailCount; i++) {
@@ -1090,35 +1064,23 @@
     }
     var tailGeo = new THREE.BufferGeometry();
     tailGeo.setAttribute('position', new THREE.BufferAttribute(tailPos, 3));
-    var tailMat = new THREE.PointsMaterial({
-      color: 0x88d8ff,
-      size: 0.7,
-      transparent: true,
-      opacity: 0.55,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
-    });
-    var tail = new THREE.Points(tailGeo, tailMat);
-    tail.name = 'cometTail';
+    var tail = new THREE.Points(tailGeo, new THREE.PointsMaterial({
+      color: 0x88d8ff, size: 0.7, transparent: true, opacity: 0.55,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    }));
     group.add(tail);
 
-    // 光晕
     var cometGlow = new THREE.Sprite(new THREE.SpriteMaterial({
       map: makeGlowTexture('rgba(220,250,255,1)', 'rgba(90,190,255,0.4)'),
-      transparent: true,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
+      transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
     }));
     cometGlow.scale.set(7, 7, 1);
     group.add(cometGlow);
-
     parent.add(group);
+
     cometObj = {
-      group: group,
-      tail: tail,
-      a: getDistanceForMode(150),
-      e: 0.72,
-      periodDays: 27510,
+      group: group, tail: tail,
+      a: getDistanceForMode(150), e: 0.72, periodDays: 27510,
       data: {
         id: 'comet-halley', name: '哈雷彗星', en: 'Halley Comet', type: '彗星',
         color: '#9fe6ff', radius: 0.6,
@@ -1128,108 +1090,63 @@
         tags: ['周期彗星', '彗尾', '75年周期']
       }
     };
-
     registry['comet-halley'] = {
       data: cometObj.data,
       mesh: group,
       orbitGroup: parent,
-      worldPosFn: function () {
-        var v = new THREE.Vector3();
-        group.getWorldPosition(v);
-        return v;
-      },
+      radius: 2,
+      worldPosFn: function () { var v = new THREE.Vector3(); group.getWorldPosition(v); return v; },
       labelEl: null
     };
-    addLabelItem(cometObj.data, group, true);
+    addLabelItem(cometObj.data, group, true, 'solar');
   }
 
   /* ============================================================
-   * 构建恒星光谱与演化场景
+   * 恒星与星系场景
    * ============================================================ */
   function buildStarsScene() {
     clearGroup(rootStars);
     starVisuals = [];
-    labelItems = labelItems.filter(function (x) { return x.mode !== 'solar'; });
+    labelItems = labelItems.filter(function (x) { return x.mode !== 'stars'; });
 
-    // 排成弧形阵列，便于对比大小和颜色
     var count = STAR_DATA.length;
     var radius = 115;
     STAR_DATA.forEach(function (star, idx) {
       var angle = (idx / count) * Math.PI * 2;
-      var x = Math.cos(angle) * radius;
-      var z = Math.sin(angle) * radius;
-      var y = 0;
-
       var group = new THREE.Group();
-      group.position.set(x, y, z);
+      group.position.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
 
       var r = star.radius * 2.2;
-      var mat;
       if (star.id === 'star-blackhole') {
-        // 黑洞：黑色球 + 吸积盘 + 光环
-        var core = new THREE.Mesh(
-          new THREE.SphereGeometry(r * 0.8, 24, 18),
-          new THREE.MeshBasicMaterial({ color: 0x000000 })
+        group.add(new THREE.Mesh(new THREE.SphereGeometry(r * 0.8, 24, 18), new THREE.MeshBasicMaterial({ color: 0x000000 })));
+        var disk = new THREE.Mesh(
+          new THREE.RingGeometry(r * 1.05, r * 2.1, 64),
+          new THREE.MeshBasicMaterial({ color: 0xff9f43, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
         );
-        group.add(core);
-
-        var diskGeo = new THREE.RingGeometry(r * 1.05, r * 2.1, 64);
-        var diskMat = new THREE.MeshBasicMaterial({
-          color: 0xff9f43,
-          side: THREE.DoubleSide,
-          transparent: true,
-          opacity: 0.85
-        });
-        var disk = new THREE.Mesh(diskGeo, diskMat);
         disk.rotation.x = Math.PI / 2.25;
         group.add(disk);
-
-        var photonRing = new THREE.Mesh(
-          new THREE.TorusGeometry(r * 0.95, 0.12, 12, 48),
-          new THREE.MeshBasicMaterial({ color: 0xffd080 })
-        );
+        var photonRing = new THREE.Mesh(new THREE.TorusGeometry(r * 0.95, 0.12, 12, 48), new THREE.MeshBasicMaterial({ color: 0xffd080 }));
         photonRing.rotation.x = Math.PI / 2;
         group.add(photonRing);
       } else {
-        // 普通恒星
-        var tex = makePlanetTexture({
-          base: star.color,
-          accent: '#ffffff',
-          bands: true,
-          bandCount: 10,
-          bandColors: [star.color, '#ffffff', star.color]
-        });
-        mat = new THREE.MeshBasicMaterial({
-          map: tex,
-          color: new THREE.Color(star.color)
-        });
-        var sphere = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 24), mat);
-        group.add(sphere);
-
-        // 光晕
+        var tex = makePlanetTexture({ base: star.color, accent: '#ffffff', bands: true, bandCount: 10, bandColors: [star.color, '#ffffff', star.color] });
+        group.add(new THREE.Mesh(new THREE.SphereGeometry(r, 32, 24), new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(star.color) })));
         var glow = new THREE.Sprite(new THREE.SpriteMaterial({
           map: makeGlowTexture('rgba(255,255,255,0.95)', star.color),
-          transparent: true,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false
+          transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
         }));
         glow.scale.set(r * 5.2, r * 5.2, 1);
         group.add(glow);
 
-        // 脉冲星 / 磁星 额外脉冲束
         if (star.id === 'star-neutron' || star.id === 'star-pulsar-mag') {
           var beamMat = new THREE.LineBasicMaterial({ color: 0xa8e6ff, transparent: true, opacity: 0.6 });
-          var beamGeo1 = new THREE.BufferGeometry().setFromPoints([
+          var beam1 = new THREE.Line(new THREE.BufferGeometry().setFromPoints([
             new THREE.Vector3(0, -r * 5, 0), new THREE.Vector3(0, r * 5, 0)
-          ]);
-          var beam1 = new THREE.Line(beamGeo1, beamMat);
+          ]), beamMat);
           var beam2 = beam1.clone();
           beam2.rotation.z = Math.PI / 2.4;
-          group.add(beam1);
-          group.add(beam2);
+          group.add(beam1); group.add(beam2);
         }
-
-        // 沃尔夫-拉叶星喷流
         if (star.id === 'star-wr') {
           var jetMat = new THREE.LineBasicMaterial({ color: 0x76a8ff, transparent: true, opacity: 0.55 });
           for (var k = 0; k < 6; k++) {
@@ -1244,59 +1161,40 @@
       }
 
       rootStars.add(group);
-
       var entry = {
-        data: star,
-        mesh: group,
-        orbitGroup: group,
-        worldPosFn: function () {
-          var v = new THREE.Vector3();
-          group.getWorldPosition(v);
-          return v;
-        },
+        data: star, mesh: group, orbitGroup: group, radius: r,
+        worldPosFn: function () { var v = new THREE.Vector3(); group.getWorldPosition(v); return v; },
         starIdx: idx
       };
       registry[star.id] = entry;
       starVisuals.push({ entry: entry, group: group, star: star });
-      addLabelItem(star, group, false);
+      addLabelItem(star, group, false, 'stars');
     });
 
-    // 星云/星际介质粒子背景
     var nebCount = 500;
     var nPos = new Float32Array(nebCount * 3);
     var nCol = new Float32Array(nebCount * 3);
     for (var i = 0; i < nebCount; i++) {
       var nr = 120 + Math.random() * 220;
       var na = Math.random() * Math.PI * 2;
-      var ny = (Math.random() - 0.5) * 120;
       nPos[i * 3] = Math.cos(na) * nr;
-      nPos[i * 3 + 1] = ny;
+      nPos[i * 3 + 1] = (Math.random() - 0.5) * 120;
       nPos[i * 3 + 2] = Math.sin(na) * nr;
       var col = new THREE.Color(Math.random() > 0.5 ? 0x4466cc : 0xcc4466);
-      nCol[i * 3] = col.r;
-      nCol[i * 3 + 1] = col.g;
-      nCol[i * 3 + 2] = col.b;
+      nCol[i * 3] = col.r; nCol[i * 3 + 1] = col.g; nCol[i * 3 + 2] = col.b;
     }
     var nGeo = new THREE.BufferGeometry();
     nGeo.setAttribute('position', new THREE.BufferAttribute(nPos, 3));
     nGeo.setAttribute('color', new THREE.BufferAttribute(nCol, 3));
-    var nMat = new THREE.PointsMaterial({
-      size: 2.4,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.35,
-      depthWrite: false
-    });
-    rootStars.add(new THREE.Points(nGeo, nMat));
+    rootStars.add(new THREE.Points(nGeo, new THREE.PointsMaterial({
+      size: 2.4, vertexColors: true, transparent: true, opacity: 0.35, depthWrite: false
+    })));
   }
 
-  /* ============================================================
-   * 构建星系与深空场景
-   * ============================================================ */
   function buildGalaxiesScene() {
     clearGroup(rootGalaxies);
     galaxyVisuals = [];
-    labelItems = labelItems.filter(function (x) { return x.mode !== 'solar'; });
+    labelItems = labelItems.filter(function (x) { return x.mode !== 'galaxies'; });
 
     GALAXY_DATA.forEach(function (g) {
       var group = new THREE.Group();
@@ -1305,7 +1203,6 @@
       var count = g.kind === 'cluster' ? 2200 : 1600;
       var positions = new Float32Array(count * 3);
       var colors = new Float32Array(count * 3);
-
       var baseColor = new THREE.Color(g.color);
       var white = new THREE.Color(0xffffff);
 
@@ -1337,9 +1234,7 @@
           x = (Math.random() - 0.5) * g.radius * 2.1;
           y = (Math.random() - 0.5) * g.radius * 0.85;
           z = (Math.random() - 0.5) * g.radius * 1.4;
-          if (Math.random() > 0.72) {
-            x = Math.pow(Math.random(), 2) * g.radius * 1.7 * (Math.random() > 0.5 ? 1 : -1);
-          }
+          if (Math.random() > 0.72) x = Math.pow(Math.random(), 2) * g.radius * 1.7 * (Math.random() > 0.5 ? 1 : -1);
         } else if (g.kind === 'cluster') {
           var cIdx = Math.floor(Math.random() * 8);
           var ca = cIdx * Math.PI / 4;
@@ -1355,53 +1250,36 @@
           y = pr * Math.cos(pb) * 0.7;
           z = pr * Math.sin(pb) * Math.sin(pa);
           if (g.kind === 'supernova') {
-            // 壳层感
             var shellR = g.radius * (0.72 + Math.random() * 0.3);
             x = shellR * Math.sin(pb) * Math.cos(pa);
             y = shellR * Math.cos(pb) * 0.78;
             z = shellR * Math.sin(pb) * Math.sin(pa);
           }
         }
-
-        positions[i * 3] = x;
-        positions[i * 3 + 1] = y;
-        positions[i * 3 + 2] = z;
-
+        positions[i * 3] = x; positions[i * 3 + 1] = y; positions[i * 3 + 2] = z;
         var mix = Math.random();
         var c = baseColor.clone().lerp(white, mix * 0.65);
-        if (g.kind === 'nebula') {
-          c.lerp(new THREE.Color(0xff7ab8), Math.random() * 0.65);
-        } else if (g.kind === 'supernova') {
-          c.lerp(new THREE.Color(0x7ee0ff), Math.random() * 0.7);
-        }
-        colors[i * 3] = c.r;
-        colors[i * 3 + 1] = c.g;
-        colors[i * 3 + 2] = c.b;
+        if (g.kind === 'nebula') c.lerp(new THREE.Color(0xff7ab8), Math.random() * 0.65);
+        else if (g.kind === 'supernova') c.lerp(new THREE.Color(0x7ee0ff), Math.random() * 0.7);
+        colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
       }
 
       var geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
       geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-
       var size = g.kind === 'nebula' || g.kind === 'supernova' ? 1.55 : 1.25;
-      var mat = new THREE.PointsMaterial({
-        size: size,
-        vertexColors: true,
-        transparent: true,
+      var points = new THREE.Points(geo, new THREE.PointsMaterial({
+        size: size, vertexColors: true, transparent: true,
         opacity: g.kind === 'nebula' ? 0.72 : 0.88,
         blending: g.kind === 'nebula' || g.kind === 'supernova' ? THREE.AdditiveBlending : THREE.NormalBlending,
         depthWrite: false
-      });
-      var points = new THREE.Points(geo, mat);
+      }));
       group.add(points);
 
-      // 中央核球/黑洞感
       if (g.kind === 'spiral' || g.kind === 'barred' || g.kind === 'elliptical' || g.kind === 'lenticular') {
         var coreGlow = new THREE.Sprite(new THREE.SpriteMaterial({
           map: makeGlowTexture('rgba(255,255,255,0.95)', g.color),
-          transparent: true,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false
+          transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
         }));
         var s = g.kind === 'elliptical' ? 16 : 12;
         coreGlow.scale.set(s, s, 1);
@@ -1409,28 +1287,21 @@
       }
 
       rootGalaxies.add(group);
-
       var entry = {
-        data: g,
-        mesh: group,
-        orbitGroup: group,
-        worldPosFn: function () {
-          var v = new THREE.Vector3();
-          group.getWorldPosition(v);
-          return v;
-        },
+        data: g, mesh: group, orbitGroup: group, radius: g.radius,
+        worldPosFn: function () { var v = new THREE.Vector3(); group.getWorldPosition(v); return v; },
         kind: g.kind
       };
       registry[g.id] = entry;
       galaxyVisuals.push({ entry: entry, group: group, galaxy: g, points: points });
-      addLabelItem(g, group, false);
+      addLabelItem(g, group, false, 'galaxies');
     });
   }
 
   /* ============================================================
    * 标签管理
    * ============================================================ */
-  function addLabelItem(data, object3D, isMoon) {
+  function addLabelItem(data, object3D, isMoon, mode) {
     var el = document.createElement('div');
     el.className = 'ss-label' + (isMoon ? ' moon' : '');
     el.textContent = data.name;
@@ -1445,33 +1316,12 @@
       object: object3D,
       el: el,
       isMoon: !!isMoon,
-      mode: currentMode
-    });
-  }
-
-  function clearGroup(group) {
-    while (group.children.length) {
-      var child = group.children[group.children.length - 1];
-      group.remove(child);
-      disposeObject(child);
-    }
-  }
-  function disposeObject(obj) {
-    obj.traverse(function (o) {
-      if (o.geometry) o.geometry.dispose();
-      if (o.material) {
-        if (Array.isArray(o.material)) {
-          o.material.forEach(function (m) { if (m.map) m.map.dispose(); m.dispose(); });
-        } else {
-          if (o.material.map) o.material.map.dispose();
-          o.material.dispose();
-        }
-      }
+      mode: mode || currentMode
     });
   }
 
   /* ============================================================
-   * 对象选择 & 信息面板
+   * 对象选择 & 信息面板 & 平滑聚焦
    * ============================================================ */
   var infoTitleEl = $('ssInfoTitle');
   var infoBodyEl = $('ssInfoBody');
@@ -1481,12 +1331,10 @@
     if (!entry) return;
     selectedId = id;
 
-    // 更新列表高亮
     var items = document.querySelectorAll('.ss-obj-item');
     Array.prototype.forEach.call(items, function (it) {
       it.classList.toggle('selected', it.dataset.id === id);
     });
-    // 更新标签高亮
     var labels = labelsEl.querySelectorAll('.ss-label');
     Array.prototype.forEach.call(labels, function (l) {
       l.classList.toggle('selected', l.dataset.id === id);
@@ -1504,7 +1352,7 @@
     var rows = [];
     if (data.type) rows.push({ k: '类型', v: data.type });
     if (data.class) rows.push({ k: '光谱类型', v: data.class });
-    if (data.tempK) rows.push({ k: '表面温度', v: data.tempK.toLocaleString() + ' K' });
+    if (data.tempK) rows.push({ k: '表面温度', v: Number(data.tempK).toLocaleString() + ' K' });
     else if (data.temp) rows.push({ k: '温度', v: data.temp });
     if (data.diameter) rows.push({ k: '直径', v: data.diameter });
     if (data.mass) rows.push({ k: '质量', v: data.mass });
@@ -1523,100 +1371,85 @@
         '<span class="ss-info-v">' + escapeHtml(r.v) + '</span></div>';
     });
     html += '</div>';
-
-    if (data.desc) {
-      html += '<div class="ss-info-desc">' + escapeHtml(data.desc) + '</div>';
-    }
+    if (data.desc) html += '<div class="ss-info-desc">' + escapeHtml(data.desc) + '</div>';
     if (data.tags && data.tags.length) {
       html += '<div class="ss-info-tags">';
-      data.tags.forEach(function (tag) {
-        html += '<span class="ss-info-tag">' + escapeHtml(tag) + '</span>';
-      });
+      data.tags.forEach(function (tag) { html += '<span class="ss-info-tag">' + escapeHtml(tag) + '</span>'; });
       html += '</div>';
     }
     infoBodyEl.innerHTML = html;
   }
 
-  /* ============================================================
-   * 聚焦
-   * ============================================================ */
-  var camAnim = null;
-
   function focusOnEntry(entry) {
     var pos = entry.worldPosFn();
     var dist = 12;
-    if (entry.radius) {
-      dist = Math.max(6, entry.radius * 5.5);
-    } else if (entry.data && entry.data.radius) {
-      dist = Math.max(8, entry.data.radius * 5.5);
-    } else if (entry.data && entry.data.type === '星系') {
-      dist = 110;
-    }
+    if (entry.radius) dist = Math.max(4.5, entry.radius * 5.5);
+    else if (entry.data && entry.data.radius) dist = Math.max(6, entry.data.radius * 5.5);
+    if (entry.data && entry.data.type === '星系') dist = 110;
     if (entry.data && entry.data.type === '矮行星') dist = Math.max(4, dist * 0.8);
-    if (entry.isMoon) dist = Math.max(3.5, dist * 0.9);
+    if (entry.isMoon) dist = Math.max(3, dist * 0.9);
 
     var offset = camera.position.clone().sub(controls.target);
     if (offset.length() < 0.01) offset.set(0, 8, 16);
     offset.normalize().multiplyScalar(dist);
-    // 略微抬高视角
     offset.y = Math.max(offset.y * 0.45, dist * 0.22);
     var targetPos = pos.clone().add(offset);
 
-    camAnim = {
-      fromPos: camera.position.clone(),
-      toPos: targetPos,
-      fromTarget: controls.target.clone(),
-      toTarget: pos.clone(),
-      t: 0,
-      duration: 0.65
-    };
+    flyCamera(targetPos, pos, camDuration);
     followObject = { entry: entry };
   }
 
   function setViewPreset(view) {
+    if (view === 'free') {
+      followObject = null;
+      Array.prototype.forEach.call($('ssViewGrid').children, function (b) {
+        b.classList.toggle('active', b.dataset.view === view);
+      });
+      toast('已切换为自由视角');
+      return;
+    }
     followObject = null;
     if (view === 'overview') {
-      animateCamera(new THREE.Vector3(0, 260, 380), new THREE.Vector3(0, 0, 0));
+      flyCamera(new THREE.Vector3(0, 260, 380), new THREE.Vector3(0, 0, 0), camDuration);
     } else if (view === 'side') {
-      animateCamera(new THREE.Vector3(420, 40, 120), new THREE.Vector3(0, 0, 0));
+      flyCamera(new THREE.Vector3(420, 40, 120), new THREE.Vector3(0, 0, 0), camDuration);
     } else if (view === 'inner') {
-      animateCamera(new THREE.Vector3(0, 90, 130), new THREE.Vector3(0, 0, 0));
+      flyCamera(new THREE.Vector3(0, 90, 130), new THREE.Vector3(0, 0, 0), camDuration);
     } else if (view === 'earth' && registry.earth) {
       selectObject('earth', true);
+      return;
     } else if (view === 'jupiter' && registry.jupiter) {
       selectObject('jupiter', true);
+      return;
     } else if (view === 'saturn' && registry.saturn) {
       selectObject('saturn', true);
+      return;
+    } else if (view === 'selected') {
+      if (selectedId && registry[selectedId]) selectObject(selectedId, true);
+      else toast('请先点击选择一个天体');
+      return;
     }
-  }
-
-  function animateCamera(toPos, toTarget) {
-    camAnim = {
-      fromPos: camera.position.clone(),
-      toPos: toPos.clone(),
-      fromTarget: controls.target.clone(),
-      toTarget: toTarget.clone(),
-      t: 0,
-      duration: 0.7
-    };
+    Array.prototype.forEach.call($('ssViewGrid').children, function (b) {
+      b.classList.toggle('active', b.dataset.view === view);
+    });
   }
 
   function resetViewForMode() {
     followObject = null;
     if (currentMode === 'solar') {
-      animateCamera(new THREE.Vector3(0, 220, 340), new THREE.Vector3(0, 0, 0));
+      flyCamera(new THREE.Vector3(0, 220, 340), new THREE.Vector3(0, 0, 0), camDuration);
       controls.maxDistance = 3500;
     } else if (currentMode === 'stars') {
-      animateCamera(new THREE.Vector3(0, 170, 230), new THREE.Vector3(0, 0, 0));
+      flyCamera(new THREE.Vector3(0, 170, 230), new THREE.Vector3(0, 0, 0), camDuration);
       controls.maxDistance = 1200;
     } else {
-      animateCamera(new THREE.Vector3(0, 130, 230), new THREE.Vector3(0, 0, 0));
+      flyCamera(new THREE.Vector3(0, 130, 230), new THREE.Vector3(0, 0, 0), camDuration);
       controls.maxDistance = 1500;
     }
   }
 
   /* ============================================================
-   * 对象目录列表
+   * 目录列表
    * ============================================================ */
   var listEl = $('ssObjectList');
   var listSearchEl = $('ssListSearch');
@@ -1683,41 +1516,25 @@
     selectedId = null;
     followObject = null;
 
-    // 按钮状态
     var btns = $('ssModeGrid').querySelectorAll('.ss-mode');
     Array.prototype.forEach.call(btns, function (b) {
       b.classList.toggle('active', b.dataset.mode === mode);
     });
 
-    // 显示/隐藏场景根组
     rootSolar.visible = (mode === 'solar');
     rootStars.visible = (mode === 'stars');
     rootGalaxies.visible = (mode === 'galaxies');
-
-    // 时间区控制
     $('ssTimeSection').style.display = (mode === 'solar') ? '' : 'none';
 
-    // 清理非当前模式的标签
     labelItems.forEach(function (item) {
-      if (item.mode !== mode) {
-        item.el.style.display = 'none';
-      } else {
-        item.el.style.display = '';
-      }
+      item.el.style.display = (item.mode === mode) ? '' : 'none';
     });
 
-    // 重建注册表（保留对应模式）
     registry = {};
-    if (mode === 'solar') {
-      // buildSolarSystem 会重置 registry；切换比例时需要重建
-      buildSolarSystemForMode();
-    } else if (mode === 'stars') {
-      buildStarsScene();
-    } else {
-      buildGalaxiesScene();
-    }
+    if (mode === 'solar') buildSolarSystem();
+    else if (mode === 'stars') buildStarsScene();
+    else buildGalaxiesScene();
 
-    // 重置列表与视图
     selectedId = null;
     buildObjectList();
     resetViewForMode();
@@ -1725,24 +1542,8 @@
     toast('已切换到「' + (mode === 'solar' ? '太阳系' : (mode === 'stars' ? '恒星演化' : '星系深空')) + '」模式');
   }
 
-  function buildSolarSystemForMode() {
-    // 清掉旧 solar 标签
-    labelItems = labelItems.filter(function (x) {
-      if (x.mode === 'solar') {
-        if (x.el && x.el.parentNode) x.el.parentNode.removeChild(x.el);
-        return false;
-      }
-      return true;
-    });
-    buildSolarSystem();
-    // 标记新标签的 mode
-    labelItems.forEach(function (x) {
-      if (x.mode !== 'stars' && x.mode !== 'galaxies') x.mode = 'solar';
-    });
-  }
-
   /* ============================================================
-   * 显示开关
+   * 显示开关与时间控制
    * ============================================================ */
   $('ssShowOrbits').addEventListener('change', function () {
     var g = rootSolar.getObjectByName('orbits');
@@ -1766,28 +1567,25 @@
   $('ssShowMoons').addEventListener('change', function () {
     var g = rootSolar.getObjectByName('moons');
     if (g) g.visible = this.checked;
-    // 卫星标签
+    var checked = this.checked;
     labelItems.forEach(function (item) {
-      if (item.isMoon && currentMode === 'solar') {
-        item.el.style.display = this.checked ? '' : 'none';
-      }
-    }, this);
+      if (item.isMoon && currentMode === 'solar') item.el.style.display = checked ? '' : 'none';
+    });
   });
   $('ssShowComet').addEventListener('change', function () {
     if (cometObj) cometObj.group.visible = this.checked;
   });
 
-  /* 比例切换 */
   $('ssScaleMode').addEventListener('change', function () {
     scaleMode = this.value;
     if (currentMode === 'solar') {
-      buildSolarSystemForMode();
+      buildSolarSystem();
       buildObjectList();
+      resetViewForMode();
       toast('已切换比例模式，重建太阳系');
     }
   });
 
-  /* 时间流速 */
   $('ssPlay').addEventListener('click', function () {
     playing = !playing;
     this.textContent = playing ? '⏸️ 暂停' : '▶️ 播放';
@@ -1796,10 +1594,8 @@
     reverse = !reverse;
     this.textContent = reverse ? '➡️ 正向' : '↩️ 反转';
   });
-
   $('ssSpeed').addEventListener('input', function () {
     var v = parseInt(this.value, 10) / 100;
-    // 0 ~ 100 -> 0.1 ~ 2000 天/秒（对数）
     speedDaysPerSec = Math.pow(10, v * 4.3 - 1);
     var label;
     if (speedDaysPerSec < 1) label = speedDaysPerSec.toFixed(2) + 'x';
@@ -1807,63 +1603,24 @@
     else label = Math.round(speedDaysPerSec) + 'x';
     $('ssSpeedVal').textContent = label;
   });
-  // 初始化一次速度
   $('ssSpeed').dispatchEvent(new Event('input'));
 
-  /* 视角预设 */
+  $('ssCamDuration').addEventListener('input', function () {
+    camDuration = parseFloat(this.value) || 0.9;
+    $('ssCamDurationVal').textContent = camDuration.toFixed(1) + 's';
+  });
+
   $('ssViewGrid').addEventListener('click', function (e) {
     var btn = e.target.closest('.ss-view');
     if (!btn) return;
-    var btns = $('ssViewGrid').querySelectorAll('.ss-view');
-    Array.prototype.forEach.call(btns, function (b) {
+    Array.prototype.forEach.call($('ssViewGrid').children, function (b) {
       b.classList.toggle('active', b === btn);
     });
     setViewPreset(btn.dataset.view);
   });
 
-  /* 截图 / 重置 / 随机恒星 / 隐藏UI */
-  $('ssScreenshot').addEventListener('click', function () {
-    renderer.render(scene, camera);
-    var dataURL = renderer.domElement.toDataURL('image/png');
-    var a = document.createElement('a');
-    a.href = dataURL;
-    a.download = 'universe-' + currentMode + '-' + Date.now() + '.png';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    toast('已保存截图 PNG');
-  });
-
-  $('ssResetView').addEventListener('click', function () {
-    resetViewForMode();
-    toast('视角已重置');
-  });
-
-  $('ssRandomStar').addEventListener('click', function () {
-    if (currentMode !== 'stars') switchMode('stars');
-    var list = STAR_DATA;
-    var pick = list[Math.floor(Math.random() * list.length)];
-    selectObject(pick.id, true);
-    toast('随机聚焦：' + pick.name);
-  });
-
-  $('ssHideUI').addEventListener('click', function () {
-    document.querySelector('.ss-wrap').classList.add('ui-hidden');
-    $('ssShowUI').hidden = false;
-    onResize();
-  });
-  $('ssShowUI').addEventListener('click', function () {
-    document.querySelector('.ss-wrap').classList.remove('ui-hidden');
-    this.hidden = true;
-    onResize();
-  });
-
-  $('ssInfoClose').addEventListener('click', function () {
-    $('ssInfo').style.display = 'none';
-  });
-
   /* ============================================================
-   * 点击拾取（Raycaster）
+   * 点击拾取
    * ============================================================ */
   var raycaster = new THREE.Raycaster();
   var mouseNDC = new THREE.Vector2();
@@ -1878,21 +1635,18 @@
     var dx = e.clientX - mouseDownPos.x;
     var dy = e.clientY - mouseDownPos.y;
     mouseDownPos = null;
-    if (dx * dx + dy * dy > 36) return; // 拖拽旋转，不算点击
+    if (dx * dx + dy * dy > 36) return;
 
     var rect = renderer.domElement.getBoundingClientRect();
     mouseNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     mouseNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-
     raycaster.setFromCamera(mouseNDC, camera);
 
     var activeRoot = currentMode === 'solar' ? rootSolar : (currentMode === 'stars' ? rootStars : rootGalaxies);
     var intersects = raycaster.intersectObjects(activeRoot.children, true);
 
     for (var i = 0; i < intersects.length; i++) {
-      var obj = intersects[i].object;
-      // 向上找带 data-id 的映射
-      var found = findRegisteredByObject(obj);
+      var found = findRegisteredByObject(intersects[i].object);
       if (found) {
         selectObject(found.id, true);
         return;
@@ -1901,7 +1655,6 @@
   });
 
   function findRegisteredByObject(obj) {
-    // 反查 registry
     var keys = Object.keys(registry);
     for (var i = 0; i < keys.length; i++) {
       var entry = registry[keys[i]];
@@ -1921,33 +1674,75 @@
   }
 
   /* ============================================================
+   * 农历与节气历法
+   * ============================================================ */
+  function getLunarInfoForDate(d) {
+    var out = { dateStr: '', lunar: '', ganzhi: '', jieqi: '', zodiac: '' };
+    var y = d.getFullYear(), m = d.getMonth() + 1, day = d.getDate();
+    out.dateStr = y + '-' + pad2(m) + '-' + pad2(day);
+
+    try {
+      if (window.Solar && typeof window.Solar.fromYmd === 'function') {
+        var solar = window.Solar.fromYmd(y, m, day);
+        if (solar && typeof solar.getLunar === 'function') {
+          var lunar = solar.getLunar();
+          out.lunar = (lunar.getYearInChinese ? lunar.getYearInChinese() : '') + '年' +
+            (lunar.getMonthInChinese ? lunar.getMonthInChinese() : '') + '月' +
+            (lunar.getDayInChinese ? lunar.getDayInChinese() : '');
+          out.ganzhi = (lunar.getGanZhi ? lunar.getGanZhi() : '') + '年';
+          out.zodiac = (lunar.getYearShengXiao ? lunar.getYearShengXiao() : '');
+          var jq = lunar.getJieQi ? lunar.getJieQi() : '';
+          out.jieqi = jq || '无当日节气';
+          return out;
+        }
+      }
+    } catch (e) {}
+
+    try {
+      if (window.Lunar && typeof window.Lunar.fromDate === 'function') {
+        var lunar2 = window.Lunar.fromDate(d);
+        out.lunar = (lunar2.getYearInChinese ? lunar2.getYearInChinese() : '') + '年' +
+          (lunar2.getMonthInChinese ? lunar2.getMonthInChinese() : '') + '月' +
+          (lunar2.getDayInChinese ? lunar2.getDayInChinese() : '');
+        out.ganzhi = (lunar2.getGanZhi ? lunar2.getGanZhi() : '') + '年';
+        out.zodiac = (lunar2.getYearShengXiao ? lunar2.getYearShengXiao() : '');
+        out.jieqi = (lunar2.getJieQi ? lunar2.getJieQi() : '') || '无当日节气';
+        return out;
+      }
+    } catch (e) {}
+
+    out.lunar = '农历模块未加载';
+    out.ganzhi = '—';
+    out.jieqi = '—';
+    out.zodiac = '—';
+    return out;
+  }
+
+  function updateCalendarUI() {
+    var ms = simBaseDate + Math.floor(simDays) * 86400000;
+    var d = new Date(ms);
+    var info = getLunarInfoForDate(d);
+    $('ssCalDate').textContent = info.dateStr;
+    $('ssCalLunar').textContent = info.lunar;
+    $('ssCalGanzhi').textContent = info.ganzhi;
+    $('ssCalJieqi').textContent = info.jieqi;
+    $('ssCalZodiac').textContent = info.zodiac;
+  }
+
+  /* ============================================================
    * 动画循环
    * ============================================================ */
   var clock = new THREE.Clock();
   var tmpVec = new THREE.Vector3();
   var statsTimer = 0;
+  var calendarTimer = 0;
 
   function animate() {
     requestAnimationFrame(animate);
-
     var dt = Math.min(clock.getDelta(), 0.1);
 
-    // 相机平滑动画
-    if (camAnim) {
-      camAnim.t += dt / camAnim.duration;
-      var k = Math.min(1, camAnim.t);
-      // easeOutCubic
-      var e = 1 - Math.pow(1 - k, 3);
-      camera.position.lerpVectors(camAnim.fromPos, camAnim.toPos, e);
-      controls.target.lerpVectors(camAnim.fromTarget, camAnim.toTarget, e);
-      if (k >= 1) camAnim = null;
-    }
-
-    // 太阳系公转动画
     if (currentMode === 'solar') {
-      if (playing) {
-        simDays += dt * speedDaysPerSec * (reverse ? -1 : 1);
-      }
+      if (playing) simDays += dt * speedDaysPerSec * (reverse ? -1 : 1);
 
       for (var i = 0; i < solarObjects.length; i++) {
         var obj = solarObjects[i];
@@ -1955,9 +1750,7 @@
         var angle;
         if (d.orbitDays) {
           angle = obj.initialAngle + (simDays / Math.abs(d.orbitDays)) * Math.PI * 2 * (d.orbitDays < 0 ? -1 : 1);
-        } else {
-          angle = obj.initialAngle;
-        }
+        } else angle = obj.initialAngle;
 
         if (obj.isMoon) {
           obj.mesh.position.x = obj.distance;
@@ -1967,19 +1760,14 @@
           obj.pivot.rotation.y = angle;
         }
 
-        // 自转
         if (d.rotationDays) {
           var rotSpeed = (dt * 0.6) / Math.max(0.05, Math.abs(d.rotationDays));
           obj.mesh.rotation.y += rotSpeed * (d.rotationDays < 0 ? -1 : 1);
         }
       }
 
-      // 太阳自转与光晕呼吸
-      if (registry.sun && registry.sun.mesh) {
-        registry.sun.mesh.rotation.y += dt * 0.08;
-      }
+      if (registry.sun && registry.sun.mesh) registry.sun.mesh.rotation.y += dt * 0.08;
 
-      // 彗星
       if (cometObj && cometObj.group.visible) {
         var c = cometObj;
         var theta = (simDays / c.periodDays) * Math.PI * 2 + 0.8;
@@ -1987,25 +1775,13 @@
         var cx = Math.cos(theta) * r;
         var cz = Math.sin(theta) * r;
         c.group.position.set(cx, 0, cz);
-
-        // 彗尾朝向远离太阳方向
-        var dir = new THREE.Vector3(cx, 0, cz).normalize();
-        var tailPos = c.tail.position;
-        tailPos.copy(dir.multiplyScalar(1.5));
-        c.group.lookAt(0, 0, 0);
-        // 让尾部向背阳方向
-        c.tail.position.set(0, 0, -2);
-        c.tail.rotation.set(0, 0, 0);
-        // 旋转组本身让 +X 指向远离太阳方向
         c.group.rotation.set(0, Math.atan2(-cz, -cx), 0);
       }
 
-      // 小行星带缓慢自转
       if (beltPoints) beltPoints.rotation.y += dt * 0.02;
       if (kuiperPoints) kuiperPoints.rotation.y += dt * 0.005;
     }
 
-    // 恒星模式动画
     if (currentMode === 'stars') {
       for (var s = 0; s < starVisuals.length; s++) {
         var sv = starVisuals[s];
@@ -2020,13 +1796,11 @@
       }
     }
 
-    // 星系模式旋转
     if (currentMode === 'galaxies') {
       for (var g = 0; g < galaxyVisuals.length; g++) {
         var gv = galaxyVisuals[g];
-        if (gv.galaxy.kind === 'spiral' || gv.galaxy.kind === 'barred') {
-          gv.points.rotation.y += dt * 0.12;
-        } else if (gv.galaxy.kind === 'irregular') {
+        if (gv.galaxy.kind === 'spiral' || gv.galaxy.kind === 'barred') gv.points.rotation.y += dt * 0.12;
+        else if (gv.galaxy.kind === 'irregular') {
           gv.points.rotation.y += dt * 0.06;
           gv.points.rotation.z += dt * 0.02;
         } else if (gv.galaxy.kind === 'nebula' || gv.galaxy.kind === 'supernova') {
@@ -2035,7 +1809,6 @@
       }
     }
 
-    // 跟随目标
     if (followObject && followObject.entry) {
       var pos = followObject.entry.worldPosFn();
       var delta = pos.clone().sub(controls.target);
@@ -2044,15 +1817,20 @@
     }
 
     controls.update();
-
-    // 更新标签位置
     updateLabels();
 
-    // 更新统计
     statsTimer += dt;
     if (statsTimer > 0.5) {
       statsTimer = 0;
       updateStats();
+    }
+
+    if (currentMode === 'solar') {
+      calendarTimer += dt;
+      if (calendarTimer > 0.4) {
+        calendarTimer = 0;
+        updateCalendarUI();
+      }
     }
 
     renderer.render(scene, camera);
@@ -2067,13 +1845,11 @@
     for (var i = 0; i < labelItems.length; i++) {
       var item = labelItems[i];
       if (item.mode !== currentMode) continue;
-      if (item.el.style.display === 'none' && !$('ssShowLabels').checked) continue;
       if (item.isMoon && !$('ssShowMoons').checked) continue;
 
       item.object.getWorldPosition(tmpVec);
       var dist = tmpVec.distanceTo(camPos);
 
-      // 太远时隐藏标签
       var maxDist = (currentMode === 'solar') ? 2000 : 1000;
       if (item.isMoon && dist > 260) {
         item.el.style.opacity = '0';
@@ -2105,10 +1881,9 @@
   function updateStats() {
     var count = 0;
     if (currentMode === 'solar') {
-      count = solarObjects.length + (cometObj ? 1 : 0) + 1; // 含太阳
+      count = solarObjects.length + (cometObj ? 1 : 0) + 1;
       var days = Math.abs(simDays);
-      var badgeText = '地球时间：' + (days < 1000 ? days.toFixed(1) : Math.round(days).toLocaleString()) + ' 天';
-      $('ssTimeBadge').textContent = badgeText;
+      $('ssTimeBadge').textContent = '地球时间：' + (days < 1000 ? days.toFixed(1) : Math.round(days).toLocaleString()) + ' 天';
       $('ssTimeBadge').style.display = '';
     } else {
       count = currentMode === 'stars' ? STAR_DATA.length : GALAXY_DATA.length;
@@ -2118,6 +1893,116 @@
       (currentMode === 'solar' ? '太阳系' : (currentMode === 'stars' ? '恒星演化' : '星系深空')) +
       ' · 天体 ' + count;
   }
+
+  /* ============================================================
+   * 截图与独立 HTML 导出
+   * ============================================================ */
+  function captureSceneCanvas(scale, bgMode) {
+    scale = scale || 2;
+    renderer.render(scene, camera);
+    var w = canvasWrap.clientWidth;
+    var h = canvasWrap.clientHeight;
+    var out = document.createElement('canvas');
+    out.width = Math.round(w * scale);
+    out.height = Math.round(h * scale);
+    var ctx = out.getContext('2d');
+
+    if (bgMode === 'transparent') {
+      ctx.clearRect(0, 0, out.width, out.height);
+    } else if (bgMode === 'black') {
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, out.width, out.height);
+    } else {
+      ctx.fillStyle = isDarkTheme() ? '#03040a' : '#03040a';
+      ctx.fillRect(0, 0, out.width, out.height);
+    }
+    ctx.drawImage(renderer.domElement, 0, 0, out.width, out.height);
+    return out;
+  }
+
+  $('ssScreenshot').addEventListener('click', function () {
+    var scale = parseInt($('ssPngScale').value, 10) || 2;
+    var bgMode = $('ssPngBg').value || 'scene';
+    var canvas = captureSceneCanvas(scale, bgMode);
+    canvas.toBlob(function (blob) {
+      if (!blob) { toast('截图失败'); return; }
+      downloadFile(blob, 'universe-' + currentMode + '-' + Date.now() + '.png', 'image/png');
+      toast('已保存 PNG (' + scale + '×)');
+    }, 'image/png');
+  });
+
+  $('ssDownloadHtml').addEventListener('click', function () {
+    var canvas = captureSceneCanvas(2, 'scene');
+    var pngUrl = canvas.toDataURL('image/png');
+    var selectedData = selectedId && registry[selectedId] ? registry[selectedId].data : null;
+    var calInfo = getLunarInfoForDate(new Date(simBaseDate + Math.floor(simDays) * 86400000));
+
+    var detailHtml = '';
+    if (selectedData) {
+      detailHtml += '<h2>' + escapeHtml(selectedData.name) + '（' + escapeHtml(selectedData.en || '') + '）</h2>';
+      detailHtml += '<p>' + escapeHtml(selectedData.desc || '') + '</p>';
+      detailHtml += '<ul>';
+      ['type', 'class', 'temp', 'tempK', 'diameter', 'mass', 'luminosity', 'orbitDays', 'rotationDays', 'lifespan', 'examples'].forEach(function (k) {
+        if (selectedData[k] !== undefined && selectedData[k] !== '') {
+          detailHtml += '<li><b>' + k + '</b>: ' + escapeHtml(selectedData[k]) + '</li>';
+        }
+      });
+      detailHtml += '</ul>';
+    }
+
+    var html = '<!doctype html>\n<html lang="zh-CN">\n<head>\n<meta charset="UTF-8">\n' +
+      '<title>宇宙探索报告 - ' + escapeHtml(currentMode) + '</title>\n' +
+      '<style>\n' +
+      'body{margin:0;background:#060913;color:#e8eefc;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;padding:24px;}\n' +
+      '.wrap{max-width:1050px;margin:0 auto;}\n' +
+      'h1{font-size:1.35rem;margin:0 0 8px;}\n' +
+      '.meta{font-size:.82rem;opacity:.72;margin-bottom:16px;}\n' +
+      '.img-box{border-radius:14px;overflow:hidden;border:1px solid rgba(255,255,255,.15);background:#03040a;}\n' +
+      'img{display:block;width:100%;height:auto;}\n' +
+      '.card{margin-top:18px;padding:16px 18px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);}\n' +
+      'h2{margin:0 0 8px;font-size:1.1rem;color:#ffd166;}\n' +
+      'ul{padding-left:18px;line-height:1.75;font-size:.86rem;}\n' +
+      '.cal{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin-top:12px;font-size:.8rem;}\n' +
+      '.cal div{padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.05);}\n' +
+      '.cal b{display:block;font-size:.68rem;opacity:.6;margin-bottom:2px;}\n' +
+      '</style>\n</head>\n<body>\n<div class="wrap">\n' +
+      '<h1>🌌 宇宙探索报告 · ' + escapeHtml(currentMode) + '</h1>\n' +
+      '<div class="meta">模拟天数：' + Math.round(Math.abs(simDays)) + ' 天 · 导出时间：' + new Date().toLocaleString() + '</div>\n' +
+      '<div class="img-box"><img src="' + pngUrl + '" alt="Universe"></div>\n' +
+      '<div class="cal">' +
+      '<div><b>公历</b>' + escapeHtml(calInfo.dateStr) + '</div>' +
+      '<div><b>农历</b>' + escapeHtml(calInfo.lunar) + '</div>' +
+      '<div><b>干支</b>' + escapeHtml(calInfo.ganzhi) + '</div>' +
+      '<div><b>节气</b>' + escapeHtml(calInfo.jieqi) + '</div>' +
+      '<div><b>生肖</b>' + escapeHtml(calInfo.zodiac) + '</div>' +
+      '</div>\n' +
+      (detailHtml ? '<div class="card">' + detailHtml + '</div>\n' : '') +
+      '</div>\n</body>\n</html>';
+
+    downloadFile(html, 'universe-report-' + Date.now() + '.html', 'text/html;charset=utf-8');
+    toast('已下载独立 HTML 报告');
+  });
+
+  $('ssRandomStar').addEventListener('click', function () {
+    if (currentMode !== 'stars') switchMode('stars');
+    var pick = STAR_DATA[Math.floor(Math.random() * STAR_DATA.length)];
+    selectObject(pick.id, true);
+    toast('随机聚焦：' + pick.name);
+  });
+
+  $('ssHideUI').addEventListener('click', function () {
+    document.querySelector('.ss-wrap').classList.add('ui-hidden');
+    $('ssShowUI').hidden = false;
+    onResize();
+  });
+  $('ssShowUI').addEventListener('click', function () {
+    document.querySelector('.ss-wrap').classList.remove('ui-hidden');
+    this.hidden = true;
+    onResize();
+  });
+  $('ssInfoClose').addEventListener('click', function () {
+    $('ssInfo').style.display = 'none';
+  });
 
   /* ============================================================
    * 尺寸响应
@@ -2136,18 +2021,15 @@
    * 快捷键
    * ============================================================ */
   document.addEventListener('keydown', function (e) {
-    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
     if (e.key === ' ') {
       e.preventDefault();
       if (currentMode === 'solar') $('ssPlay').click();
     } else if (e.key === 'r' || e.key === 'R') {
       resetViewForMode();
     } else if (e.key === 'h' || e.key === 'H') {
-      if (document.querySelector('.ss-wrap').classList.contains('ui-hidden')) {
-        $('ssShowUI').click();
-      } else {
-        $('ssHideUI').click();
-      }
+      if (document.querySelector('.ss-wrap').classList.contains('ui-hidden')) $('ssShowUI').click();
+      else $('ssHideUI').click();
     }
   });
 
@@ -2155,20 +2037,16 @@
    * 初始化
    * ============================================================ */
   buildSolarSystem();
-  buildStarsScene(); // 预先建好，切换无需等待
+  buildStarsScene();
   buildGalaxiesScene();
   rootStars.visible = false;
   rootGalaxies.visible = false;
-  // 修正 labelItem 的 mode 归属
-  labelItems.forEach(function (item) {
-    if (!item.mode) item.mode = 'solar';
-  });
   buildObjectList();
   resetViewForMode();
   updateStats();
+  updateCalendarUI();
   animate();
 
-  // 初始默认聚焦太阳信息
   setTimeout(function () {
     if (registry.sun) selectObject('sun', false);
   }, 100);

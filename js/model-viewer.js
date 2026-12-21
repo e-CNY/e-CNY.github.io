@@ -1,4 +1,4 @@
-/* js/model-viewer.js —— 三维模型查看器（Three.js r128 离线版） */
+/* js/model-viewer.js —— 三维模型查看器（升级版：GSAP 平滑视角 + 快照 + ZIP 报告 + 顶点显示） */
 (function () {
   'use strict';
 
@@ -42,6 +42,10 @@
   }
   function downloadFile(content, filename, mime) {
     var blob = (content instanceof Blob) ? content : new Blob([content], { type: mime });
+    if (typeof window.saveAs === 'function') {
+      window.saveAs(blob, filename);
+      return;
+    }
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url;
@@ -51,6 +55,7 @@
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
   }
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
 
   /* ============================================================
    * 库检查
@@ -106,17 +111,20 @@
   var ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
   scene.add(ambientLight);
 
+  var hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444, 0.45);
+  scene.add(hemiLight);
+
   var keyLight = new THREE.DirectionalLight(0xffffff, 1.1);
   keyLight.position.set(12, 18, 12);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.width = 1024;
   keyLight.shadow.mapSize.height = 1024;
   keyLight.shadow.camera.near = 0.5;
-  keyLight.shadow.camera.far = 100;
-  keyLight.shadow.camera.left = -20;
-  keyLight.shadow.camera.right = 20;
-  keyLight.shadow.camera.top = 20;
-  keyLight.shadow.camera.bottom = -20;
+  keyLight.shadow.camera.far = 120;
+  keyLight.shadow.camera.left = -24;
+  keyLight.shadow.camera.right = 24;
+  keyLight.shadow.camera.top = 24;
+  keyLight.shadow.camera.bottom = -24;
   scene.add(keyLight);
 
   var fillLight = new THREE.DirectionalLight(0xbcd4ff, 0.55);
@@ -147,18 +155,25 @@
   boxHelper.visible = false;
   scene.add(boxHelper);
 
-  /* 根容器：承载模型 */
+  /* 根容器 */
   var modelRoot = new THREE.Group();
   scene.add(modelRoot);
 
-  /* 模型源数据状态 */
+  /* ============================================================
+   * 状态
+   * ============================================================ */
   var state = {
     demo: 'knot',
     modelName: '环面结（内置示例）',
     fileType: 'demo',
-    mode: 'solid',           // solid | wireframe | solid-wire | normal
+    currentModelObj: null,
+    rawFile: null,
+    mode: 'solid',
     autoRotate: true,
     rotateSpeed: 1.0,
+    camDuration: 0.9,
+    showVertices: false,
+    normalizeModel: true,
     doubleSide: false,
     shadows: true,
     showGrid: true,
@@ -186,14 +201,80 @@
     // 统计
     vertices: 0,
     triangles: 0,
+    hasUV: false,
+    hasNormals: false,
+    hasVertexColors: false,
     bboxSize: { x: 0, y: 0, z: 0 },
-    // 原始几何缓存（用于翻转法线还原/应用）
     meshes: [],
     rawGeometries: []
   };
 
+  /* 相机飞行补间状态 */
+  var camAnimating = false;
+
+  /* 打断相机动画：用户拖拽/滚轮接管 */
+  function cancelCameraAnimation() {
+    if (!camAnimating) return;
+    if (window.gsap) {
+      try {
+        window.gsap.killTweensOf(camera.position);
+        window.gsap.killTweensOf(controls.target);
+      } catch (e) {}
+    }
+    camAnimating = false;
+    controls.enabled = true;
+  }
+  renderer.domElement.addEventListener('pointerdown', cancelCameraAnimation);
+  renderer.domElement.addEventListener('wheel', cancelCameraAnimation, { passive: true });
+
+  function flyCamera(toPos, toTarget, duration) {
+    if (duration == null) duration = state.camDuration;
+    if (!(duration > 0.05)) duration = 0.05;
+
+    if (window.gsap && typeof window.gsap.to === 'function') {
+      try {
+        window.gsap.killTweensOf(camera.position);
+        window.gsap.killTweensOf(controls.target);
+      } catch (e) {}
+      camAnimating = true;
+      controls.enabled = false;
+      var done = 0;
+      function finish() {
+        done++;
+        if (done >= 2) {
+          camAnimating = false;
+          controls.enabled = true;
+          controls.update();
+        }
+      }
+      window.gsap.to(camera.position, {
+        x: toPos.x,
+        y: toPos.y,
+        z: toPos.z,
+        duration: duration,
+        ease: 'power2.inOut',
+        onUpdate: function () {
+          if (camAnimating) controls.update();
+        },
+        onComplete: finish
+      });
+      window.gsap.to(controls.target, {
+        x: toTarget.x,
+        y: toTarget.y,
+        z: toTarget.z,
+        duration: duration,
+        ease: 'power2.inOut',
+        onComplete: finish
+      });
+    } else {
+      camera.position.copy(toPos);
+      controls.target.copy(toTarget);
+      controls.update();
+    }
+  }
+
   /* ============================================================
-   * 渐变背景纹理
+   * 渐变背景
    * ============================================================ */
   function makeGradientBackground(topHex, bottomHex) {
     var c = document.createElement('canvas');
@@ -211,7 +292,7 @@
   }
 
   /* ============================================================
-   * 程序化演示模型
+   * 清理模型与覆盖物
    * ============================================================ */
   function disposeObject(obj) {
     obj.traverse(function (o) {
@@ -231,8 +312,129 @@
     }
     state.meshes = [];
     state.rawGeometries = [];
+    state.currentModelObj = null;
+    state.rawFile = null;
   }
 
+  /* 清理线框和顶点叠加 */
+  function clearOverlays() {
+    state.meshes.forEach(function (m) {
+      for (var i = m.children.length - 1; i >= 0; i--) {
+        var ch = m.children[i];
+        if (ch.userData && (ch.userData.__wireframe || ch.userData.__vertexOverlay)) {
+          m.remove(ch);
+          if (ch.geometry) ch.geometry.dispose();
+          if (ch.material) ch.material.dispose();
+        }
+      }
+    });
+  }
+
+  /* ============================================================
+   * 归一化与模型准备（支持自动归一化开关）
+   * ============================================================ */
+  function normalizeAndPrepare(obj) {
+    if (!obj) return;
+
+    // 重置 modelRoot 变换，保证包围盒计算基于模型自身
+    modelRoot.position.set(0, 0, 0);
+    modelRoot.rotation.set(0, 0, 0);
+    modelRoot.scale.set(1, 1, 1);
+    modelRoot.updateMatrixWorld(true);
+
+    // 记录/还原对象原始变换
+    if (!obj.userData.__origState) {
+      obj.userData.__origState = {
+        position: obj.position.clone(),
+        scale: obj.scale.clone(),
+        quaternion: obj.quaternion.clone()
+      };
+    } else {
+      obj.position.copy(obj.userData.__origState.position);
+      obj.scale.copy(obj.userData.__origState.scale);
+      obj.quaternion.copy(obj.userData.__origState.quaternion);
+    }
+    obj.updateMatrixWorld(true);
+
+    // 收集网格与基础统计
+    var meshes = [];
+    var vertices = 0, triangles = 0;
+    var hasUV = false, hasNormals = false, hasVertexColors = false;
+
+    obj.traverse(function (o) {
+      if (o.isMesh) {
+        o.castShadow = true;
+        o.receiveShadow = true;
+        meshes.push(o);
+        var g = o.geometry;
+        if (g && g.attributes) {
+          if (g.attributes.position) {
+            var posCount = g.attributes.position.count;
+            vertices += posCount;
+            triangles += g.index ? Math.floor(g.index.count / 3) : Math.floor(posCount / 3);
+          }
+          if (g.attributes.uv) hasUV = true;
+          if (g.attributes.normal) hasNormals = true;
+          if (g.attributes.color) hasVertexColors = true;
+        }
+      }
+    });
+
+    state.meshes = meshes;
+    state.rawGeometries = meshes.map(function (m) { return m.geometry; });
+    state.vertices = vertices;
+    state.triangles = triangles;
+    state.hasUV = hasUV;
+    state.hasNormals = hasNormals;
+    state.hasVertexColors = hasVertexColors;
+
+    // 原始包围盒
+    var box = new THREE.Box3().setFromObject(obj);
+    if (box.isEmpty()) {
+      state.bboxSize = { x: 0, y: 0, z: 0 };
+      return;
+    }
+    var size = new THREE.Vector3();
+    box.getSize(size);
+    var center = new THREE.Vector3();
+    box.getCenter(center);
+    var maxDim = Math.max(size.x, size.y, size.z) || 1;
+
+    // 居中
+    obj.position.sub(center);
+    // 归一化
+    if (state.normalizeModel) {
+      var normScale = 8 / maxDim;
+      obj.scale.multiplyScalar(normScale);
+    }
+
+    obj.updateMatrixWorld(true);
+
+    // 归一化后的包围盒
+    var box2 = new THREE.Box3().setFromObject(obj);
+    var size2 = new THREE.Vector3();
+    box2.getSize(size2);
+    state.bboxSize = {
+      x: size2.x, y: size2.y, z: size2.z
+    };
+
+    var bottomY = box2.min.y;
+    var finalMax = Math.max(size2.x, size2.y, size2.z) || 1;
+
+    // 地面网格与阴影平面位置/缩放自适应
+    gridHelper.position.y = bottomY - 0.02;
+    shadowPlane.position.y = bottomY - 0.02;
+    var gridScale = Math.max(0.05, Math.min(100, finalMax / 8));
+    gridHelper.scale.setScalar(gridScale);
+    shadowPlane.scale.setScalar(gridScale);
+
+    // 轴辅助线按尺寸缩放
+    axesHelper.scale.setScalar(Math.max(0.2, finalMax / 12));
+  }
+
+  /* ============================================================
+   * 程序化演示模型
+   * ============================================================ */
   function buildDemoModel(type) {
     clearModel();
     state.demo = type;
@@ -241,18 +443,13 @@
     var group = new THREE.Group();
 
     if (type === 'knot') {
-      var geo = new THREE.TorusKnotGeometry(3.2, 0.95, 160, 24, 2, 3);
-      var mesh = new THREE.Mesh(geo);
-      group.add(mesh);
+      group.add(new THREE.Mesh(new THREE.TorusKnotGeometry(3.2, 0.95, 160, 24, 2, 3)));
       state.modelName = '环面结（TorusKnot）';
       state.fileType = 'demo';
     } else if (type === 'gear') {
-      // 齿轮环：中心圆环 + 16 个齿
-      var ringGeo = new THREE.TorusGeometry(2.6, 0.5, 20, 64);
-      var ringMesh = new THREE.Mesh(ringGeo);
+      var ringMesh = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.5, 20, 64));
       ringMesh.rotation.x = Math.PI / 2;
       group.add(ringMesh);
-
       var toothGeo = new THREE.BoxGeometry(0.55, 0.9, 1.2);
       for (var i = 0; i < 16; i++) {
         var a = (i / 16) * Math.PI * 2;
@@ -261,16 +458,12 @@
         tooth.rotation.y = -a;
         group.add(tooth);
       }
-      var coreGeo = new THREE.CylinderGeometry(0.9, 0.9, 1.4, 32);
-      var coreMesh = new THREE.Mesh(coreGeo);
-      group.add(coreMesh);
+      group.add(new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 1.4, 32)));
       group.rotation.x = 0.25;
       state.modelName = '齿轮环（程序化）';
       state.fileType = 'demo';
     } else if (type === 'icosa') {
-      var geo2 = new THREE.IcosahedronGeometry(3.2, 1);
-      var m2 = new THREE.Mesh(geo2);
-      group.add(m2);
+      group.add(new THREE.Mesh(new THREE.IcosahedronGeometry(3.2, 1)));
       state.modelName = '二十面体细分（Icosahedron）';
       state.fileType = 'demo';
     } else if (type === 'cubes') {
@@ -290,9 +483,8 @@
       var sphGeo = new THREE.SphereGeometry(1.1, 24, 18);
       for (var k = 0; k < 13; k++) {
         var s = new THREE.Mesh(sphGeo.clone());
-        if (k === 0) {
-          s.scale.setScalar(1.8);
-        } else {
+        if (k === 0) s.scale.setScalar(1.8);
+        else {
           var ang = ((k - 1) / 12) * Math.PI * 2;
           var rad = 3.3;
           s.position.set(Math.cos(ang) * rad, Math.sin(ang * 2) * 0.7, Math.sin(ang) * rad);
@@ -308,117 +500,40 @@
       for (var p = 0; p < pos.count; p++) {
         var px = pos.getX(p);
         var pz = pos.getZ(p);
-        var py = Math.sin(px * 1.1) * Math.cos(pz * 1.1) * 0.9;
-        pos.setY(p, py);
+        pos.setY(p, Math.sin(px * 1.1) * Math.cos(pz * 1.1) * 0.9);
       }
       waveGeo.computeVertexNormals();
-      var wm = new THREE.Mesh(waveGeo);
-      group.add(wm);
+      group.add(new THREE.Mesh(waveGeo));
       state.modelName = '正弦波浪曲面';
       state.fileType = 'demo';
     }
 
     modelRoot.add(group);
+    state.currentModelObj = group;
     normalizeAndPrepare(group);
     syncUIFromState();
     applyAllSettings();
-    frameCamera();
+    frameCamera(false);
     updateStatsAndInfo();
     pushHistory();
+    $('mdl-overlay-hint').classList.add('hidden');
     toast('已载入：' + state.modelName);
   }
 
   /* ============================================================
-   * 归一化导入的模型
+   * 应用材质 / 显示模式 / 线框 / 顶点
    * ============================================================ */
-  function normalizeAndPrepare(obj) {
-    // 收集网格
-    var meshes = [];
-    obj.traverse(function (o) {
-      if (o.isMesh) {
-        o.castShadow = true;
-        o.receiveShadow = true;
-        meshes.push(o);
-      }
-    });
-
-    state.meshes = meshes;
-    state.rawGeometries = meshes.map(function (m) {
-      return m.geometry;
-    });
-
-    // 计算原始包围盒，把模型居中并归一化到合适大小
-    var box = new THREE.Box3().setFromObject(obj);
-    var size = new THREE.Vector3();
-    box.getSize(size);
-    var center = new THREE.Vector3();
-    box.getCenter(center);
-
-    var maxDim = Math.max(size.x, size.y, size.z) || 1;
-    var targetDim = 8; // 归一到最大边约 8 单位
-    var normScale = targetDim / maxDim;
-
-    obj.position.sub(center);
-    obj.scale.multiplyScalar(normScale);
-    obj.updateMatrixWorld(true);
-
-    // 重新计算归一化后的包围盒
-    var box2 = new THREE.Box3().setFromObject(obj);
-    var size2 = new THREE.Vector3();
-    box2.getSize(size2);
-    state.bboxSize = { x: size2.x, y: size2.y, z: size2.z };
-
-    // 将地面网格/阴影放到模型最低点
-    var bottomY = box2.min.y;
-    gridHelper.position.y = bottomY - 0.02;
-    shadowPlane.position.y = bottomY - 0.02;
-
-    // 重置 modelRoot 变换
-    modelRoot.scale.set(1, 1, 1);
-    modelRoot.position.set(0, 0, 0);
-    modelRoot.rotation.set(0, 0, 0);
-
-    // 统计顶点和三角形
-    var vertices = 0, triangles = 0;
-    meshes.forEach(function (m) {
-      var g = m.geometry;
-      if (!g || !g.attributes || !g.attributes.position) return;
-      var posCount = g.attributes.position.count;
-      vertices += posCount;
-      if (g.index) {
-        triangles += Math.floor(g.index.count / 3);
-      } else {
-        triangles += Math.floor(posCount / 3);
-      }
-    });
-    state.vertices = vertices;
-    state.triangles = triangles;
-  }
-
-  /* ============================================================
-   * 应用材质 / 显示模式 / 线框
-   * ============================================================ */
-  function clearWireframes() {
-    state.meshes.forEach(function (m) {
-      for (var i = m.children.length - 1; i >= 0; i--) {
-        var ch = m.children[i];
-        if (ch.userData && ch.userData.__wireframe) {
-          m.remove(ch);
-          if (ch.geometry) ch.geometry.dispose();
-          if (ch.material) ch.material.dispose();
-        }
-      }
-    });
-  }
-
   function applyMaterials() {
-    clearWireframes();
+    clearOverlays();
     var colorObj = new THREE.Color(state.color);
     var emissiveObj = new THREE.Color(state.emissive);
     var wireColorObj = new THREE.Color(state.wireColor);
     var side = state.doubleSide ? THREE.DoubleSide : THREE.FrontSide;
 
-    state.meshes.forEach(function (m, idx) {
+    var finalMax = Math.max(state.bboxSize.x, state.bboxSize.y, state.bboxSize.z) || 4;
+    var vertexPointSize = Math.max(0.02, finalMax / 160);
+
+    state.meshes.forEach(function (m) {
       var mat;
       if (state.mode === 'wireframe') {
         mat = new THREE.MeshBasicMaterial({
@@ -448,20 +563,31 @@
       }
       m.material = mat;
 
-      // 实体 + 线框 叠加
-      if (state.mode === 'solid-wire') {
-        var g = m.geometry;
-        if (g) {
-          var wGeo = new THREE.WireframeGeometry(g);
-          var wMat = new THREE.LineBasicMaterial({
-            color: wireColorObj,
-            transparent: true,
-            opacity: state.wireOpacity
-          });
-          var lines = new THREE.LineSegments(wGeo, wMat);
-          lines.userData.__wireframe = true;
-          m.add(lines);
-        }
+      // 实体+线框叠加
+      if (state.mode === 'solid-wire' && m.geometry) {
+        var wGeo = new THREE.WireframeGeometry(m.geometry);
+        var wMat = new THREE.LineBasicMaterial({
+          color: wireColorObj,
+          transparent: true,
+          opacity: state.wireOpacity
+        });
+        var lines = new THREE.LineSegments(wGeo, wMat);
+        lines.userData.__wireframe = true;
+        m.add(lines);
+      }
+
+      // 显示顶点位置
+      if (state.showVertices && m.geometry) {
+        var pMat = new THREE.PointsMaterial({
+          color: 0xff6b35,
+          size: vertexPointSize,
+          sizeAttenuation: true,
+          transparent: true,
+          opacity: 0.95
+        });
+        var pts = new THREE.Points(m.geometry, pMat);
+        pts.userData.__vertexOverlay = true;
+        m.add(pts);
       }
     });
 
@@ -473,24 +599,22 @@
    * 灯光与背景
    * ============================================================ */
   function applyLightsAndBackground() {
-    // 预设灯光
     var presets = {
-      studio: { amb: 0.65, key: 1.1, fill: 0.55, keyCol: 0xffffff, fillCol: 0xbcd4ff, ambCol: 0xffffff },
-      neon:   { amb: 0.28, key: 1.35, fill: 0.9, keyCol: 0x38bdf8, fillCol: 0xf472b6, ambCol: 0x4c1d95 },
-      warm:   { amb: 0.58, key: 1.25, fill: 0.45, keyCol: 0xffd7a1, fillCol: 0xff9f68, ambCol: 0xfff1e0 },
-      cool:   { amb: 0.6, key: 1.15, fill: 0.55, keyCol: 0xdbeafe, fillCol: 0x60a5fa, ambCol: 0xe0f2fe },
-      flat:   { amb: 1.0, key: 0.08, fill: 0.05, keyCol: 0xffffff, fillCol: 0xffffff, ambCol: 0xffffff }
+      studio: { amb: 0.65, key: 1.1, fill: 0.55, keyCol: 0xffffff, fillCol: 0xbcd4ff, ambCol: 0xffffff, hemi: 0.45 },
+      neon:   { amb: 0.28, key: 1.35, fill: 0.9, keyCol: 0x38bdf8, fillCol: 0xf472b6, ambCol: 0x4c1d95, hemi: 0.25 },
+      warm:   { amb: 0.58, key: 1.25, fill: 0.45, keyCol: 0xffd7a1, fillCol: 0xff9f68, ambCol: 0xfff1e0, hemi: 0.4 },
+      cool:   { amb: 0.6, key: 1.15, fill: 0.55, keyCol: 0xdbeafe, fillCol: 0x60a5fa, ambCol: 0xe0f2fe, hemi: 0.45 },
+      flat:   { amb: 1.0, key: 0.08, fill: 0.05, keyCol: 0xffffff, fillCol: 0xffffff, ambCol: 0xffffff, hemi: 0.2 }
     };
     var lp = presets[state.lightPreset] || presets.studio;
-    // 如果用户手动拖动过滑块，使用 state.ambient/keyLight/fillLight（在预设切换时已写入 state）
     ambientLight.intensity = state.ambient;
     ambientLight.color.setHex(lp.ambCol);
     keyLight.intensity = state.keyLight;
     keyLight.color.setHex(lp.keyCol);
     fillLight.intensity = state.fillLight;
     fillLight.color.setHex(lp.fillCol);
+    hemiLight.intensity = lp.hemi;
 
-    // 背景
     if (state.bgPreset === 'space') {
       scene.background = new THREE.Color(0x060913);
     } else if (state.bgPreset === 'gradientBlue') {
@@ -511,13 +635,8 @@
   function applyTransform() {
     modelRoot.scale.setScalar(state.scale);
     modelRoot.position.y = state.yOffset;
-    modelRoot.rotation.set(
-      state.rotX * DEG,
-      state.rotY * DEG,
-      state.rotZ * DEG
-    );
+    modelRoot.rotation.set(state.rotX * DEG, state.rotY * DEG, state.rotZ * DEG);
 
-    // 辅助线显示
     gridHelper.visible = state.showGrid;
     axesHelper.visible = state.showAxes;
     boxHelper.visible = state.showBBox;
@@ -543,7 +662,6 @@
     state.meshes.forEach(function (m, idx) {
       var g = state.rawGeometries[idx] || m.geometry;
       if (!g) return;
-      // 复制一份再处理，避免破坏原始结构或多次翻转出错
       var clone = g.clone();
       if (clone.index) {
         var idxArr = clone.index.array;
@@ -558,7 +676,6 @@
         var norm = clone.attributes.normal;
         var uv = clone.attributes.uv;
         for (var j = 0; j < pos.count; j += 3) {
-          // 交换顶点 1 和 2
           var x1 = pos.getX(j + 1), y1 = pos.getY(j + 1), z1 = pos.getZ(j + 1);
           var x2 = pos.getX(j + 2), y2 = pos.getY(j + 2), z2 = pos.getZ(j + 2);
           pos.setXYZ(j + 1, x2, y2, z2);
@@ -580,7 +697,6 @@
         if (norm) norm.needsUpdate = true;
         if (uv) uv.needsUpdate = true;
       }
-      // 反转法线方向
       if (clone.attributes && clone.attributes.normal) {
         var nAttr = clone.attributes.normal;
         for (var k = 0; k < nAttr.count; k++) {
@@ -597,31 +713,50 @@
   /* ============================================================
    * 相机视角控制
    * ============================================================ */
-  function frameCamera() {
+  function getModelCenterAndSize() {
     var box = new THREE.Box3().setFromObject(modelRoot);
     var size = new THREE.Vector3();
     box.getSize(size);
     var center = new THREE.Vector3();
     box.getCenter(center);
-    var maxDim = Math.max(size.x, size.y, size.z, 1);
-    var dist = maxDim / (2 * Math.tan((camera.fov * DEG) / 2)) * 1.7;
+    var maxDim = Math.max(size.x, size.y, size.z, 0.001);
+    return { center: center, maxDim: maxDim };
+  }
 
-    controls.target.copy(center);
-    camera.position.set(center.x + dist * 0.72, center.y + dist * 0.55, center.z + dist * 0.78);
-    camera.near = Math.max(0.01, dist / 500);
-    camera.far = Math.max(1000, dist * 20);
+  function frameCamera(smooth) {
+    if (!state.meshes.length) return;
+    var info = getModelCenterAndSize();
+    var center = info.center;
+    var maxDim = info.maxDim;
+
+    var dist = maxDim / (2 * Math.tan((camera.fov * DEG) / 2)) * 1.55;
+    var pos = new THREE.Vector3(
+      center.x + dist * 0.72,
+      center.y + dist * 0.55,
+      center.z + dist * 0.78
+    );
+
+    // 动态调整相机近远裁剪面与控制器距离限制，兼容任意尺寸模型
+    camera.near = Math.max(0.005, dist / 1000);
+    camera.far = Math.max(5000, dist * 40);
     camera.updateProjectionMatrix();
-    controls.update();
+    controls.minDistance = Math.max(0.01, dist * 0.02);
+    controls.maxDistance = Math.max(dist * 20, 10);
+
+    if (smooth) {
+      flyCamera(pos, center, state.camDuration);
+    } else {
+      camera.position.copy(pos);
+      controls.target.copy(center);
+      controls.update();
+    }
   }
 
   function setCameraView(view) {
     if (!state.meshes.length) return;
-    var box = new THREE.Box3().setFromObject(modelRoot);
-    var size = new THREE.Vector3();
-    box.getSize(size);
-    var center = new THREE.Vector3();
-    box.getCenter(center);
-    var maxDim = Math.max(size.x, size.y, size.z, 1);
+    var info = getModelCenterAndSize();
+    var center = info.center;
+    var maxDim = info.maxDim;
     var dist = maxDim * 1.85;
 
     var dirs = {
@@ -634,16 +769,101 @@
       bottom: new THREE.Vector3(0, -1, 0.001)
     };
     var dir = dirs[view] || dirs.iso;
-    controls.target.copy(center);
-    camera.position.copy(center).addScaledVector(dir, dist);
-    camera.lookAt(center);
-    controls.update();
+    var pos = center.clone().addScaledVector(dir, dist);
+
+    camera.near = Math.max(0.005, dist / 1000);
+    camera.far = Math.max(5000, dist * 40);
+    camera.updateProjectionMatrix();
+    controls.minDistance = Math.max(0.01, dist * 0.02);
+    controls.maxDistance = Math.max(dist * 20, 10);
+
+    flyCamera(pos, center, state.camDuration);
 
     Array.prototype.forEach.call($('mdl-view-grid').children, function (b) {
       b.classList.toggle('active', b.dataset.view === view);
     });
     toast('视角：' + (view === 'reset' ? '等轴恢复' : view));
   }
+
+  /* ============================================================
+   * 视角快照管理
+   * ============================================================ */
+  var SNAP_KEY = 'model_viewer_snapshots_v1';
+  var snapshots = [];
+  try {
+    var ss = JSON.parse(localStorage.getItem(SNAP_KEY) || '[]');
+    if (Array.isArray(ss)) snapshots = ss.slice(0, 16);
+  } catch (e) { snapshots = []; }
+
+  function saveSnapshots() {
+    try { localStorage.setItem(SNAP_KEY, JSON.stringify(snapshots.slice(0, 16))); } catch (e) {}
+  }
+
+  function renderSnapshots() {
+    $('mdl-snap-count').textContent = snapshots.length;
+    var el = $('mdl-snap-list');
+    if (!snapshots.length) {
+      el.innerHTML = '<div class="mdl-snap-empty">暂无视角快照</div>';
+      return;
+    }
+    var html = '';
+    snapshots.forEach(function (s, idx) {
+      html += '<div class="mdl-snap-item" data-idx="' + idx + '" title="点击平滑飞到此视角">' +
+        '<span class="snap-name">📌 ' + escapeHtml(s.name) + '</span>' +
+        '<button class="mdl-snap-del" data-del="' + idx + '" title="删除" type="button">✕</button>' +
+        '</div>';
+    });
+    el.innerHTML = html;
+  }
+
+  $('mdl-snap-save').addEventListener('click', function () {
+    if (!state.meshes.length) { toast('请先加载模型'); return; }
+    var name = $('mdl-snap-name').value.trim() || ('视角 ' + (snapshots.length + 1));
+    snapshots.unshift({
+      name: name,
+      time: Date.now(),
+      pos: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
+      target: { x: controls.target.x, y: controls.target.y, z: controls.target.z }
+    });
+    if (snapshots.length > 16) snapshots.length = 16;
+    saveSnapshots();
+    $('mdl-snap-name').value = '';
+    renderSnapshots();
+    toast('已保存视角快照：' + name);
+  });
+
+  $('mdl-snap-list').addEventListener('click', function (e) {
+    var del = e.target.closest('[data-del]');
+    if (del) {
+      e.stopPropagation();
+      var dIdx = parseInt(del.dataset.del, 10);
+      if (!isNaN(dIdx)) {
+        snapshots.splice(dIdx, 1);
+        saveSnapshots();
+        renderSnapshots();
+        toast('已删除快照');
+      }
+      return;
+    }
+    var item = e.target.closest('.mdl-snap-item');
+    if (!item) return;
+    var idx = parseInt(item.dataset.idx, 10);
+    var s = snapshots[idx];
+    if (!s) return;
+    flyCamera(
+      new THREE.Vector3(s.pos.x, s.pos.y, s.pos.z),
+      new THREE.Vector3(s.target.x, s.target.y, s.target.z),
+      state.camDuration
+    );
+    toast('已飞至快照：' + s.name);
+  });
+
+  $('mdl-snap-clear').addEventListener('click', function () {
+    snapshots = [];
+    saveSnapshots();
+    renderSnapshots();
+    toast('已清空视角快照');
+  });
 
   /* ============================================================
    * 文件导入
@@ -661,12 +881,9 @@
 
     var reader = new FileReader();
 
-    reader.onerror = function () {
-      toast('读取文件失败');
-    };
+    reader.onerror = function () { toast('读取文件失败'); };
 
-    if (ext === 'obj' || (ext === 'gltf' && !file.name.toLowerCase().endsWith('.glb'))) {
-      // OBJ 和 .gltf 文本
+    if (ext === 'obj' || ext === 'gltf') {
       reader.onload = function (ev) {
         try {
           if (ext === 'obj') {
@@ -675,32 +892,35 @@
             var obj = objLoader.parse(String(ev.target.result || ''));
             clearModel();
             modelRoot.add(obj);
+            state.currentModelObj = obj;
             state.modelName = name;
             state.fileType = 'OBJ';
+            state.rawFile = file;
             normalizeAndPrepare(obj);
+            finishLoad();
           } else {
             if (typeof THREE.GLTFLoader === 'undefined') { toast('GLTFLoader 未加载'); return; }
             var gltfLoader = new THREE.GLTFLoader();
             gltfLoader.parse(ev.target.result, '', function (gltf) {
+              var root = gltf.scene || gltf.scenes[0];
               clearModel();
-              modelRoot.add(gltf.scene || gltf.scenes[0]);
+              modelRoot.add(root);
+              state.currentModelObj = root;
               state.modelName = name;
               state.fileType = 'GLTF';
-              normalizeAndPrepare(gltf.scene || gltf.scenes[0]);
+              state.rawFile = file;
+              normalizeAndPrepare(root);
               finishLoad();
             }, function (err) {
               toast('GLTF 解析失败：' + (err && err.message || err));
             });
-            return;
           }
-          finishLoad();
         } catch (err) {
           toast('模型解析失败：' + (err && err.message || err));
         }
       };
       reader.readAsText(file);
     } else {
-      // STL / GLB 二进制 ArrayBuffer
       reader.onload = function (ev) {
         try {
           var buf = ev.target.result;
@@ -712,42 +932,30 @@
             var mesh = new THREE.Mesh(geo);
             clearModel();
             modelRoot.add(mesh);
+            state.currentModelObj = mesh;
             state.modelName = name;
             state.fileType = 'STL';
+            state.rawFile = file;
             normalizeAndPrepare(mesh);
-          } else if (ext === 'glb') {
+            finishLoad();
+          } else {
+            // glb
             if (typeof THREE.GLTFLoader === 'undefined') { toast('GLTFLoader 未加载'); return; }
             var gltfLoader2 = new THREE.GLTFLoader();
             gltfLoader2.parse(buf, '', function (gltf) {
+              var root2 = gltf.scene || gltf.scenes[0];
               clearModel();
-              var root = gltf.scene || gltf.scenes[0];
-              modelRoot.add(root);
+              modelRoot.add(root2);
+              state.currentModelObj = root2;
               state.modelName = name;
               state.fileType = 'GLB';
-              normalizeAndPrepare(root);
+              state.rawFile = file;
+              normalizeAndPrepare(root2);
               finishLoad();
             }, function (err) {
               toast('GLB 解析失败：' + (err && err.message || err));
             });
-            return;
-          } else {
-            // 尝试当 GLTF 文本解析
-            var gltfLoader3 = new THREE.GLTFLoader();
-            var text = new TextDecoder('utf-8').decode(buf);
-            gltfLoader3.parse(text, '', function (gltf) {
-              clearModel();
-              var root2 = gltf.scene || gltf.scenes[0];
-              modelRoot.add(root2);
-              state.modelName = name;
-              state.fileType = 'GLTF';
-              normalizeAndPrepare(root2);
-              finishLoad();
-            }, function (err) {
-              toast('模型解析失败：' + (err && err.message || err));
-            });
-            return;
           }
-          finishLoad();
         } catch (err) {
           toast('模型解析失败：' + (err && err.message || err));
         }
@@ -759,14 +967,13 @@
       state.flippedNormals = false;
       syncUIFromState();
       applyAllSettings();
-      frameCamera();
+      frameCamera(true);
       $('mdl-overlay-hint').classList.add('hidden');
       pushHistory();
       toast('已载入：' + name);
     }
   }
 
-  /* 拖拽与选择 */
   var dropZone = $('mdl-drop-zone');
   var fileInput = $('mdl-file-input');
 
@@ -788,18 +995,13 @@
     });
   });
   dropZone.addEventListener('drop', function (e) {
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      handleFile(e.dataTransfer.files[0]);
-    }
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
   });
 
-  // 整个画布区域也支持拖入
   wrapEl.addEventListener('dragover', function (e) { e.preventDefault(); });
   wrapEl.addEventListener('drop', function (e) {
     e.preventDefault();
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      handleFile(e.dataTransfer.files[0]);
-    }
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
   });
 
   /* ============================================================
@@ -823,7 +1025,10 @@
       { k: '尺寸 X', v: box.x.toFixed(2) },
       { k: '尺寸 Y', v: box.y.toFixed(2) },
       { k: '尺寸 Z', v: box.z.toFixed(2) },
-      { k: '网格对象数', v: state.meshes.length }
+      { k: '网格对象数', v: state.meshes.length },
+      { k: '含法线', v: state.hasNormals ? '是' : '否' },
+      { k: '含 UV', v: state.hasUV ? '是' : '否' },
+      { k: '含顶点色', v: state.hasVertexColors ? '是' : '否' }
     ];
     var html = '<div class="mdl-kv-grid">';
     items.forEach(function (it) {
@@ -844,6 +1049,8 @@
       { k: '灯光预设', v: state.lightPreset },
       { k: '背景预设', v: state.bgPreset },
       { k: '双面渲染', v: state.doubleSide ? '是' : '否' },
+      { k: '显示顶点', v: state.showVertices ? '是' : '否' },
+      { k: '归一化尺寸', v: state.normalizeModel ? '是' : '否' },
       { k: '阴影', v: state.shadows ? '开启' : '关闭' },
       { k: '缩放', v: state.scale.toFixed(2) + '×' },
       { k: '旋转', v: state.rotX + '° / ' + state.rotY + '° / ' + state.rotZ + '°' }
@@ -864,6 +1071,10 @@
     $('mdl-auto-rotate').checked = state.autoRotate;
     $('mdl-rotate-speed').value = state.rotateSpeed;
     $('mdl-rotate-speed-val').textContent = Number(state.rotateSpeed).toFixed(1);
+    $('mdl-cam-duration').value = state.camDuration;
+    $('mdl-cam-duration-val').textContent = Number(state.camDuration).toFixed(1) + 's';
+    $('mdl-vertices').checked = state.showVertices;
+    $('mdl-normalize').checked = state.normalizeModel;
     $('mdl-double-side').checked = state.doubleSide;
     $('mdl-shadows').checked = state.shadows;
     $('mdl-grid').checked = state.showGrid;
@@ -911,6 +1122,9 @@
   function syncStateFromUI() {
     state.autoRotate = $('mdl-auto-rotate').checked;
     state.rotateSpeed = parseFloat($('mdl-rotate-speed').value) || 1;
+    state.camDuration = parseFloat($('mdl-cam-duration').value) || 0.9;
+    state.showVertices = $('mdl-vertices').checked;
+    state.normalizeModel = $('mdl-normalize').checked;
     state.doubleSide = $('mdl-double-side').checked;
     state.shadows = $('mdl-shadows').checked;
     state.showGrid = $('mdl-grid').checked;
@@ -937,9 +1151,9 @@
   }
 
   /* ============================================================
-   * 历史记录
+   * 历史配置
    * ============================================================ */
-  var HISTORY_KEY = 'model_viewer_history_v1';
+  var HISTORY_KEY = 'model_viewer_history_v2';
   var historyData = [];
   try {
     var hs = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
@@ -1019,6 +1233,7 @@
     state.autoRotate = h.autoRotate !== false;
     syncUIFromState();
     applyAllSettings();
+    frameCamera(true);
     toast('已恢复历史配置');
   });
 
@@ -1046,7 +1261,6 @@
     if (transparent) {
       ctx.clearRect(0, 0, out.width, out.height);
     } else {
-      // 用当前场景背景或默认色铺底
       var bgStyle = '#060913';
       if (scene.background && scene.background.isColor) {
         bgStyle = '#' + scene.background.getHexString();
@@ -1070,11 +1284,8 @@
     }, 'image/png');
   });
 
-  $('mdl-download-html').addEventListener('click', function () {
-    if (!state.meshes.length) { toast('请先加载模型'); return; }
-    var canvas = captureCanvas(2, false);
-    var pngUrl = canvas.toDataURL('image/png');
-    var html = '<!doctype html>\n<html lang="zh-CN">\n<head>\n<meta charset="UTF-8">\n' +
+  function buildReportHTML(pngUrl) {
+    return '<!doctype html>\n<html lang="zh-CN">\n<head>\n<meta charset="UTF-8">\n' +
       '<meta name="viewport" content="width=device-width, initial-scale=1">\n' +
       '<title>3D 模型预览报告 - ' + escapeHtml(state.modelName) + '</title>\n' +
       '<style>\n' +
@@ -1100,17 +1311,17 @@
       '<div class="item"><span class="k">灯光预设</span><span class="v">' + escapeHtml(state.lightPreset) + '</span></div>\n' +
       '<div class="item"><span class="k">缩放 / Y偏移</span><span class="v">' + state.scale.toFixed(2) + '× / ' + state.yOffset.toFixed(1) + '</span></div>\n' +
       '</div>\n</div>\n</body>\n</html>';
-    downloadFile(html, 'model-preview-' + Date.now() + '.html', 'text/html;charset=utf-8');
-    toast('已下载独立 HTML 预览报告');
-  });
+  }
 
-  $('mdl-copy-json').addEventListener('click', function () {
-    if (!state.meshes.length) { toast('请先加载模型'); return; }
-    var payload = {
+  function buildInfoObject() {
+    return {
       modelName: state.modelName,
       fileType: state.fileType,
       vertices: state.vertices,
       triangles: state.triangles,
+      hasNormals: state.hasNormals,
+      hasUV: state.hasUV,
+      hasVertexColors: state.hasVertexColors,
       bbox: state.bboxSize,
       render: {
         mode: state.mode,
@@ -1120,7 +1331,9 @@
         opacity: state.opacity,
         wireColor: state.wireColor,
         lightPreset: state.lightPreset,
-        bgPreset: state.bgPreset
+        bgPreset: state.bgPreset,
+        showVertices: state.showVertices,
+        normalizeModel: state.normalizeModel
       },
       transform: {
         scale: state.scale,
@@ -1130,7 +1343,63 @@
         rotZ: state.rotZ
       }
     };
-    copyText(JSON.stringify(payload, null, 2));
+  }
+
+  $('mdl-download-html').addEventListener('click', function () {
+    if (!state.meshes.length) { toast('请先加载模型'); return; }
+    var canvas = captureCanvas(2, false);
+    var pngUrl = canvas.toDataURL('image/png');
+    var html = buildReportHTML(pngUrl);
+    downloadFile(html, 'model-preview-' + Date.now() + '.html', 'text/html;charset=utf-8');
+    toast('已下载独立 HTML 预览报告');
+  });
+
+  $('mdl-download-zip').addEventListener('click', function () {
+    if (!state.meshes.length) { toast('请先加载模型'); return; }
+    if (typeof window.JSZip === 'undefined') {
+      toast('jszip.min.js 未加载，无法打包 ZIP');
+      return;
+    }
+    var btn = this;
+    if (btn.disabled) return;
+    btn.disabled = true;
+    var oldText = btn.textContent;
+    btn.textContent = '正在打包...';
+
+    try {
+      var zip = new window.JSZip();
+      var canvas = captureCanvas(2, false);
+      var pngUrl = canvas.toDataURL('image/png');
+      var base64 = pngUrl.split(',')[1];
+
+      zip.file('preview.png', base64, { base64: true });
+      zip.file('report.html', buildReportHTML(pngUrl));
+      zip.file('info.json', JSON.stringify(buildInfoObject(), null, 2));
+
+      if (state.rawFile) {
+        zip.file(state.rawFile.name || ('model.' + state.fileType.toLowerCase()), state.rawFile);
+      }
+
+      zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }).then(function (blob) {
+        btn.disabled = false;
+        btn.textContent = oldText;
+        downloadFile(blob, 'model-viewer-report-' + Date.now() + '.zip', 'application/zip');
+        toast('已下载 ZIP 报告包' + (state.rawFile ? '（含原模型）' : ''));
+      }).catch(function (err) {
+        btn.disabled = false;
+        btn.textContent = oldText;
+        toast('ZIP 打包失败：' + (err.message || err));
+      });
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = oldText;
+      toast('ZIP 打包失败：' + (err.message || err));
+    }
+  });
+
+  $('mdl-copy-json').addEventListener('click', function () {
+    if (!state.meshes.length) { toast('请先加载模型'); return; }
+    copyText(JSON.stringify(buildInfoObject(), null, 2));
   });
 
   /* ============================================================
@@ -1140,7 +1409,6 @@
     var btn = e.target.closest('.mdl-tab');
     if (!btn) return;
     buildDemoModel(btn.dataset.demo);
-    $('mdl-overlay-hint').classList.add('hidden');
   });
 
   $('mdl-mode-grid').addEventListener('click', function (e) {
@@ -1156,17 +1424,29 @@
   $('mdl-view-grid').addEventListener('click', function (e) {
     var btn = e.target.closest('.mdl-view');
     if (!btn) return;
-    if (btn.dataset.view === 'reset') {
-      setCameraView('iso');
-    } else {
-      setCameraView(btn.dataset.view);
+    if (btn.dataset.view === 'reset') frameCamera(true);
+    else setCameraView(btn.dataset.view);
+  });
+
+  $('mdl-normalize').addEventListener('change', function () {
+    state.normalizeModel = this.checked;
+    if (state.currentModelObj) {
+      normalizeAndPrepare(state.currentModelObj);
+      applyAllSettings();
+      frameCamera(true);
+      pushHistory();
+      toast('已重新计算模型尺寸与居中');
     }
   });
 
-  // 参数控件
+  $('mdl-cam-duration').addEventListener('input', function () {
+    state.camDuration = parseFloat(this.value) || 0.9;
+    $('mdl-cam-duration-val').textContent = state.camDuration.toFixed(1) + 's';
+  });
+
   var bindIds = [
     'mdl-auto-rotate', 'mdl-rotate-speed',
-    'mdl-double-side', 'mdl-shadows', 'mdl-grid', 'mdl-axes', 'mdl-bbox',
+    'mdl-vertices', 'mdl-double-side', 'mdl-shadows', 'mdl-grid', 'mdl-axes', 'mdl-bbox',
     'mdl-color', 'mdl-metalness', 'mdl-roughness', 'mdl-opacity',
     'mdl-emissive', 'mdl-wire-color', 'mdl-wire-opacity',
     'mdl-light-preset', 'mdl-bg-preset', 'mdl-bg-color',
@@ -1174,7 +1454,6 @@
     'mdl-scale', 'mdl-y-offset', 'mdl-rot-x', 'mdl-rot-y', 'mdl-rot-z'
   ];
 
-  // 灯光预设应用
   $('mdl-light-preset').addEventListener('change', function () {
     var presets = {
       studio: { amb: 0.65, key: 1.1, fill: 0.55 },
@@ -1203,7 +1482,6 @@
     if (!el) return;
     el.addEventListener('input', function () {
       syncStateFromUI();
-      // 更新数值显示
       var valMap = {
         'mdl-rotate-speed': ['mdl-rotate-speed-val', 1],
         'mdl-metalness': ['mdl-metalness-val', 2],
@@ -1223,11 +1501,8 @@
         var labelEl = $(valMap[id][0]);
         if (labelEl) {
           var v = parseFloat(this.value);
-          if (id === 'mdl-rot-x' || id === 'mdl-rot-y' || id === 'mdl-rot-z') {
-            labelEl.textContent = v + '°';
-          } else {
-            labelEl.textContent = v.toFixed(valMap[id][1]);
-          }
+          if (id.indexOf('rot-') !== -1) labelEl.textContent = v + '°';
+          else labelEl.textContent = v.toFixed(valMap[id][1]);
         }
       }
       applyAllSettings();
@@ -1263,7 +1538,7 @@
     state.rotZ = 0;
     syncUIFromState();
     applyTransform();
-    frameCamera();
+    frameCamera(true);
     toast('已重置变换');
   });
 
@@ -1284,7 +1559,6 @@
 
     controls.update();
 
-    // 若包围盒显示，持续更新
     if (state.showBBox && state.meshes.length) {
       boxHelper.setFromObject(modelRoot);
     }
@@ -1301,7 +1575,6 @@
     }
   }
 
-  /* 窗口尺寸变化 */
   function onResize() {
     var w = wrapEl.clientWidth;
     var h = wrapEl.clientHeight;
@@ -1321,7 +1594,7 @@
       $('mdl-auto-rotate').checked = state.autoRotate;
       toast('自动旋转：' + (state.autoRotate ? '开启' : '关闭'));
     } else if (e.key === 'r' || e.key === 'R') {
-      frameCamera();
+      frameCamera(true);
       toast('已重置视角');
     } else if (e.key === 'w' || e.key === 'W') {
       var modes = ['solid', 'wireframe', 'solid-wire', 'normal'];
@@ -1331,9 +1604,19 @@
       applyMaterials();
       updateExtraInfo();
       toast('渲染模式：' + state.mode);
+    } else if (e.key === 'v' || e.key === 'V') {
+      state.showVertices = !state.showVertices;
+      $('mdl-vertices').checked = state.showVertices;
+      applyMaterials();
+      updateExtraInfo();
+      toast('顶点显示：' + (state.showVertices ? '开启' : '关闭'));
     } else if (e.key === 's' || e.key === 'S') {
       e.preventDefault();
       $('mdl-download-png').click();
+    } else if (e.key >= '1' && e.key <= '7') {
+      var views = ['iso', 'front', 'back', 'left', 'right', 'top', 'bottom'];
+      var v = views[parseInt(e.key, 10) - 1];
+      if (v) setCameraView(v);
     }
   });
 
@@ -1342,6 +1625,7 @@
    * ============================================================ */
   syncUIFromState();
   renderHistory();
+  renderSnapshots();
   buildDemoModel('knot');
   animate();
 })();

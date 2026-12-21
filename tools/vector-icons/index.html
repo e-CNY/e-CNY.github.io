@@ -24,25 +24,25 @@
 
   <aside class="vi-panel">
     <h1 class="vi-title">🎯 矢量图标浏览器</h1>
-    <p class="vi-sub">Font Awesome Free · 搜索 / 调色 / 导出</p>
+    <p class="vi-sub">Lucide 1500+ 矢量图标 · SVG ZIP · 卡片 PNG</p>
 
     <!-- 搜索 -->
     <div class="vi-section">
       <input type="search" id="vi-search" class="vi-search" placeholder="搜索图标名… (按 / 聚焦)" autocomplete="off">
     </div>
 
-    <!-- 风格 -->
+    <!-- 描边粗细 -->
     <div class="vi-section">
-      <div class="vi-label">风格</div>
-      <div class="vi-style-grid" id="vi-style-grid">
-        <button class="vi-style active" data-style="all">全部</button>
-        <button class="vi-style" data-style="fas">实心 Solid</button>
-        <button class="vi-style" data-style="far">常规 Regular</button>
-        <button class="vi-style" data-style="fab">品牌 Brands</button>
+      <div class="vi-label">描边粗细</div>
+      <div class="vi-style-grid" id="vi-stroke-grid">
+        <button class="vi-style" data-stroke="1">极细 1</button>
+        <button class="vi-style" data-stroke="1.5">细线 1.5</button>
+        <button class="vi-style active" data-stroke="2">标准 2</button>
+        <button class="vi-style" data-stroke="2.8">粗线 2.8</button>
       </div>
     </div>
 
-    <!-- 首字母 -->
+    <!-- 首字母筛选 -->
     <details class="vi-section">
       <summary>首字母筛选</summary>
       <div class="vi-letter-grid" id="vi-letter-grid"></div>
@@ -53,7 +53,7 @@
       <summary>🎨 样式设置</summary>
       <div class="vi-param-row">
         <span class="vi-param-name">大小</span>
-        <input type="range" id="vi-size" min="16" max="128" value="48" step="2">
+        <input type="range" id="vi-size" min="16" max="160" value="48" step="2">
         <span class="vi-param-val" id="vi-size-val">48px</span>
       </div>
       <div class="vi-param-row">
@@ -62,18 +62,43 @@
         <input type="text" id="vi-color-text" class="vi-color-text" value="#3d3226" maxlength="9">
       </div>
       <div class="vi-param-row">
+        <span class="vi-param-name">填充</span>
+        <select id="vi-fill-mode" class="vi-select">
+          <option value="none" selected>仅描边（默认）</option>
+          <option value="current">同色填充</option>
+          <option value="semi">半透明填充</option>
+        </select>
+      </div>
+      <div class="vi-param-row">
+        <span class="vi-param-name">线帽</span>
+        <select id="vi-linecap" class="vi-select">
+          <option value="round" selected>圆头 round</option>
+          <option value="butt">平头 butt</option>
+          <option value="square">方头 square</option>
+        </select>
+      </div>
+      <div class="vi-param-row">
+        <span class="vi-param-name">旋转</span>
+        <input type="range" id="vi-rotate" min="0" max="360" value="0" step="15">
+        <span class="vi-param-val" id="vi-rotate-val">0°</span>
+      </div>
+      <div class="vi-checks">
+        <label class="vi-check"><input type="checkbox" id="vi-flip-x"> 水平翻转</label>
+        <label class="vi-check"><input type="checkbox" id="vi-flip-y"> 垂直翻转</label>
+      </div>
+      <div class="vi-param-row">
         <span class="vi-param-name">背景</span>
         <input type="color" id="vi-bg" value="#ffffff">
         <label class="vi-check-inline"><input type="checkbox" id="vi-bg-enable"> 启用</label>
       </div>
       <div class="vi-param-row">
         <span class="vi-param-name">圆角</span>
-        <input type="range" id="vi-radius" min="0" max="32" value="8" step="1">
+        <input type="range" id="vi-radius" min="0" max="40" value="8" step="1">
         <span class="vi-param-val" id="vi-radius-val">8</span>
       </div>
       <div class="vi-param-row">
         <span class="vi-param-name">内边距</span>
-        <input type="range" id="vi-padding" min="0" max="32" value="8" step="1">
+        <input type="range" id="vi-padding" min="0" max="40" value="8" step="1">
         <span class="vi-param-val" id="vi-padding-val">8</span>
       </div>
       <div class="vi-param-row">
@@ -88,38 +113,88 @@
     </details>
 
     <!-- 收藏 / 最近 -->
-    <details class="vi-section">
+    <details class="vi-section" open>
       <summary>⭐ 收藏与最近</summary>
       <div class="vi-btn-row">
-        <button id="vi-fav-only" class="vi-btn ghost">只看收藏</button>
-        <button id="vi-recent-only" class="vi-btn ghost">最近使用</button>
+        <button id="vi-fav-only" class="vi-btn ghost" type="button">只看收藏</button>
+        <button id="vi-recent-only" class="vi-btn ghost" type="button">最近使用</button>
       </div>
       <div class="vi-btn-row">
-        <button id="vi-clear-fav" class="vi-btn ghost">清空收藏</button>
-        <button id="vi-clear-recent" class="vi-btn ghost">清空最近</button>
+        <button id="vi-clear-fav" class="vi-btn ghost" type="button">清空收藏</button>
+        <button id="vi-clear-recent" class="vi-btn ghost" type="button">清空最近</button>
       </div>
     </details>
 
-    <!-- 操作 -->
+    <!-- 单图标操作 -->
     <div class="vi-btn-row">
-      <button id="vi-copy-class" class="vi-btn">📋 复制类名</button>
-      <button id="vi-copy-svg" class="vi-btn primary">📋 复制 SVG</button>
+      <button id="vi-copy-class" class="vi-btn" type="button">📋 复制 HTML</button>
+      <button id="vi-copy-svg" class="vi-btn primary" type="button">📋 复制 SVG</button>
     </div>
     <div class="vi-btn-row">
-      <button id="vi-download-svg" class="vi-btn">⬇️ SVG</button>
-      <button id="vi-download-png" class="vi-btn">⬇️ PNG</button>
+      <button id="vi-download-svg" class="vi-btn" type="button">⬇️ SVG</button>
+      <button id="vi-download-png" class="vi-btn" type="button">⬇️ 纯图标 PNG</button>
     </div>
     <div class="vi-btn-row">
-      <button id="vi-batch-class" class="vi-btn ghost">批量复制类名</button>
-      <button id="vi-batch-svg" class="vi-btn ghost">批量复制SVG</button>
+      <button id="vi-copy-jsx" class="vi-btn ghost" type="button">⚛️ 复制 JSX</button>
+      <button id="vi-copy-vue" class="vi-btn ghost" type="button">🟢 复制 Vue</button>
     </div>
+
+    <!-- 卡片导出设置 -->
+    <details class="vi-section" open>
+      <summary>🖼️ 图标卡片导出</summary>
+      <div class="vi-form-row">
+        <label>卡片背景</label>
+        <select id="vi-card-bg" class="vi-select">
+          <option value="ocean" selected>深海蓝渐变</option>
+          <option value="warm">暖阳橙渐变</option>
+          <option value="dark">暗夜星空</option>
+          <option value="paper">米白纸张</option>
+          <option value="green">翡翠绿渐变</option>
+          <option value="purple">暗夜紫渐变</option>
+        </select>
+      </div>
+      <div class="vi-form-row-2">
+        <div>
+          <label>卡片文字色</label>
+          <input type="color" id="vi-card-text-color" value="#ffffff">
+        </div>
+        <div>
+          <label>图标颜色</label>
+          <input type="color" id="vi-card-icon-color" value="#ffffff">
+        </div>
+      </div>
+      <div class="vi-form-row">
+        <label>卡片标题（可选）</label>
+        <input type="text" id="vi-card-title" class="vi-input" placeholder="例如：UI 图标 / 网站设计">
+      </div>
+      <div class="vi-btn-row">
+        <button id="vi-preview-card" class="vi-btn" type="button">👁️ 预览卡片</button>
+        <button id="vi-download-card" class="vi-btn primary" type="button">🖼️ 卡片 PNG</button>
+      </div>
+    </details>
+
+    <!-- 批量操作 -->
+    <details class="vi-section" open>
+      <summary>📦 批量导出</summary>
+      <div class="vi-btn-row">
+        <button id="vi-batch-class" class="vi-btn ghost" type="button">批量复制 HTML</button>
+        <button id="vi-batch-svg" class="vi-btn ghost" type="button">批量复制 SVG</button>
+      </div>
+      <div class="vi-btn-row">
+        <button id="vi-download-zip" class="vi-btn primary" type="button">🗜️ 导出 SVG ZIP</button>
+      </div>
+      <div class="vi-btn-row">
+        <button id="vi-download-txt-list" class="vi-btn ghost" type="button">⬇️ 名称 TXT</button>
+        <button id="vi-download-json-list" class="vi-btn ghost" type="button">⬇️ 清单 JSON</button>
+      </div>
+    </details>
 
     <div class="vi-stats" id="vi-stats">正在加载图标…</div>
   </aside>
 
   <section class="vi-main">
 
-    <!-- 预览条 -->
+    <!-- 顶部预览条 -->
     <div class="vi-preview-bar" id="vi-preview-bar">
       <div class="vi-preview-box" id="vi-preview-box">
         <div id="vi-preview-icon" class="vi-preview-icon"><span class="vi-preview-empty">点击任意图标预览</span></div>
@@ -129,17 +204,38 @@
         <div class="vi-preview-class" id="vi-preview-class">—</div>
       </div>
       <div class="vi-preview-actions">
-        <button id="vi-preview-fav" class="vi-btn ghost">☆ 收藏</button>
+        <button id="vi-preview-fav" class="vi-btn ghost" type="button">☆ 收藏</button>
       </div>
     </div>
 
-    <!-- 网格 -->
-    <div class="vi-grid" id="vi-grid"></div>
+    <!-- 卡片预览弹窗 -->
+    <div class="vi-card-modal" id="vi-card-modal" hidden>
+      <div class="vi-card-modal-inner">
+        <div class="vi-card-modal-head">
+          <span>🖼️ 图标卡片预览</span>
+          <button id="vi-card-close" class="vi-mini-btn" type="button">✕ 关闭</button>
+        </div>
+        <div class="vi-card-stage">
+          <div class="vi-card-box" id="vi-card-box" data-bg="ocean">
+            <div class="vi-card-title-el" id="vi-card-title-el">矢量图标</div>
+            <div class="vi-card-icon-el" id="vi-card-icon-el"></div>
+            <div class="vi-card-name-el" id="vi-card-name-el">icon-name</div>
+            <div class="vi-card-watermark-el" id="vi-card-watermark-el">Lucide · 矢量图标浏览器</div>
+          </div>
+        </div>
+        <div class="vi-card-modal-foot">
+          <span class="vi-card-tip" id="vi-card-tip">当前未选择图标</span>
+          <button id="vi-card-download-inside" class="vi-btn primary" type="button">⬇️ 下载卡片 PNG</button>
+        </div>
+      </div>
+    </div>
 
+    <!-- 图标网格 -->
+    <div class="vi-grid" id="vi-grid"></div>
     <div class="vi-empty" id="vi-empty" hidden>没有匹配的图标</div>
 
     <div class="vi-load-more-wrap">
-      <button id="vi-load-more" class="vi-load-more" hidden>加载更多</button>
+      <button id="vi-load-more" class="vi-load-more" type="button" hidden>加载更多</button>
     </div>
 
   </section>
@@ -149,6 +245,9 @@
 <div class="vi-toast" id="vi-toast"></div>
 
 <script src="../../js/libs/lucide.min.js"></script>
+<script src="../../js/libs/jszip.min.js"></script>
+<script src="../../js/libs/html2canvas.min.js"></script>
+<script src="../../js/libs/FileSaver.min.js"></script>
 <script src="../../js/vector-icons.js"></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

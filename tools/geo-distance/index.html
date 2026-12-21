@@ -24,15 +24,17 @@
 
   <aside class="gd-panel">
     <h1 class="gd-title">🧭 坐标距离</h1>
-    <p class="gd-sub">经纬度计算 · 方位角 · 坐标转换 · 面积</p>
+    <p class="gd-sub">经纬度 · 方位角 · 距离矩阵 · Geohash · 可视化</p>
 
     <div class="gd-section">
       <label class="gd-label">计算模式</label>
-      <div class="gd-modes">
+      <div class="gd-modes" id="gd-modes">
         <button class="gd-mode active" data-mode="two-point">📏 两点距离</button>
         <button class="gd-mode" data-mode="multi-point">🛤️ 多点路径</button>
         <button class="gd-mode" data-mode="polygon">📐 多边形面积</button>
+        <button class="gd-mode" data-mode="matrix">📋 距离矩阵</button>
         <button class="gd-mode" data-mode="convert">🔄 坐标系转换</button>
+        <button class="gd-mode" data-mode="geohash">🧬 Geohash</button>
         <button class="gd-mode" data-mode="batch">📊 批量 CSV</button>
       </div>
     </div>
@@ -60,11 +62,19 @@
 
     <div class="gd-section">
       <label class="gd-label">小数精度 <span id="gd-precision-val" class="gd-range-val">3</span></label>
-      <input type="range" id="gd-precision" min="0" max="6" value="3" step="1">
+      <input type="range" id="gd-precision" min="0" max="8" value="3" step="1">
     </div>
 
     <div class="gd-section">
-      <label class="gd-label">城市预设（填入点）</label>
+      <label class="gd-label">高精度运算</label>
+      <label class="gd-check-inline">
+        <input type="checkbox" id="gd-use-decimal" checked>
+        <span>启用 Decimal 高精度（距离/面积/换算）</span>
+      </label>
+    </div>
+
+    <div class="gd-section">
+      <label class="gd-label">城市预设（填入两点）</label>
       <div class="gd-city-row">
         <select id="gd-city-from" class="gd-select">
           <option value="">起点城市…</option>
@@ -72,6 +82,15 @@
         <select id="gd-city-to" class="gd-select">
           <option value="">终点城市…</option>
         </select>
+      </div>
+    </div>
+
+    <div class="gd-section">
+      <label class="gd-label">可视化设置</label>
+      <div class="gd-checks">
+        <label class="gd-check"><input type="checkbox" id="gd-show-labels" checked> 图上显示坐标/序号</label>
+        <label class="gd-check"><input type="checkbox" id="gd-show-grid" checked> 显示经纬网格</label>
+        <label class="gd-check"><input type="checkbox" id="gd-connect-last" checked> 多边形自动闭合连线</label>
       </div>
     </div>
 
@@ -84,8 +103,12 @@
       <button id="gd-download-csv" class="gd-btn">⬇️ CSV</button>
     </div>
     <div class="gd-btn-row">
+      <button id="gd-download-chart" class="gd-btn primary">🖼️ 图表 PNG</button>
+      <button id="gd-clear-chart" class="gd-btn ghost">清空图表</button>
+    </div>
+    <div class="gd-btn-row">
       <button id="gd-sample" class="gd-btn ghost">示例</button>
-      <button id="gd-clear" class="gd-btn ghost">清空</button>
+      <button id="gd-clear" class="gd-btn ghost">清空输入</button>
     </div>
 
     <div class="gd-section gd-history-section">
@@ -100,6 +123,16 @@
   </aside>
 
   <section class="gd-main">
+
+    <!-- 可视化图表区 -->
+    <div class="gd-chart-card">
+      <div class="gd-chart-head">
+        <span class="gd-chart-title">🗺️ 经纬度可视化（平面投影）</span>
+        <span class="gd-chart-info" id="gd-chart-info">等待计算</span>
+      </div>
+      <div id="gd-chart" class="gd-chart"></div>
+      <div class="gd-chart-empty" id="gd-chart-empty">计算结果将在此显示：散点 / 轨迹 / 多边形</div>
+    </div>
 
     <!-- 模式 1：两点距离 -->
     <div class="gd-pane active" data-pane="two-point">
@@ -131,7 +164,7 @@
     <div class="gd-pane" data-pane="multi-point">
       <h2 class="gd-pane-title">🛤️ 多点路径总距离</h2>
       <p class="gd-hint-text">每行一个点，格式：<code>纬度,经度</code>（支持 DD 和 DMS）</p>
-      <textarea id="gd-mp-input" class="gd-textarea" spellcheck="false" placeholder="31.2304,121.4737&#10;39.9042,116.4074&#10;23.1291,113.2644"></textarea>
+      <textarea id="gd-mp-input" class="gd-textarea" spellcheck="false" placeholder="31.2304,121.4737&#10;30.2741,120.1551&#10;39.9042,116.4074"></textarea>
       <div class="gd-result" id="gd-result-multi-point">
         <div class="gd-result-empty">输入点列表后点"计算"</div>
       </div>
@@ -147,7 +180,17 @@
       </div>
     </div>
 
-    <!-- 模式 4：坐标系转换 -->
+    <!-- 模式 4：距离矩阵 -->
+    <div class="gd-pane" data-pane="matrix">
+      <h2 class="gd-pane-title">📋 多点两两距离矩阵</h2>
+      <p class="gd-hint-text">每行一个点，格式：<code>名称,纬度,经度</code> 或 <code>纬度,经度</code>（自动命名 P1/P2…）</p>
+      <textarea id="gd-mx-input" class="gd-textarea" spellcheck="false" placeholder="上海,31.2304,121.4737&#10;杭州,30.2741,120.1551&#10;北京,39.9042,116.4074&#10;深圳,22.5431,114.0579"></textarea>
+      <div class="gd-result" id="gd-result-matrix">
+        <div class="gd-result-empty">输入点后点"计算"生成矩阵</div>
+      </div>
+    </div>
+
+    <!-- 模式 5：坐标系转换 -->
     <div class="gd-pane" data-pane="convert">
       <h2 class="gd-pane-title">🔄 坐标系转换</h2>
       <div class="gd-form-grid">
@@ -176,15 +219,73 @@
           </select>
         </div>
       </div>
+
+      <div class="gd-sub-card">
+        <div class="gd-sub-title">🌐 Web Mercator 投影（EPSG:3857）</div>
+        <div class="gd-form-row-2">
+          <div>
+            <label class="gd-form-label">X（米）</label>
+            <input type="text" id="gd-merc-x" class="gd-input" placeholder="12958000">
+          </div>
+          <div>
+            <label class="gd-form-label">Y（米）</label>
+            <input type="text" id="gd-merc-y" class="gd-input" placeholder="4825000">
+          </div>
+        </div>
+        <div class="gd-btn-row">
+          <button id="gd-merc-l2m" class="gd-btn" type="button">经纬 → 墨卡托</button>
+          <button id="gd-merc-m2l" class="gd-btn" type="button">墨卡托 → 经纬</button>
+        </div>
+        <div class="gd-merc-result" id="gd-merc-result">使用上方经纬度或手动输入 X/Y</div>
+      </div>
+
       <div class="gd-result" id="gd-result-convert">
         <div class="gd-result-empty">填入坐标后点"计算"</div>
       </div>
     </div>
 
-    <!-- 模式 5：批量 CSV -->
+    <!-- 模式 6：Geohash -->
+    <div class="gd-pane" data-pane="geohash">
+      <h2 class="gd-pane-title">🧬 Geohash 编解码</h2>
+      <div class="gd-form-grid">
+        <div class="gd-form-row">
+          <label class="gd-form-label">纬度 (Lat)</label>
+          <input type="text" id="gd-gh-lat" class="gd-input" placeholder="39.9042">
+        </div>
+        <div class="gd-form-row">
+          <label class="gd-form-label">经度 (Lng)</label>
+          <input type="text" id="gd-gh-lng" class="gd-input" placeholder="116.4074">
+        </div>
+        <div class="gd-form-row">
+          <label class="gd-form-label">Geohash 精度（位数）</label>
+          <select id="gd-gh-precision" class="gd-select">
+            <option value="4">4 位（约 39km×20km）</option>
+            <option value="5">5 位（约 4.9km×4.9km）</option>
+            <option value="6" selected>6 位（约 1.2km×0.6km）</option>
+            <option value="7">7 位（约 153m×153m）</option>
+            <option value="8">8 位（约 38m×19m）</option>
+            <option value="9">9 位（约 4.8m×4.8m）</option>
+            <option value="10">10 位（约 1.2m×0.6m）</option>
+          </select>
+        </div>
+        <div class="gd-form-row">
+          <label class="gd-form-label">Geohash 字符串（解码用）</label>
+          <input type="text" id="gd-gh-code" class="gd-input" placeholder="wx4g0e">
+        </div>
+      </div>
+      <div class="gd-btn-row">
+        <button id="gd-gh-encode" class="gd-btn primary" type="button">编码 → Geohash</button>
+        <button id="gd-gh-decode" class="gd-btn" type="button">解码 Geohash → 坐标</button>
+      </div>
+      <div class="gd-result" id="gd-result-geohash">
+        <div class="gd-result-empty">点击上方按钮进行编码或解码</div>
+      </div>
+    </div>
+
+    <!-- 模式 7：批量 CSV -->
     <div class="gd-pane" data-pane="batch">
       <h2 class="gd-pane-title">📊 批量 CSV 计算</h2>
-      <p class="gd-hint-text">每行 4 列：<code>lat1,lng1,lat2,lng2</code>。可带表头行（自动识别）。也可拖入 .csv 文件。</p>
+      <p class="gd-hint-text">每行 4 列：<code>lat1,lng1,lat2,lng2</code>，可选第 5 列名称。可带表头行，自动识别。也可拖入 <code>.csv / .txt</code>。</p>
       <textarea id="gd-batch-input" class="gd-textarea" spellcheck="false" placeholder="lat1,lng1,lat2,lng2&#10;31.2304,121.4737,39.9042,116.4074&#10;23.1291,113.2644,22.5431,114.0579"></textarea>
       <div class="gd-result" id="gd-result-batch">
         <div class="gd-result-empty">填入数据后点"计算"</div>
@@ -197,6 +298,10 @@
 
 <div class="gd-toast" id="gd-toast"></div>
 
+<script src="../../js/libs/echarts.min.js"></script>
+<script src="../../js/libs/decimal.min.js"></script>
+<script src="../../js/libs/papaparse.min.js"></script>
+<script src="../../js/libs/FileSaver.min.js"></script>
 <script src="../../js/geo-distance.js"></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

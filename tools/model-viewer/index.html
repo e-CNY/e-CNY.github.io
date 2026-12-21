@@ -24,7 +24,7 @@
 
   <aside class="mdl-panel">
     <h1 class="mdl-title">🧊 三维模型查看器</h1>
-    <p class="mdl-sub">STL / OBJ / GLTF / GLB · 材质灯光 · 离线预览</p>
+    <p class="mdl-sub">STL / OBJ / GLTF / GLB · 平滑视角 · ZIP 报告</p>
 
     <!-- 模型导入 -->
     <div class="mdl-section">
@@ -60,6 +60,11 @@
         <input type="range" id="mdl-rotate-speed" min="0.2" max="4" step="0.2" value="1">
         <span class="mdl-param-val" id="mdl-rotate-speed-val">1.0</span>
       </div>
+      <div class="mdl-param-row">
+        <span class="mdl-param-name">动画时长</span>
+        <input type="range" id="mdl-cam-duration" min="0.2" max="2" step="0.1" value="0.9">
+        <span class="mdl-param-val" id="mdl-cam-duration-val">0.9s</span>
+      </div>
       <div class="mdl-view-grid" id="mdl-view-grid">
         <button class="mdl-view" data-view="iso">等轴</button>
         <button class="mdl-view" data-view="front">前视</button>
@@ -82,6 +87,7 @@
         <button class="mdl-tab" data-mode="normal">法线材质</button>
       </div>
       <div class="mdl-checks" style="margin-top:8px;">
+        <label class="mdl-check"><input type="checkbox" id="mdl-vertices"> 显示顶点位置（橙点）</label>
         <label class="mdl-check"><input type="checkbox" id="mdl-double-side"> 双面渲染（双面材质）</label>
         <label class="mdl-check"><input type="checkbox" id="mdl-shadows" checked> 开启阴影</label>
         <label class="mdl-check"><input type="checkbox" id="mdl-grid" checked> 地面网格</label>
@@ -135,7 +141,7 @@
       <summary>💡 灯光与背景</summary>
       <div class="mdl-form-row">
         <label>灯光预设</label>
-        <select id="mdl-light-preset">
+        <select id="mdl-light-preset" class="mdl-select">
           <option value="studio" selected>工作室柔光</option>
           <option value="neon">暗夜霓虹</option>
           <option value="warm">暖阳金色</option>
@@ -145,7 +151,7 @@
       </div>
       <div class="mdl-form-row">
         <label>背景预设</label>
-        <select id="mdl-bg-preset">
+        <select id="mdl-bg-preset" class="mdl-select">
           <option value="space" selected>深空黑</option>
           <option value="gradientBlue">渐变蓝</option>
           <option value="white">纯白棚拍</option>
@@ -177,6 +183,7 @@
     <!-- 变换微调 -->
     <details class="mdl-section">
       <summary>📐 模型变换与处理</summary>
+      <label class="mdl-check" style="margin-bottom:8px;"><input type="checkbox" id="mdl-normalize" checked> 自动归一化大小（居中至 8 单位）</label>
       <div class="mdl-param-row">
         <span class="mdl-param-name">缩放</span>
         <input type="range" id="mdl-scale" min="0.2" max="3" step="0.05" value="1">
@@ -211,13 +218,24 @@
       </div>
     </details>
 
+    <!-- 视角快照 -->
+    <details class="mdl-section" open>
+      <summary>📌 视角快照（<span id="mdl-snap-count">0</span>）</summary>
+      <div class="mdl-snap-save-row">
+        <input type="text" id="mdl-snap-name" class="mdl-input" placeholder="快照名称（可选）">
+        <button id="mdl-snap-save" class="mdl-mini-btn" type="button">📌 保存当前视角</button>
+      </div>
+      <div id="mdl-snap-list" class="mdl-snap-list"></div>
+      <button id="mdl-snap-clear" class="mdl-btn ghost" style="margin-top:6px;">清空快照</button>
+    </details>
+
     <!-- 导出 -->
     <details class="mdl-section">
       <summary>📤 截图与导出</summary>
       <div class="mdl-form-row-2">
         <div>
           <label>PNG 倍率</label>
-          <select id="mdl-png-scale">
+          <select id="mdl-png-scale" class="mdl-select">
             <option value="1">1× 标准</option>
             <option value="2" selected>2× 高清</option>
             <option value="3">3× 超清</option>
@@ -225,7 +243,7 @@
         </div>
         <div>
           <label>背景</label>
-          <select id="mdl-png-bg">
+          <select id="mdl-png-bg" class="mdl-select">
             <option value="scene" selected>跟随场景背景</option>
             <option value="transparent">透明背景</option>
           </select>
@@ -234,6 +252,9 @@
       <div class="mdl-btn-row">
         <button id="mdl-download-png" class="mdl-btn primary">📷 下载 PNG</button>
         <button id="mdl-download-html" class="mdl-btn">⬇️ 独立 HTML</button>
+      </div>
+      <div class="mdl-btn-row">
+        <button id="mdl-download-zip" class="mdl-btn primary">🗜️ 打包 ZIP 报告</button>
       </div>
       <div class="mdl-btn-row">
         <button id="mdl-copy-json" class="mdl-btn ghost">📋 复制模型信息 JSON</button>
@@ -287,6 +308,9 @@
 <script src="../../js/libs/STLLoader.js"></script>
 <script src="../../js/libs/OBJLoader.js"></script>
 <script src="../../js/libs/GLTFLoader.js"></script>
+<script src="../../js/libs/gsap.min.js"></script>
+<script src="../../js/libs/jszip.min.js"></script>
+<script src="../../js/libs/FileSaver.min.js"></script>
 <script src="../../js/model-viewer.js"></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>

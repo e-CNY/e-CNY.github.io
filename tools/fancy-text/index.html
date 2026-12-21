@@ -24,16 +24,59 @@
 
   <aside class="ft-panel">
     <h1 class="ft-title">✨ 特殊文本生成器</h1>
-    <p class="ft-sub">输入文字，一键变身 41 种花式字体与装饰</p>
+    <p class="ft-sub">60+ 花体与装饰 · 简繁转换 · Zalgo · 卡片导出</p>
 
+    <!-- 输入 -->
     <div class="ft-section">
       <label class="ft-label">输入文字</label>
       <textarea id="ft-input" spellcheck="false" placeholder="在这里输入文字…&#10;（例如：Hello 你好 2024）"></textarea>
+      <div class="ft-input-meta">
+        <span id="ft-char-stats">0 字符 · 0 码点 · 0 字节</span>
+      </div>
     </div>
 
+    <!-- 简繁与预处理 -->
+    <details class="ft-section" open>
+      <summary>🀄 中文简繁转换与预处理</summary>
+      <div class="ft-form-row">
+        <label>OpenCC 转换模式</label>
+        <select id="ft-opencc" class="ft-select">
+          <option value="none" selected>不转换（保持原样）</option>
+          <option value="cn2tw">简体 → 繁体（台湾正体）</option>
+          <option value="cn2hk">简体 → 繁体（香港繁体）</option>
+          <option value="tw2cn">繁体 → 简体</option>
+        </select>
+      </div>
+      <div class="ft-checks">
+        <label class="ft-check"><input type="checkbox" id="ft-trim"> 去除首尾空格</label>
+        <label class="ft-check"><input type="checkbox" id="ft-collapse-space"> 合并连续空白</label>
+        <label class="ft-check"><input type="checkbox" id="ft-upper"> 英文转大写</label>
+        <label class="ft-check"><input type="checkbox" id="ft-lower"> 英文转小写</label>
+      </div>
+    </details>
+
+    <!-- 自定义分隔符 & Zalgo -->
+    <details class="ft-section">
+      <summary>💥 分隔符与 Zalgo 故障重影</summary>
+      <div class="ft-form-row">
+        <label>Zalgo 重影强度 <span class="ft-range-val" id="ft-zalgo-val">0</span></label>
+        <input type="range" id="ft-zalgo" min="0" max="10" value="0" step="1">
+      </div>
+      <div class="ft-form-row">
+        <label>Zalgo 方向</label>
+        <select id="ft-zalgo-dir" class="ft-select">
+          <option value="both" selected>上下都有</option>
+          <option value="up">仅向上</option>
+          <option value="down">仅向下</option>
+          <option value="middle">中间穿插</option>
+        </select>
+      </div>
+    </details>
+
+    <!-- 搜索与分类 -->
     <div class="ft-section">
       <label class="ft-label">搜索样式</label>
-      <input type="search" id="ft-search" placeholder="粗体 / 花体 / 星星框…" autocomplete="off">
+      <input type="search" id="ft-search" class="ft-search" placeholder="粗体 / 花体 / 星星框 / 分隔…" autocomplete="off">
     </div>
 
     <div class="ft-section">
@@ -41,30 +84,105 @@
       <div class="ft-cats" id="ft-cats"></div>
     </div>
 
+    <!-- 批量与收藏 -->
     <div class="ft-btn-row">
-      <button id="ft-copy-all" class="ft-btn primary">📋 复制全部</button>
-      <button id="ft-download" class="ft-btn">⬇️ 下载清单</button>
+      <button id="ft-copy-all" class="ft-btn primary" type="button">📋 复制全部</button>
+      <button id="ft-download-all" class="ft-btn" type="button">⬇️ 下载 .txt</button>
     </div>
     <div class="ft-btn-row">
-      <button id="ft-sample" class="ft-btn ghost">示例文字</button>
-      <button id="ft-clear" class="ft-btn ghost">清空</button>
+      <button id="ft-fav-only" class="ft-btn ghost" type="button">⭐ 只看收藏</button>
+      <button id="ft-download-fav" class="ft-btn ghost" type="button">⭐ 下载收藏</button>
     </div>
     <div class="ft-btn-row">
-      <button id="ft-fav-only" class="ft-btn ghost">⭐ 只看收藏</button>
+      <button id="ft-sample" class="ft-btn ghost" type="button">示例文字</button>
+      <button id="ft-clear" class="ft-btn ghost" type="button">清空</button>
     </div>
+
+    <!-- 卡片导出设置 -->
+    <details class="ft-section" open>
+      <summary>🖼️ 卡片海报导出设置</summary>
+      <div class="ft-form-row">
+        <label>卡片背景预设</label>
+        <select id="ft-card-bg" class="ft-select">
+          <option value="warm">暖阳渐变</option>
+          <option value="ocean" selected>深海渐变</option>
+          <option value="sunset">落日晚霞</option>
+          <option value="forest">森林绿意</option>
+          <option value="dark">暗夜星空</option>
+          <option value="paper">米白纸张</option>
+        </select>
+      </div>
+      <div class="ft-form-row-2">
+        <div>
+          <label>文字颜色</label>
+          <input type="color" id="ft-card-color" value="#ffffff">
+        </div>
+        <div>
+          <label>PNG 倍率</label>
+          <select id="ft-card-scale" class="ft-select">
+            <option value="2" selected>2× 高清</option>
+            <option value="3">3× 超清</option>
+          </select>
+        </div>
+      </div>
+      <div class="ft-form-row">
+        <label>卡片顶部标题（可选）</label>
+        <input type="text" id="ft-card-title" class="ft-input" placeholder="例如：社交昵称 / 个性签名">
+      </div>
+      <div class="ft-form-row">
+        <label>底部水印（可选）</label>
+        <input type="text" id="ft-card-watermark" class="ft-input" placeholder="例如：特殊文本生成器">
+      </div>
+      <div class="ft-btn-row">
+        <button id="ft-preview-card" class="ft-btn" type="button">👁️ 打开卡片预览</button>
+      </div>
+    </details>
 
     <div class="ft-stats" id="ft-stats">共 0 种样式</div>
   </aside>
 
   <section class="ft-main">
+    <!-- 卡片预览条 -->
+    <div class="ft-card-modal" id="ft-card-modal" hidden>
+      <div class="ft-card-modal-inner">
+        <div class="ft-card-modal-head">
+          <span>🖼️ 卡片海报预览</span>
+          <button id="ft-card-close" class="ft-mini-btn" type="button">✕ 关闭</button>
+        </div>
+        <div class="ft-card-stage">
+          <div class="ft-card-box" id="ft-card-box" data-bg="ocean">
+            <div class="ft-card-title-el" id="ft-card-title-el">个性签名</div>
+            <div class="ft-card-text-el" id="ft-card-text-el">Hello</div>
+            <div class="ft-card-watermark-el" id="ft-card-watermark-el">特殊文本生成器</div>
+          </div>
+        </div>
+        <div class="ft-card-modal-foot">
+          <span class="ft-card-tip" id="ft-card-tip">选择下方任意样式后点击「导出卡片 PNG」</span>
+          <button id="ft-card-download" class="ft-btn primary" type="button">⬇️ 导出卡片 PNG</button>
+        </div>
+      </div>
+    </div>
+
     <div class="ft-grid" id="ft-grid"></div>
     <div class="ft-empty" id="ft-empty" hidden>没有匹配的样式</div>
+
+    <!-- 输入历史 -->
+    <div class="ft-history-section" id="ft-history-section" hidden>
+      <div class="ft-history-head">
+        <span>🕘 最近输入</span>
+        <button id="ft-history-clear" class="ft-mini-btn" type="button">清空</button>
+      </div>
+      <div class="ft-history-list" id="ft-history-list"></div>
+    </div>
   </section>
 
 </main>
 
 <div class="ft-toast" id="ft-toast"></div>
 
+<script src="../../js/libs/opencc-js.min.js"></script>
+<script src="../../js/libs/html2canvas.min.js"></script>
+<script src="../../js/libs/FileSaver.min.js"></script>
 <script src="../../js/fancy-text.js"></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>
