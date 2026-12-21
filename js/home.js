@@ -102,7 +102,8 @@
     { name: '太阳系三维探索', emoji: '🪐', desc: '97.三维太阳系 行星公转 视角拖拽 轨道标签 时间加速', href: 'tools/solar-system/index.html', category: '趣味' },
     { name: '矢量图标浏览器', emoji: '🎯', desc: '98.矢量图标 搜索分类 多风格 颜色调节 复制SVG 导出PNG', href: 'tools/vector-icons/index.html', category: '设计' },
     { name: '金融图表分析器', emoji: '💹', desc: '99.K线图 技术指标 均线MACD 成交量 数据导入 高清导出', href: 'tools/finance-chart/index.html', category: '数据' },
-    { name: '三维模型查看器', emoji: '🧊', desc: '100.3D模型 STL OBJ 材质灯光 线框 旋转截图', href: 'tools/model-viewer/index.html', category: '设计' }
+    { name: '三维模型查看器', emoji: '🧊', desc: '100.3D模型 STL OBJ 材质灯光 线框 旋转截图', href: 'tools/model-viewer/index.html', category: '设计' },
+    { name: '图片差异对比器', emoji: '🪞', desc: '101.双图对比 差异高亮 卷帘滑动 叠加闪烁 阈值调节 导出', href: 'tools/image-diff/index.html', category: '图像' }
   ];
 
   /* ================= 路径处理 ================= */

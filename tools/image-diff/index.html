@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>图片差异对比器 - 工具站</title>
+<link rel="stylesheet" href="../../css/global.css">
+<link rel="stylesheet" href="../../css/image-diff.css">
+</head>
+<body>
+
+<div class="tool-page-header theme-header" data-hdr-styled="1" style="position:static!important;display:block!important;padding:8px 16px!important;margin:0 0 8px 0!important;min-height:0!important;text-align:left!important;box-sizing:border-box!important;">
+<!-- __THEME_INJECT_BEGIN__ -->
+<link rel="stylesheet" href="../../css/theme.css">
+<div class="theme-actions" data-act-styled="1" style="position:static!important;top:auto!important;left:auto!important;right:auto!important;z-index:auto!important;width:100%!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:8px 16px!important;margin:0!important;min-height:32px!important;box-sizing:border-box!important;">
+    <a class="cs-icon-btn" id="btn-back-home" href="../../index.html" title="返回首页" aria-label="返回首页" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:15px!important;border-radius:8px!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;">↩️</a>
+    <button class="cs-icon-btn" id="btn-theme" type="button" title="切换主题" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:0!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;"></button>
+  </div>
+<script src="../../js/theme.js"></script>
+<!-- __THEME_INJECT_END__ -->
+</div>
+
+<main class="idf-wrap">
+
+  <aside class="idf-panel">
+    <h1 class="idf-title">🪞 图片差异对比</h1>
+    <p class="idf-sub">双图像素级对比 · 卷帘/高亮/闪烁 · 差异框定位</p>
+
+    <!-- 图 A -->
+    <div class="idf-section">
+      <div class="idf-section-title">🅰️ 图片 A（基准 / 旧版）</div>
+      <div class="idf-drop" id="idf-drop-a">
+        <span id="idf-drop-a-text">点击、拖入或粘贴图片 A</span>
+        <small id="idf-meta-a">尚未选择</small>
+        <input type="file" id="idf-file-a" accept="image/*" hidden>
+      </div>
+    </div>
+
+    <!-- 图 B -->
+    <div class="idf-section">
+      <div class="idf-section-title">🅱️ 图片 B（对比 / 新版）</div>
+      <div class="idf-drop" id="idf-drop-b">
+        <span id="idf-drop-b-text">点击、拖入或粘贴图片 B</span>
+        <small id="idf-meta-b">尚未选择</small>
+        <input type="file" id="idf-file-b" accept="image/*" hidden>
+      </div>
+    </div>
+
+    <!-- 对齐与尺寸 -->
+    <details class="idf-section" open>
+      <summary>📐 尺寸对齐</summary>
+      <div class="idf-form-row">
+        <label>尺寸不一致时</label>
+        <select id="idf-align-mode" class="idf-select">
+          <option value="max" selected>缩放到最大尺寸（推荐）</option>
+          <option value="left">按图片 A 尺寸对齐</option>
+          <option value="right">按图片 B 尺寸对齐</option>
+        </select>
+      </div>
+      <div class="idf-form-row">
+        <label>补边颜色</label>
+        <select id="idf-pad-color" class="idf-select">
+          <option value="transparent" selected>透明</option>
+          <option value="white">白色</option>
+          <option value="black">黑色</option>
+          <option value="checker">棋盘格</option>
+        </select>
+      </div>
+      <label class="idf-check"><input type="checkbox" id="idf-use-pica" checked> 优先用高质量缩放</label>
+    </details>
+
+    <!-- 差异算法 -->
+    <details class="idf-section" open>
+      <summary>🔬 差异检测算法</summary>
+      <div class="idf-form-row">
+        <label>颜色差异算法</label>
+        <select id="idf-algo" class="idf-select">
+          <option value="rgb" selected>RGB 欧氏距离</option>
+          <option value="max">单通道最大差</option>
+          <option value="lum">亮度差（Y）</option>
+        </select>
+      </div>
+      <div class="idf-param-row">
+        <span class="idf-param-name">容差阈值</span>
+        <input type="range" id="idf-threshold" min="0" max="255" value="24" step="1">
+        <span class="idf-param-val" id="idf-threshold-val">24</span>
+      </div>
+      <label class="idf-check"><input type="checkbox" id="idf-ignore-alpha" checked> 忽略透明通道差异</label>
+      <div class="idf-form-row">
+        <label>差异高亮配色</label>
+        <select id="idf-diff-color" class="idf-select">
+          <option value="#ff2d55" selected>热力红</option>
+          <option value="#ff00ff">霓虹紫</option>
+          <option value="#00e5ff">赛博青</option>
+          <option value="#ffe600">警示黄</option>
+          <option value="#00ff66">荧光绿</option>
+        </select>
+      </div>
+      <label class="idf-check"><input type="checkbox" id="idf-diff-on-dark" checked> 差异模式用暗底衬托</label>
+      <label class="idf-check"><input type="checkbox" id="idf-only-diff"> 仅显示差异像素（隐藏相同区域）</label>
+    </details>
+
+    <!-- 显示与框 -->
+    <details class="idf-section" open>
+      <summary>🎛️ 视图与差异框</summary>
+      <label class="idf-check"><input type="checkbox" id="idf-show-boxes" checked> 显示差异外接框</label>
+      <div class="idf-param-row">
+        <span class="idf-param-name">闪烁速度</span>
+        <input type="range" id="idf-blink-speed" min="0.2" max="4" value="1.4" step="0.2">
+        <span class="idf-param-val" id="idf-blink-speed-val">1.4/s</span>
+      </div>
+      <div class="idf-param-row">
+        <span class="idf-param-name">洋葱皮</span>
+        <input type="range" id="idf-onion-opacity" min="0" max="100" value="50" step="5">
+        <span class="idf-param-val" id="idf-onion-opacity-val">50%</span>
+      </div>
+      <div class="idf-form-row">
+        <label>差值原图增益</label>
+        <select id="idf-delta-gain" class="idf-select">
+          <option value="1">1× 原差值</option>
+          <option value="2" selected>2× 增强</option>
+          <option value="4">4× 强增强</option>
+          <option value="8">8× 极限增强</option>
+        </select>
+      </div>
+      <div class="idf-form-row">
+        <label>卷帘方向</label>
+        <select id="idf-slider-dir" class="idf-select">
+          <option value="v" selected>垂直分割线（左右）</option>
+          <option value="h">水平分割线（上下）</option>
+        </select>
+      </div>
+    </details>
+
+    <!-- 操作按钮 -->
+    <div class="idf-btn-row">
+      <button id="idf-swap" class="idf-btn" type="button">🔁 交换 A / B</button>
+      <button id="idf-sample" class="idf-btn" type="button">🎨 生成示例</button>
+    </div>
+    <div class="idf-btn-row">
+      <button id="idf-clear-a" class="idf-btn ghost" type="button">清空 A</button>
+      <button id="idf-clear-b" class="idf-btn ghost" type="button">清空 B</button>
+      <button id="idf-clear" class="idf-btn ghost" type="button">全部清空</button>
+    </div>
+
+    <!-- 导出 -->
+    <details class="idf-section" open>
+      <summary>📤 导出与复制</summary>
+      <div class="idf-form-row">
+        <label>视图导出格式</label>
+        <select id="idf-export-format" class="idf-select">
+          <option value="png" selected>PNG</option>
+          <option value="jpeg">JPG</option>
+          <option value="webp">WebP</option>
+        </select>
+      </div>
+      <div class="idf-btn-row">
+        <button id="idf-export-diff" class="idf-btn primary" type="button">🖼️ 导出差异图</button>
+        <button id="idf-export-view" class="idf-btn" type="button">📷 导出当前视图</button>
+      </div>
+      <div class="idf-btn-row">
+        <button id="idf-export-html" class="idf-btn primary" type="button">⬇️ HTML 对比报告</button>
+        <button id="idf-export-json" class="idf-btn" type="button">⬇️ 统计 JSON</button>
+      </div>
+      <div class="idf-btn-row">
+        <button id="idf-copy-stats" class="idf-btn ghost" type="button">📋 复制统计文本</button>
+      </div>
+    </details>
+
+    <div class="idf-stats" id="idf-panel-stats">等待图片</div>
+  </aside>
+
+  <section class="idf-main">
+
+    <!-- 模式与缩放工具栏 -->
+    <div class="idf-toolbar">
+      <div class="idf-mode-group" id="idf-mode-group">
+        <button class="idf-mode-btn" data-mode="side" type="button">并排</button>
+        <button class="idf-mode-btn active" data-mode="slider" type="button">卷帘</button>
+        <button class="idf-mode-btn" data-mode="diff" type="button">差异高亮</button>
+        <button class="idf-mode-btn" data-mode="blink" type="button">闪烁叠加</button>
+        <button class="idf-mode-btn" data-mode="delta" type="button">差值原图</button>
+        <button class="idf-mode-btn" data-mode="onion" type="button">洋葱皮</button>
+      </div>
+      <div class="idf-toolbar-spacer"></div>
+      <div class="idf-zoom-group">
+        <button id="idf-zoom-out" class="idf-mini-btn" type="button" title="缩小">➖</button>
+        <span id="idf-zoom-label" class="idf-zoom-label">100%</span>
+        <button id="idf-zoom-in" class="idf-mini-btn" type="button" title="放大">➕</button>
+        <button id="idf-fit" class="idf-mini-btn" type="button" title="适应窗口 (F)">适应</button>
+        <button id="idf-100" class="idf-mini-btn" type="button" title="1:1 (0)">1:1</button>
+      </div>
+    </div>
+
+    <!-- 画布视口 -->
+    <div class="idf-viewport" id="idf-viewport">
+      <canvas id="idf-canvas" class="idf-canvas"></canvas>
+      <div class="idf-empty" id="idf-empty">
+        <div class="idf-empty-inner">
+          <div class="idf-empty-icon">🪞</div>
+          <div class="idf-empty-title">拖入两张图片开始对比</div>
+          <div class="idf-empty-sub">支持点击/拖拽/全局 Ctrl+V 粘贴 · 或点左侧「生成示例」立即体验</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 像素探针栏 -->
+    <div class="idf-probe-bar" id="idf-probe-bar">
+      <div class="idf-probe-item"><span class="k">坐标</span><span class="v" id="idf-probe-xy">—</span></div>
+      <div class="idf-probe-item">
+        <span class="k">A</span>
+        <span class="idf-swatch" id="idf-probe-a-swatch"></span>
+        <span class="v" id="idf-probe-a">—</span>
+      </div>
+      <div class="idf-probe-item">
+        <span class="k">B</span>
+        <span class="idf-swatch" id="idf-probe-b-swatch"></span>
+        <span class="v" id="idf-probe-b">—</span>
+      </div>
+      <div class="idf-probe-item"><span class="k">差值</span><span class="v" id="idf-probe-delta">—</span></div>
+      <div class="idf-probe-spacer"></div>
+      <div class="idf-probe-hint">滚轮缩放 · 拖拽平移 · 卷帘模式下拖分割线 · 框可点击定位</div>
+    </div>
+
+    <!-- 底部统计与差异区域 -->
+    <div class="idf-bottom-grid">
+      <div class="idf-card">
+        <div class="idf-card-title">📊 差异统计</div>
+        <div class="idf-card-body" id="idf-stats-body">
+          <div class="idf-empty-small">尚未对比</div>
+        </div>
+      </div>
+      <div class="idf-card">
+        <div class="idf-card-title">🧭 差异区域（<span id="idf-box-count">0</span>）</div>
+        <div class="idf-box-list" id="idf-box-list">
+          <div class="idf-empty-small">尚未检测</div>
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+</main>
+
+<div class="idf-toast" id="idf-toast"></div>
+
+<script src="../../js/libs/pica.min.js"></script>
+<script src="../../js/libs/FileSaver.min.js"></script>
+<script src="../../js/image-diff.js"></script>
+<script src="../../js/traffic-guard.js"></script>
+</body>
+</html>
