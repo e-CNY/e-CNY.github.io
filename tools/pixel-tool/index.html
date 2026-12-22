@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
 <script>window.IS_WASM_TOOL = false;</script>
@@ -15,118 +15,205 @@
 <!-- __THEME_INJECT_BEGIN__ -->
 <link rel="stylesheet" href="../../css/theme.css">
 <div class="theme-actions" data-act-styled="1" style="position:static!important;top:auto!important;left:auto!important;right:auto!important;z-index:auto!important;width:100%!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:8px 16px!important;margin:0!important;min-height:32px!important;box-sizing:border-box!important;">
-    <a class="cs-icon-btn" id="btn-back-home" href="../../index.html" title="返回首页" aria-label="返回首页" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;font-size:15px!important;">&#8617;&#65039;</a>
-    <button class="cs-icon-btn" id="btn-theme" type="button" title="切换主题" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;font-size:0!important;"></button>
+    <a class="cs-icon-btn" id="btn-back-home" href="../../index.html" title="返回首页" aria-label="返回首页" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:15px!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;">↩️</a>
+    <button class="cs-icon-btn" id="btn-theme" type="button" title="切换主题" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:0!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;"></button>
   </div>
 <script src="../../js/theme.js"></script>
 <!-- __THEME_INJECT_END__ -->
 </div>
 
-<main class="px-layout" style="padding-top: 0;">
+<main class="px-layout">
+
   <div class="px-container">
+
     <!-- 左侧控制栏 -->
     <aside class="px-sidebar">
-      <!-- 1. 画布设置 -->
+
+      <!-- 1. 画布尺寸 -->
       <div class="px-section">
-        <label>画布尺寸</label>
+        <label>画布 / 图纸尺寸</label>
         <select id="px-grid-size" class="px-select">
-          <option value="8">8 x 8 (微型图标)</option>
-          <option value="16">16 x 16</option>
-          <option value="32" selected>32 x 32 (经典)</option>
-          <option value="64">64 x 64</option>
-          <option value="128">128 x 128 (超精细)</option>
+          <option value="8">8 × 8 (微型图标)</option>
+          <option value="16">16 × 16</option>
+          <option value="24">24 × 24 (拼豆小图)</option>
+          <option value="32" selected>32 × 32 (经典)</option>
+          <option value="48">48 × 48 (拼豆中图)</option>
+          <option value="64">64 × 64</option>
+          <option value="80">80 × 80 (拼豆大图)</option>
+          <option value="100">100 × 100 (十字绣/大幅)</option>
+          <option value="128">128 × 128 (超精细)</option>
         </select>
-        <label class="px-checkbox-label" style="margin-top: 4px;">
-          <input type="checkbox" id="px-show-grid" checked> 显示网格线
-        </label>
-        <label class="px-checkbox-label">
-          <input type="checkbox" id="px-show-checker"> 透明棋盘背景
-        </label>
+        <div class="px-size-custom">
+          <input type="number" id="px-custom-w" class="px-input" min="4" max="200" placeholder="宽" value="32">
+          <span>×</span>
+          <input type="number" id="px-custom-h" class="px-input" min="4" max="200" placeholder="高" value="32">
+          <button id="btn-apply-size" class="px-btn primary" type="button">应用</button>
+        </div>
+        <label class="px-checkbox-label"><input type="checkbox" id="px-keep-ratio"> 自定义时保持比例</label>
       </div>
 
-      <!-- 2. 工具箱 -->
+      <!-- 2. 色板与量化（拼豆/十字绣核心） -->
       <div class="px-section">
-        <label>工具箱</label>
+        <label>🎨 色板（拼豆 / 十字绣）</label>
+        <select id="px-palette-select" class="px-select">
+          <option value="perler32" selected>Perler/Hama 拼豆 32 色</option>
+          <option value="dmc48">DMC 十字绣 48 色</option>
+          <option value="generic16">通用 16 色</option>
+          <option value="generic32">通用 32 色</option>
+          <option value="bw">黑白 2 色</option>
+          <option value="gray">黑白灰阶 8 色</option>
+          <option value="custom">自定义色号表</option>
+        </select>
+
+        <div class="px-btn-row">
+          <label class="px-btn upload-btn">
+            📥 导入自定义色板
+            <input type="file" id="px-palette-import" accept=".json,.csv" hidden>
+          </label>
+        </div>
+
+        <div class="px-form-grid-2">
+          <div>
+            <label>量化算法</label>
+            <select id="px-quant-algo" class="px-select">
+              <option value="rgb" selected>RGB 欧氏距离</option>
+              <option value="weighted">加权感知</option>
+              <option value="lab">CIE Lab 近似</option>
+            </select>
+          </div>
+          <div>
+            <label>抖动模式</label>
+            <select id="px-dither-mode" class="px-select">
+              <option value="none" selected>不抖动</option>
+              <option value="floyd">Floyd–Steinberg</option>
+              <option value="random">无序抖动</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="px-form-row">
+          <label>颜色数量限制</label>
+          <select id="px-max-colors" class="px-select">
+            <option value="0" selected>不限制（使用完整色板）</option>
+            <option value="4">4 色</option>
+            <option value="8">8 色</option>
+            <option value="16">16 色</option>
+            <option value="32">32 色</option>
+          </select>
+        </div>
+
+        <div class="px-btn-row">
+          <button id="btn-quantize" class="px-btn primary" type="button">🪄 将当前画布/底图量化为色板图纸</button>
+        </div>
+
+        <!-- 动态色板色块 -->
+        <div class="px-palette" id="px-palette-list"></div>
+      </div>
+
+      <!-- 3. 图纸显示 -->
+      <div class="px-section">
+        <label>📐 图纸网格与坐标</label>
+        <div class="px-checks">
+          <label class="px-checkbox-label"><input type="checkbox" id="px-show-grid" checked> 显示细网格</label>
+          <label class="px-checkbox-label"><input type="checkbox" id="px-show-major" checked> 每 5 格粗线</label>
+          <label class="px-checkbox-label"><input type="checkbox" id="px-show-coords" checked> 顶部/左侧行列坐标</label>
+          <label class="px-checkbox-label"><input type="checkbox" id="px-show-codes" checked> 格内显示色号</label>
+          <label class="px-checkbox-label"><input type="checkbox" id="px-show-checker"> 透明棋盘背景</label>
+        </div>
+        <div class="px-btn-row">
+          <button id="px-view-toggle" class="px-btn" type="button">👁️ 对比原图 / 像素图</button>
+        </div>
+      </div>
+
+      <!-- 4. 工具箱 -->
+      <div class="px-section">
+        <label>🧰 工具箱</label>
         <div class="px-tools">
           <button class="px-tool-btn active" data-tool="pen" title="画笔 (Shift+点击从上次落笔处画直线)">🖌️</button>
-          <button class="px-tool-btn" data-tool="eraser" title="橡皮擦">🧽</button>
+          <button class="px-tool-btn" data-tool="eraser" title="橡皮擦 (右键也可擦除)">🧽</button>
           <button class="px-tool-btn" data-tool="fill" title="油漆桶 (填充相同颜色区域)">🪣</button>
-          <button class="px-tool-btn" data-tool="picker" title="吸管 (提取画布颜色)">💉</button>
+          <button class="px-tool-btn" data-tool="picker" title="吸管 (提取画布颜色并匹配色号)">💉</button>
           <button class="px-tool-btn" data-tool="line" title="直线 (拖拽绘制)">📏</button>
           <button class="px-tool-btn" data-tool="rect" title="矩形 (拖拽绘制)">▭</button>
           <button class="px-tool-btn" data-tool="ellipse" title="椭圆 (拖拽绘制)">◯</button>
+          <button class="px-tool-btn" data-tool="pan" title="抓手 (平移画布；也可按住空格或中键拖动)">✋</button>
         </div>
         <label class="px-checkbox-label" style="margin-top: 6px;">
           <input type="checkbox" id="px-shape-fill"> 形状填充
         </label>
         <label style="margin-top: 6px;">笔刷大小</label>
         <select id="px-brush-size" class="px-select">
-          <option value="1" selected>1 x 1 px</option>
-          <option value="2">2 x 2 px</option>
-          <option value="3">3 x 3 px</option>
-          <option value="4">4 x 4 px</option>
+          <option value="1" selected>1 × 1 px</option>
+          <option value="2">2 × 2 px</option>
+          <option value="3">3 × 3 px</option>
+          <option value="4">4 × 4 px</option>
         </select>
       </div>
 
-      <!-- 3. 镜像 -->
+      <!-- 5. 镜像 -->
       <div class="px-section">
-        <label>镜像对称绘制</label>
+        <label>🪞 镜像对称绘制</label>
         <select id="px-mirror-mode" class="px-select">
           <option value="none" selected>关闭</option>
           <option value="x">左右对称</option>
           <option value="y">上下对称</option>
           <option value="xy">四向对称</option>
         </select>
-        <div style="font-size:0.72rem;color:#8a8172;line-height:1.4;margin-top:2px;">
-          开启后，画布会显示对称参考线；每次落笔会同时镜像到对称位置。
-        </div>
+        <div class="px-help-text">开启后会显示对称参考线，落笔自动镜像到对称格。</div>
       </div>
 
-      <!-- 4. 颜色 -->
+      <!-- 6. 当前颜色 -->
       <div class="px-section">
-        <label>当前颜色</label>
+        <label>🖌️ 当前颜色</label>
         <div class="px-color-wrap">
-          <input type="color" id="px-color" value="#7ba05b">
-          <span id="px-color-val">#7ba05b</span>
-        </div>
-        <div class="px-palette" id="px-palette">
-          <button class="px-color-swatch" style="background: #1a1a1a;" data-color="#1a1a1a" title="黑"></button>
-          <button class="px-color-swatch" style="background: #ffffff;" data-color="#ffffff" title="白"></button>
-          <button class="px-color-swatch" style="background: #7ba05b;" data-color="#7ba05b" title="绿"></button>
-          <button class="px-color-swatch" style="background: #a8452a;" data-color="#a8452a" title="红"></button>
-          <button class="px-color-swatch" style="background: #4a90e2;" data-color="#4a90e2" title="蓝"></button>
-          <button class="px-color-swatch" style="background: #f1c40f;" data-color="#f1c40f" title="黄"></button>
-          <button class="px-color-swatch" style="background: #8e44ad;" data-color="#8e44ad" title="紫"></button>
-          <button class="px-color-swatch" style="background: #e67e22;" data-color="#e67e22" title="橙"></button>
-          <button class="px-color-swatch" style="background: #e5d9bd;" data-color="#e5d9bd" title="肤色"></button>
-          <button class="px-color-swatch" style="background: #8a5a2b;" data-color="#8a5a2b" title="棕"></button>
+          <input type="color" id="px-color" value="#1a1a1a">
+          <div class="px-color-meta">
+            <span id="px-color-val">#1a1a1a</span>
+            <span id="px-color-code" class="px-color-code">P01 黑</span>
+          </div>
         </div>
       </div>
 
-      <!-- 5. 操作 & 导入 -->
+      <!-- 7. 操作与工程 -->
       <div class="px-section">
-        <label>操作</label>
+        <label>📁 工程操作</label>
         <div class="px-btn-group">
-          <button id="btn-undo" class="px-btn" title="撤销 (Ctrl+Z)">↩️</button>
-          <button id="btn-redo" class="px-btn" title="重做 (Ctrl+Y)">↪️</button>
-          <button id="btn-clear" class="px-btn danger" title="清空画板">🗑️</button>
+          <button id="btn-undo" class="px-btn" title="撤销 (Ctrl+Z)">↩️ 撤销</button>
+          <button id="btn-redo" class="px-btn" title="重做 (Ctrl+Y)">↪️ 重做</button>
+          <button id="btn-clear" class="px-btn danger" title="清空画板">🗑️ 清空</button>
         </div>
         <label class="px-btn upload-btn" style="margin-top: 8px;">
-          🖼️ 导入底图转像素
+          🖼️ 导入底图（自动转图纸）
           <input type="file" id="px-import-img" accept="image/*" hidden>
         </label>
         <div class="px-btn-group" style="margin-top: 8px;">
-          <button id="btn-save-json" class="px-btn" title="保存为 JSON 工程文件">💾 保存工程</button>
-          <label class="px-btn upload-btn" title="载入 JSON 工程文件">
+          <button id="btn-save-json" class="px-btn" type="button">💾 保存工程 JSON</button>
+          <label class="px-btn upload-btn">
             📂 载入工程
             <input type="file" id="px-load-json" accept=".json,application/json" hidden>
           </label>
         </div>
       </div>
 
-      <!-- 6. 导出 -->
+      <!-- 8. 导出 -->
       <div class="px-section">
-        <label>导出设置</label>
+        <label>📤 图纸导出</label>
+        <div class="px-btn-row">
+          <button id="btn-export-chart-png" class="px-btn primary" type="button">📷 图纸 PNG</button>
+          <button id="btn-export-pdf" class="px-btn primary" type="button">📄 分页 PDF</button>
+        </div>
+        <div class="px-btn-row">
+          <button id="btn-export-xlsx" class="px-btn" type="button">📊 色号 Excel</button>
+          <button id="btn-export-csv" class="px-btn" type="button">📊 色号 CSV</button>
+        </div>
+        <div class="px-btn-row">
+          <button id="btn-export-html" class="px-btn" type="button">⬇️ HTML 图纸报告</button>
+          <button id="btn-copy-bom" class="px-btn" type="button">📋 复制采购清单</button>
+        </div>
+
+        <hr class="px-divider">
+
+        <label>普通像素图导出</label>
         <div class="px-export-row">
           <select id="px-export-scale" class="px-select" style="flex: 1;">
             <option value="1">1x 原始大小</option>
@@ -135,29 +222,74 @@
             <option value="8" selected>8x 高清</option>
             <option value="16">16x</option>
           </select>
-          <select id="px-export-format" class="px-select" style="width: 70px;">
+          <select id="px-export-format" class="px-select" style="width: 74px;">
             <option value="image/png">PNG</option>
             <option value="image/jpeg">JPG</option>
           </select>
         </div>
-        <button id="btn-export" class="px-btn primary" style="margin-top: 8px;">⬇️ 导出图片</button>
+        <button id="btn-export" class="px-btn primary" style="margin-top: 8px;" type="button">⬇️ 导出像素图</button>
       </div>
+
     </aside>
 
-    <!-- 右侧画板 -->
-    <div class="px-main">
-      <div class="px-canvas-wrap">
-        <canvas id="px-canvas"></canvas>
-        <div id="px-konva-container"></div>
+    <!-- 右侧主区域 -->
+    <div class="px-right-col">
+
+      <!-- 顶部工具条 -->
+      <div class="px-toolbar">
+        <span class="px-toolbar-info" id="px-size-label">32 × 32</span>
+        <span class="px-toolbar-badge" id="px-palette-label">Perler 32 色</span>
+        <span class="px-toolbar-spacer"></span>
+        <div class="px-zoom-group">
+          <button id="px-zoom-out" class="px-mini-btn" type="button" title="缩小">➖</button>
+          <span id="px-zoom-label" class="px-zoom-label">100%</span>
+          <button id="px-zoom-in" class="px-mini-btn" type="button" title="放大">➕</button>
+          <button id="px-zoom-fit" class="px-mini-btn" type="button" title="适应窗口 (F)">适应</button>
+          <button id="px-zoom-100" class="px-mini-btn" type="button" title="1:1 (0)">1:1</button>
+        </div>
       </div>
+
+      <!-- 画布视口 -->
+      <div class="px-main" id="px-viewport">
+        <div class="px-canvas-wrap" id="px-canvas-wrap">
+          <canvas id="px-canvas"></canvas>
+          <div id="px-konva-container"></div>
+        </div>
+        <div class="px-original-hint" id="px-original-hint" hidden>当前显示：原图对比（再次点击「对比原图」切回像素图）</div>
+      </div>
+
+      <!-- 底部色号统计与采购清单 -->
+      <div class="px-bottom-panel">
+        <div class="px-bottom-head">
+          <span class="px-bottom-title">🧾 色号统计与采购清单（<span id="px-bom-count">0</span> 色 / 共 <span id="px-bom-total">0</span> 颗）</span>
+          <div class="px-bottom-actions">
+            <select id="px-bom-sort" class="px-select px-select-sm">
+              <option value="count-desc" selected>按用量降序</option>
+              <option value="count-asc">按用量升序</option>
+              <option value="code-asc">按色号升序</option>
+            </select>
+            <button id="btn-bom-refresh" class="px-mini-btn" type="button">🔄 刷新统计</button>
+          </div>
+        </div>
+        <div id="px-bom-list" class="px-bom-list">
+          <div class="px-empty-small">尚无像素或色板统计</div>
+        </div>
+      </div>
+
     </div>
+
   </div>
+
 </main>
 
 <div id="toast" class="toast"></div>
 
 <script src="../../js/libs/konva.min.js"></script>
-<script src="../../js/pixel-tool.js" defer></script>
+<script src="../../js/libs/xlsx.full.min.js"></script>
+<script src="../../js/libs/papaparse.min.js"></script>
+<script src="../../js/libs/jspdf.umd.min.js"></script>
+<script src="../../js/libs/FileSaver.min.js"></script>
+<script src="../../js/pixel-tool.js"></script>
 <script src="../../js/traffic-guard.js"></script>
 </body>
 </html>

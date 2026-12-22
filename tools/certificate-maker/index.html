@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>荣誉证书生成器 - 工具站</title>
+<link rel="stylesheet" href="../../css/global.css">
+<link rel="stylesheet" href="../../css/certificate-maker.css">
+</head>
+<body>
+
+<div class="tool-page-header theme-header" data-hdr-styled="1" style="position:static!important;display:block!important;padding:8px 16px!important;margin:0 0 8px 0!important;min-height:0!important;text-align:left!important;box-sizing:border-box!important;">
+<!-- __THEME_INJECT_BEGIN__ -->
+<link rel="stylesheet" href="../../css/theme.css">
+<div class="theme-actions" data-act-styled="1" style="position:static!important;top:auto!important;left:auto!important;right:auto!important;z-index:auto!important;width:100%!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:8px 16px!important;margin:0!important;min-height:32px!important;box-sizing:border-box!important;">
+    <a class="cs-icon-btn" id="btn-back-home" href="../../index.html" title="返回首页" aria-label="返回首页" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:15px!important;border-radius:8px!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;">↩️</a>
+    <button class="cs-icon-btn" id="btn-theme" type="button" title="切换主题" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:0!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;"></button>
+  </div>
+<script src="../../js/theme.js"></script>
+<!-- __THEME_INJECT_END__ -->
+</div>
+
+<main class="cm-wrap">
+
+  <aside class="cm-panel">
+    <h1 class="cm-title">🏅 荣誉证书生成器</h1>
+    <p class="cm-sub">12 种证书 · 印章签名 · 二维码 · 批量生成</p>
+
+    <!-- 证书类型 -->
+    <div class="cm-section">
+      <div class="cm-section-title">🏅 证书类型</div>
+      <div class="cm-type-grid" id="cm-type-grid"></div>
+    </div>
+
+    <!-- 纸张 -->
+    <details class="cm-section" open>
+      <summary>📐 纸张与尺寸</summary>
+      <div class="cm-form-row">
+        <label>纸张大小</label>
+        <!-- 【修复1】纸张选择器 id 改为 cm-paper-select，避免与右侧证书 div 的 id="cm-paper" 冲突 -->
+        <select id="cm-paper-select" class="cm-select">
+          <option value="a4-v" selected>A4 竖版（210 × 297 mm）</option>
+          <option value="a4-h">A4 横版（297 × 210 mm）</option>
+          <option value="a3-h">A3 横版（420 × 297 mm）</option>
+          <option value="16k-v">16K 竖版（195 × 270 mm）</option>
+          <option value="custom">自定义（px）</option>
+        </select>
+      </div>
+      <div class="cm-form-row-2" id="cm-custom-size" style="display:none;">
+        <div><label>宽 (px)</label><input type="number" id="cm-custom-w" class="cm-input" value="794" min="200" max="2400"></div>
+        <div><label>高 (px)</label><input type="number" id="cm-custom-h" class="cm-input" value="1123" min="200" max="2400"></div>
+      </div>
+    </details>
+
+    <!-- 背景与边框 -->
+    <details class="cm-section">
+      <summary>🎨 背景与边框</summary>
+      <div class="cm-form-row">
+        <label>背景类型</label>
+        <select id="cm-bg-type" class="cm-select">
+          <option value="plain">纯白</option>
+          <option value="paper" selected>纸张纹理</option>
+          <option value="gradient">暖色渐变</option>
+          <option value="watermark">水印纹理</option>
+          <option value="custom">自定义颜色</option>
+        </select>
+      </div>
+      <div class="cm-form-row" id="cm-bg-color-row" style="display:none;">
+        <label>背景色</label>
+        <input type="color" id="cm-bg-color" value="#fdfaf0">
+      </div>
+      <div class="cm-form-row">
+        <label>边框样式</label>
+        <select id="cm-border" class="cm-select">
+          <option value="double" selected>双线框</option>
+          <option value="europe">欧式角花</option>
+          <option value="chinese">中式回纹</option>
+          <option value="simple">简约线框</option>
+          <option value="none">无边框</option>
+        </select>
+      </div>
+      <div class="cm-form-row-2">
+        <div><label>边框颜色</label><input type="color" id="cm-border-color" value="#8a5a2b"></div>
+        <div><label>边框粗细</label><input type="number" id="cm-border-width" class="cm-input" value="2" min="1" max="8"></div>
+      </div>
+    </details>
+
+    <!-- 文字内容 -->
+    <details class="cm-section" open>
+      <summary>📝 证书文字</summary>
+      <div class="cm-form-row"><label>主标题</label><input type="text" id="cm-title" class="cm-input" value="荣誉证书"></div>
+      <div class="cm-form-row"><label>副标题（英文）</label><input type="text" id="cm-subtitle" class="cm-input" value="CERTIFICATE OF HONOR"></div>
+      <div class="cm-form-row"><label>获奖人 / 姓名</label><input type="text" id="cm-recipient" class="cm-input" value="张三"></div>
+      <div class="cm-form-row">
+        <label>正文模板（支持变量 {name} {award} {event} {date} {org} {no}）</label>
+        <textarea id="cm-body" class="cm-textarea" rows="4">同志在 2024 年度工作中表现优异，荣获 {award}。特发此证，以资鼓励。</textarea>
+      </div>
+      <div class="cm-form-row-2">
+        <div><label>落款单位</label><input type="text" id="cm-org" class="cm-input" value="XX 公司"></div>
+        <div><label>颁发日期</label><input type="date" id="cm-date" class="cm-input"></div>
+      </div>
+      <div class="cm-form-row"><label>证书编号</label><input type="text" id="cm-no" class="cm-input" value="2024-0001"></div>
+    </details>
+
+    <!-- 字体样式 -->
+    <details class="cm-section">
+      <summary>🔤 字体与样式</summary>
+      <div class="cm-form-row">
+        <label>正文字体</label>
+        <select id="cm-font" class="cm-select">
+          <option value="songti" selected>宋体</option>
+          <option value="kaiti">楷体</option>
+          <option value="heiti">黑体</option>
+          <option value="lishu">隶书</option>
+          <option value="xingkai">行楷</option>
+          <option value="yahei">微软雅黑</option>
+        </select>
+      </div>
+      <div class="cm-form-row-2">
+        <div><label>标题字号</label><input type="number" id="cm-title-size" class="cm-input" value="56" min="20" max="120"></div>
+        <div><label>正文字号</label><input type="number" id="cm-body-size" class="cm-input" value="20" min="10" max="40"></div>
+      </div>
+      <div class="cm-form-row-2">
+        <!-- 落款字号（保留 cm-sign-size） -->
+        <div><label>落款字号</label><input type="number" id="cm-sign-size" class="cm-input" value="18" min="10" max="40"></div>
+        <div><label>文字颜色</label><input type="color" id="cm-color" value="#3d3226"></div>
+      </div>
+      <div class="cm-form-row">
+        <label>行距 <span id="cm-line-height-val" class="cm-range-val">1.8</span></label>
+        <input type="range" id="cm-line-height" min="1.2" max="2.5" value="1.8" step="0.1">
+      </div>
+    </details>
+
+    <!-- 印章与签名 -->
+    <details class="cm-section">
+      <summary>🔴 印章与签名</summary>
+      <div class="cm-btn-row">
+        <button id="cm-seal-upload-btn" class="cm-btn" type="button">📤 上传印章</button>
+        <input type="file" id="cm-seal-file" accept="image/*" hidden>
+        <button id="cm-seal-gen" class="cm-btn" type="button">🔴 生成红章</button>
+      </div>
+      <div class="cm-form-row-2">
+        <div><label>印章大小(%)</label><input type="number" id="cm-seal-size" class="cm-input" value="16" min="5" max="40"></div>
+        <div><label>透明度(%)</label><input type="number" id="cm-seal-opacity" class="cm-input" value="85" min="10" max="100"></div>
+      </div>
+      <div class="cm-form-row-2">
+        <div><label>水平位置(%)</label><input type="number" id="cm-seal-x" class="cm-input" value="72" min="0" max="100"></div>
+        <div><label>垂直位置(%)</label><input type="number" id="cm-seal-y" class="cm-input" value="76" min="0" max="100"></div>
+      </div>
+      <div class="cm-btn-row">
+        <button id="cm-seal-clear" class="cm-btn ghost" type="button">清除印章</button>
+      </div>
+
+      <div class="cm-btn-row" style="margin-top:8px;">
+        <button id="cm-sign-upload-btn" class="cm-btn" type="button">✍️ 上传签名</button>
+        <input type="file" id="cm-sign-file" accept="image/*" hidden>
+      </div>
+      <div class="cm-form-row-2">
+        <!-- 【修复2】签名图片大小 id 改为 cm-sign-img-size，避免与落款字号重名 -->
+        <div><label>签名大小(%)</label><input type="number" id="cm-sign-img-size" class="cm-input" value="14" min="5" max="40"></div>
+        <div><label>透明度(%)</label><input type="number" id="cm-sign-opacity" class="cm-input" value="90" min="10" max="100"></div>
+      </div>
+      <div class="cm-form-row-2">
+        <div><label>水平位置(%)</label><input type="number" id="cm-sign-x" class="cm-input" value="50" min="0" max="100"></div>
+        <div><label>垂直位置(%)</label><input type="number" id="cm-sign-y" class="cm-input" value="80" min="0" max="100"></div>
+      </div>
+      <div class="cm-btn-row">
+        <button id="cm-sign-clear" class="cm-btn ghost" type="button">清除签名</button>
+      </div>
+    </details>
+
+    <!-- 二维码 -->
+    <details class="cm-section">
+      <summary>📱 二维码验真</summary>
+      <label class="cm-check"><input type="checkbox" id="cm-qr-enable" checked> 启用二维码</label>
+      <div class="cm-form-row"><label>二维码内容（链接/编号）</label><input type="text" id="cm-qr-content" class="cm-input" value="https://example.com/verify/2024-0001"></div>
+      <div class="cm-form-row-2">
+        <div><label>二维码大小(%)</label><input type="number" id="cm-qr-size" class="cm-input" value="10" min="4" max="20"></div>
+        <div>
+          <label>位置</label>
+          <select id="cm-qr-pos" class="cm-select">
+            <option value="br" selected>右下角</option>
+            <option value="bl">左下角</option>
+            <option value="tr">右上角</option>
+            <option value="tl">左上角</option>
+          </select>
+        </div>
+      </div>
+    </details>
+
+    <!-- 批量生成 -->
+    <details class="cm-section">
+      <summary>📦 批量生成</summary>
+      <p class="cm-hint">粘贴 CSV（第一行为表头），可用列：<code>name, award, event, org, date, no</code></p>
+      <textarea id="cm-batch-csv" class="cm-textarea" rows="5" placeholder="name,award,event,org,date,no&#10;张三,一等奖,2024年度技术大赛,XX公司,2024-12-22,2024-001&#10;李四,二等奖,2024年度技术大赛,XX公司,2024-12-22,2024-002"></textarea>
+      <div class="cm-btn-row">
+        <button id="cm-batch-fill" class="cm-btn" type="button">填入示例 CSV</button>
+        <button id="cm-batch-generate" class="cm-btn primary" type="button">📦 批量生成 ZIP</button>
+      </div>
+      <div class="cm-batch-progress" id="cm-batch-progress" style="display:none;">
+        <div class="cm-progress-bar"><div class="cm-progress-fill" id="cm-progress-fill"></div></div>
+        <span id="cm-progress-text" class="cm-progress-text">0 / 0</span>
+      </div>
+    </details>
+
+    <!-- 导出 -->
+    <details class="cm-section" open>
+      <summary>📤 导出与打印</summary>
+      <div class="cm-form-row">
+        <label>PNG 倍率</label>
+        <select id="cm-png-scale" class="cm-select">
+          <option value="1">1× 标准</option>
+          <option value="2" selected>2× 高清</option>
+          <option value="3">3× 超清</option>
+        </select>
+      </div>
+      <div class="cm-btn-row">
+        <button id="cm-export-png" class="cm-btn primary" type="button">📷 导出 PNG</button>
+        <button id="cm-export-pdf" class="cm-btn primary" type="button">📄 导出 PDF</button>
+      </div>
+      <div class="cm-btn-row">
+        <button id="cm-export-print" class="cm-btn" type="button">🖨️ 打印</button>
+        <button id="cm-export-html" class="cm-btn" type="button">⬇️ 导出 HTML</button>
+      </div>
+      <div class="cm-btn-row">
+        <button id="cm-save-json" class="cm-btn" type="button">💾 保存模板 JSON</button>
+        <label class="cm-btn upload-btn">
+          📂 载入模板
+          <input type="file" id="cm-load-json" accept=".json" hidden>
+        </label>
+      </div>
+    </details>
+
+    <div class="cm-stats" id="cm-stats">准备就绪</div>
+  </aside>
+
+  <section class="cm-main">
+    <div class="cm-toolbar">
+      <div class="cm-toolbar-info" id="cm-toolbar-info">A4 竖版 · 荣誉证书</div>
+      <div class="cm-toolbar-spacer"></div>
+      <div class="cm-zoom-group">
+        <button id="cm-zoom-out" class="cm-mini-btn" type="button" title="缩小">➖</button>
+        <span id="cm-zoom-label" class="cm-zoom-label">100%</span>
+        <button id="cm-zoom-in" class="cm-mini-btn" type="button" title="放大">➕</button>
+        <button id="cm-zoom-fit" class="cm-mini-btn" type="button" title="适应窗口">适应</button>
+        <button id="cm-zoom-100" class="cm-mini-btn" type="button" title="1:1">1:1</button>
+      </div>
+    </div>
+
+    <div class="cm-stage" id="cm-stage">
+      <div class="cm-zoom-wrap" id="cm-zoom-wrap">
+        <div class="cm-paper" id="cm-paper"></div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div class="cm-toast" id="cm-toast"></div>
+
+<script src="../../js/libs/qrcode.js"></script>
+<script src="../../js/libs/html2canvas.min.js"></script>
+<script src="../../js/libs/jspdf.umd.min.js"></script>
+<script src="../../js/libs/jszip.min.js"></script>
+<script src="../../js/libs/FileSaver.min.js"></script>
+<script src="../../js/libs/papaparse.min.js"></script>
+<script src="../../js/certificate-maker.js"></script>
+<script src="../../js/traffic-guard.js"></script>
+</body>
+</html>

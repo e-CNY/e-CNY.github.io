@@ -13,7 +13,7 @@
     { name: '图片处理全家桶', emoji: '🖼️', desc: '8.格式转换与压缩 EXIF查看与清除 图片转ASCII 上传图片设置', href: 'tools/image-toolbox/index.html', category: '图像' },
     { name: '图片编码互转器', emoji: '🖇️', desc: '9.图片Base64互转 纯Base64 字符串 Data URL 常用代码片段', href: 'tools/base64-image/index.html', category: '图像' },
     { name: '多功能美术画板', emoji: '🎨', desc: '10.笔刷类型 形状与擦除 手绘风 贴纸与文字 画布背景 操作 导出', href: 'tools/draw/index.html', category: '图像' },
-    { name: '像素画点阵画板', emoji: '🖌️', desc: '11.画布尺寸 网格 工具箱 笔刷大小 镜像对称 颜色 操作 导出', href: 'tools/pixel-tool/index.html', category: '图像' },
+    { name: '像素画点阵画板', emoji: '🖌️', desc: '11.像素画 拼豆图纸 十字绣 色板量化 色号统计 网格坐标导出', href: 'tools/pixel-tool/index.html', category: '图像' },
     { name: '高级矢量图白板', emoji: '📐', desc: '12.涂鸦 钢笔 矩形 圆形 三角 直线 文字 图片 布尔 网格 快捷键', href: 'tools/vector-board/index.html', category: '图像' },
     { name: '矢量图形格式化', emoji: '🔷', desc: '13.代码编辑 格式化 压缩 清理优化 转DataURI 预览 提取颜色', href: 'tools/svg-tool/index.html', category: '图像' },
     { name: '字体预览与解析', emoji: '🔤', desc: '14.上传字体 文本段落 字号规范表 字符集概览 提取CSS 导出图', href: 'tools/font-tool/index.html', category: '图像' },
@@ -103,7 +103,9 @@
     { name: '矢量图标浏览器', emoji: '🎯', desc: '98.矢量图标 搜索分类 多风格 颜色调节 复制SVG 导出PNG', href: 'tools/vector-icons/index.html', category: '设计' },
     { name: '金融图表分析器', emoji: '💹', desc: '99.K线图 技术指标 均线MACD 成交量 数据导入 高清导出', href: 'tools/finance-chart/index.html', category: '数据' },
     { name: '三维模型查看器', emoji: '🧊', desc: '100.3D模型 STL OBJ 材质灯光 线框 旋转截图', href: 'tools/model-viewer/index.html', category: '设计' },
-    { name: '图片差异对比器', emoji: '🪞', desc: '101.双图对比 差异高亮 卷帘滑动 叠加闪烁 阈值调节 导出', href: 'tools/image-diff/index.html', category: '图像' }
+    { name: '图片差异对比器', emoji: '🪞', desc: '101.双图对比 差异高亮 卷帘滑动 叠加闪烁 阈值调节 导出', href: 'tools/image-diff/index.html', category: '图像' },
+    { name: '荣誉证书生成器', emoji: '🏅', desc: '102.荣誉证书 奖状模板 印章签名 批量生成 高清导出', href: 'tools/certificate-maker/index.html', category: '办公' },
+    { name: '幻灯片生成工具', emoji: '🖥️', desc: '103.Markdown幻灯片 多主题 转场动画 全屏演示 导出HTML', href: 'tools/slides-maker/index.html', category: '办公' }
   ];
 
   /* ================= 路径处理 ================= */

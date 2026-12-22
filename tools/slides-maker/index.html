@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>幻灯片生成工具 - 工具站</title>
+<link rel="stylesheet" href="../../css/global.css">
+<link rel="stylesheet" href="../../css/slides-maker.css">
+</head>
+<body>
+
+<div class="tool-page-header theme-header" data-hdr-styled="1" style="position:static!important;display:block!important;padding:8px 16px!important;margin:0 0 8px 0!important;min-height:0!important;text-align:left!important;box-sizing:border-box!important;">
+<!-- __THEME_INJECT_BEGIN__ -->
+<link rel="stylesheet" href="../../css/theme.css">
+<div class="theme-actions" data-act-styled="1" style="position:static!important;top:auto!important;left:auto!important;right:auto!important;z-index:auto!important;width:100%!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:8px 16px!important;margin:0!important;min-height:32px!important;box-sizing:border-box!important;">
+    <a class="cs-icon-btn" id="btn-back-home" href="../../index.html" title="返回首页" aria-label="返回首页" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:15px!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;">↩️</a>
+    <button class="cs-icon-btn" id="btn-theme" type="button" title="切换主题" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:0!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;"></button>
+  </div>
+<script src="../../js/theme.js"></script>
+<!-- __THEME_INJECT_END__ -->
+</div>
+
+<main class="sl-wrap">
+
+  <aside class="sl-panel">
+    <h1 class="sl-title">🖥️ 幻灯片生成工具</h1>
+    <p class="sl-sub">Markdown 演示 · 多主题 · 转场 · 演讲模式</p>
+
+    <!-- 主题 -->
+    <div class="sl-section">
+      <div class="sl-section-title">🎨 主题配色</div>
+      <div class="sl-theme-grid" id="sl-theme-grid"></div>
+    </div>
+
+    <!-- 转场 -->
+    <div class="sl-section">
+      <div class="sl-section-title">✨ 转场动画</div>
+      <div class="sl-trans-grid" id="sl-trans-grid">
+        <button class="sl-trans-btn active" data-trans="fade">淡入淡出</button>
+        <button class="sl-trans-btn" data-trans="slide-right">从右滑入</button>
+        <button class="sl-trans-btn" data-trans="slide-up">从下滑入</button>
+        <button class="sl-trans-btn" data-trans="zoom">缩放</button>
+        <button class="sl-trans-btn" data-trans="flip">翻转</button>
+        <button class="sl-trans-btn" data-trans="none">无动画</button>
+      </div>
+    </div>
+
+    <!-- 排版与显示 -->
+    <details class="sl-section" open>
+      <summary>🔤 排版与显示</summary>
+      <div class="sl-param-row">
+        <span class="sl-param-name">字号</span>
+        <input type="range" id="sl-scale" min="70" max="160" value="100" step="5">
+        <span class="sl-param-val" id="sl-scale-val">100%</span>
+      </div>
+      <div class="sl-checks">
+        <label class="sl-check"><input type="checkbox" id="sl-show-numbers" checked> 显示页码</label>
+        <label class="sl-check"><input type="checkbox" id="sl-show-progress" checked> 显示进度条</label>
+        <label class="sl-check"><input type="checkbox" id="sl-show-timer" checked> 显示计时器</label>
+        <label class="sl-check"><input type="checkbox" id="sl-show-header"> 页眉显示当前标题</label>
+      </div>
+    </details>
+
+    <!-- 自动播放 -->
+    <details class="sl-section">
+      <summary>⏱️ 自动播放</summary>
+      <div class="sl-param-row">
+        <span class="sl-param-name">间隔</span>
+        <input type="range" id="sl-autoplay-interval" min="2" max="30" value="5" step="1">
+        <span class="sl-param-val" id="sl-autoplay-interval-val">5s</span>
+      </div>
+    </details>
+
+    <!-- 操作 -->
+    <div class="sl-btn-row">
+      <button id="sl-present-btn" class="sl-btn primary" type="button">▶️ 开始演示</button>
+      <button id="sl-present-from" class="sl-btn" type="button">▶️ 从当前页</button>
+    </div>
+
+    <!-- 导出 -->
+    <details class="sl-section" open>
+      <summary>📤 导出</summary>
+      <div class="sl-btn-row">
+        <button id="sl-export-html" class="sl-btn primary" type="button">📄 独立 HTML</button>
+        <button id="sl-export-pdf" class="sl-btn" type="button">🖨️ 打印 / PDF</button>
+      </div>
+      <div class="sl-btn-row">
+        <button id="sl-export-md" class="sl-btn" type="button">⬇️ Markdown .md</button>
+      </div>
+    </details>
+
+    <!-- 历史 -->
+    <details class="sl-section">
+      <summary>🕘 历史记录（<span id="sl-history-count">0</span>）</summary>
+      <div class="sl-history-list" id="sl-history-list"></div>
+      <button id="sl-history-clear" class="sl-btn ghost" style="margin-top:6px;" type="button">清空历史</button>
+    </details>
+
+    <div class="sl-stats" id="sl-stats">共 0 页</div>
+  </aside>
+
+  <section class="sl-main">
+
+    <!-- 顶部工具条 -->
+    <div class="sl-toolbar">
+      <button class="sl-tab-btn active" data-tab="edit" type="button">✏️ 编辑</button>
+      <button class="sl-tab-btn" data-tab="preview" type="button">👁️ 预览（<span id="sl-slide-count">0</span> 页）</button>
+      <div class="sl-toolbar-spacer"></div>
+      <button id="sl-sample" class="sl-mini-btn" type="button">载入示例</button>
+      <button id="sl-clear" class="sl-mini-btn" type="button">清空</button>
+      <input type="file" id="sl-file-input" accept=".md,.txt" hidden>
+      <button id="sl-import-btn" class="sl-mini-btn" type="button">📂 导入 MD</button>
+    </div>
+
+    <!-- 编辑区 -->
+    <div class="sl-pane active" id="sl-pane-edit">
+      <textarea id="sl-input" spellcheck="false" placeholder="# 幻灯片标题&#10;&#10;用 --- 分隔每一页&#10;&#10;Note: 这是演讲者备注，进入演示模式后按 N 查看"></textarea>
+      <div class="sl-edit-hint">
+        💡 提示：<code>---</code> 分隔幻灯片 · <code>Note:</code> 行是演讲者备注 · <code>--</code> 可做页内动画
+      </div>
+    </div>
+
+    <!-- 预览区 -->
+    <div class="sl-pane" id="sl-pane-preview">
+      <div class="sl-preview-list" id="sl-preview-list"></div>
+    </div>
+
+  </section>
+
+</main>
+
+<!-- ==================== 演示模式全屏叠加层 ==================== -->
+<div class="sl-present" id="sl-present" hidden>
+  <div class="sl-present-slides" id="sl-present-slides"></div>
+
+  <!-- 顶部状态栏 -->
+  <div class="sl-present-topbar">
+    <span class="sl-present-header" id="sl-present-header"></span>
+    <div class="sl-present-spacer"></div>
+    <span class="sl-present-timer" id="sl-present-timer">00:00</span>
+    <span class="sl-present-counter" id="sl-present-counter">1 / 0</span>
+    <div class="sl-present-controls">
+      <button id="sl-btn-prev" class="sl-present-btn" type="button" title="上一页 (←)">◀</button>
+      <button id="sl-btn-next" class="sl-present-btn" type="button" title="下一页 (→ / 空格)">▶</button>
+      <button id="sl-btn-autoplay" class="sl-present-btn" type="button" title="自动播放">⏵</button>
+      <button id="sl-btn-thumbs" class="sl-present-btn" type="button" title="缩略图 (T)">▦</button>
+      <button id="sl-btn-notes" class="sl-present-btn" type="button" title="演讲者备注 (N)">📝</button>
+      <button id="sl-btn-black" class="sl-present-btn" type="button" title="黑屏 (B)">⏹</button>
+      <button id="sl-btn-fullscreen" class="sl-present-btn" type="button" title="全屏 (F)">⛶</button>
+      <button id="sl-btn-exit" class="sl-present-btn" type="button" title="退出 (Esc)">✕</button>
+    </div>
+  </div>
+
+  <!-- 进度条 -->
+  <div class="sl-present-progress"><div class="sl-present-progress-fill" id="sl-present-progress-fill"></div></div>
+
+  <!-- 缩略图面板 -->
+  <div class="sl-present-thumbs" id="sl-present-thumbs" hidden>
+    <div class="sl-present-thumbs-inner" id="sl-present-thumbs-inner"></div>
+  </div>
+
+  <!-- 演讲者备注面板 -->
+  <div class="sl-present-notes" id="sl-present-notes" hidden>
+    <div class="sl-present-notes-head">
+      <span>📝 演讲者备注</span>
+      <button class="sl-present-btn" id="sl-present-notes-close" type="button">✕</button>
+    </div>
+    <div class="sl-present-notes-body" id="sl-present-notes-body"></div>
+  </div>
+
+  <!-- 帮助浮层 -->
+  <div class="sl-present-help" id="sl-present-help" hidden>
+    <div class="sl-present-help-inner">
+      <h3>键盘快捷键</h3>
+      <div class="sl-help-grid">
+        <span><kbd>→</kbd> / <kbd>空格</kbd> / <kbd>PgDn</kbd></span><span>下一页</span>
+        <span><kbd>←</kbd> / <kbd>PgUp</kbd></span><span>上一页</span>
+        <span><kbd>Home</kbd></span><span>第一页</span>
+        <span><kbd>End</kbd></span><span>最后一页</span>
+        <span><kbd>F</kbd></span><span>进入/退出全屏</span>
+        <span><kbd>N</kbd></span><span>显示/隐藏演讲者备注</span>
+        <span><kbd>T</kbd></span><span>显示/隐藏缩略图导航</span>
+        <span><kbd>B</kbd></span><span>黑屏/取消黑屏</span>
+        <span><kbd>P</kbd></span><span>自动播放 开/关</span>
+        <span><kbd>?</kbd></span><span>显示/隐藏本帮助</span>
+        <span><kbd>Esc</kbd></span><span>退出演示</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 黑屏遮罩 -->
+  <div class="sl-present-blackout" id="sl-present-blackout" hidden></div>
+</div>
+
+<div class="sl-toast" id="sl-toast"></div>
+
+<script src="../../js/libs/marked.min.js"></script>
+<script src="../../js/libs/highlight.min.js"></script>
+<script src="../../js/libs/FileSaver.min.js"></script>
+<script src="../../js/slides-maker.js"></script>
+<script src="../../js/traffic-guard.js"></script>
+</body>
+</html>
