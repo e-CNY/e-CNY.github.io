@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>类型声明生成器 - 工具站</title>
+<link rel="stylesheet" href="../../css/global.css">
+<link rel="stylesheet" href="../../css/type-generator.css">
+</head>
+<body>
+
+<div class="tool-page-header theme-header" data-hdr-styled="1" style="position:static!important;display:block!important;padding:8px 16px!important;margin:0 0 8px 0!important;min-height:0!important;text-align:left!important;box-sizing:border-box!important;">
+<!-- __THEME_INJECT_BEGIN__ -->
+<link rel="stylesheet" href="../../css/theme.css">
+<div class="theme-actions" data-act-styled="1" style="position:static!important;top:auto!important;left:auto!important;right:auto!important;z-index:auto!important;width:100%!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:8px 16px!important;margin:0!important;min-height:32px!important;box-sizing:border-box!important;">
+    <a class="cs-icon-btn" id="btn-back-home" href="../../index.html" title="返回首页" aria-label="返回首页" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:15px!important;border-radius:8px!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;">↩️</a>
+    <button class="cs-icon-btn" id="btn-theme" type="button" title="切换主题" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:0!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;"></button>
+  </div>
+<script src="../../js/theme.js"></script>
+<!-- __THEME_INJECT_END__ -->
+</div>
+
+<main class="tg-wrap">
+
+  <aside class="tg-panel">
+    <h1 class="tg-title">🧬 类型声明生成器</h1>
+    <p class="tg-sub">JSON → TypeScript / Zod / JSON Schema / JSDoc</p>
+
+    <!-- 模板 -->
+    <div class="tg-section">
+      <div class="tg-section-title">📑 示例模板</div>
+      <div class="tg-tpl-grid" id="tg-tpl-grid">
+        <button class="tg-tpl-btn active" data-tpl="user">用户信息</button>
+        <button class="tg-tpl-btn" data-tpl="product">商品列表</button>
+        <button class="tg-tpl-btn" data-tpl="api">API 响应</button>
+        <button class="tg-tpl-btn" data-tpl="config">配置项</button>
+        <button class="tg-tpl-btn" data-tpl="order">嵌套订单</button>
+        <button class="tg-tpl-btn" data-tpl="mixed">混合数组</button>
+      </div>
+    </div>
+
+    <!-- 输出设置 -->
+    <details class="tg-section" open>
+      <summary>⚙️ 输出设置</summary>
+      <div class="tg-form-row">
+        <label>根类型名</label>
+        <input type="text" id="tg-root-name" class="tg-input" value="Root" placeholder="例如 User / ApiResponse">
+      </div>
+      <div class="tg-form-row">
+        <label>输出格式</label>
+        <select id="tg-output-format" class="tg-select">
+          <option value="interface" selected>TypeScript interface</option>
+          <option value="type">TypeScript type 别名</option>
+          <option value="zod">Zod schema</option>
+          <option value="jsonschema">JSON Schema (Draft 7)</option>
+          <option value="jsdoc">JSDoc @typedef</option>
+        </select>
+      </div>
+      <div class="tg-form-row">
+        <label>属性命名风格</label>
+        <select id="tg-prop-style" class="tg-select">
+          <option value="preserve" selected>保持原样</option>
+          <option value="camel">camelCase</option>
+          <option value="pascal">PascalCase</option>
+          <option value="snake">snake_case</option>
+          <option value="kebab">kebab-case</option>
+        </select>
+      </div>
+      <div class="tg-form-row-2">
+        <div>
+          <label>缩进</label>
+          <select id="tg-indent" class="tg-select">
+            <option value="2" selected>2 空格</option>
+            <option value="4">4 空格</option>
+          </select>
+        </div>
+        <div>
+          <label>字段可选性</label>
+          <select id="tg-optional" class="tg-select">
+            <option value="all" selected>全部可选 ?</option>
+            <option value="none">全部必填</option>
+            <option value="mixed">按多样本自动判断</option>
+          </select>
+        </div>
+      </div>
+      <div class="tg-checks">
+        <label class="tg-check"><input type="checkbox" id="tg-readonly"> 属性加上 readonly</label>
+        <label class="tg-check"><input type="checkbox" id="tg-export" checked> 添加 export</label>
+        <label class="tg-check"><input type="checkbox" id="tg-semicolon" checked> 结尾分号</label>
+        <label class="tg-check"><input type="checkbox" id="tg-split" checked> 嵌套对象拆分独立 interface</label>
+        <label class="tg-check"><input type="checkbox" id="tg-iso-date"> ISO 日期识别为 Date</label>
+        <label class="tg-check"><input type="checkbox" id="tg-nullable"> null 自动加 | null</label>
+        <label class="tg-check"><input type="checkbox" id="tg-comments" checked> 生成注释统计</label>
+        <label class="tg-check"><input type="checkbox" id="tg-check-ts" checked> 用 TypeScript 做语法检查</label>
+      </div>
+    </details>
+
+    <!-- 操作 -->
+    <div class="tg-btn-row">
+      <button id="tg-generate" class="tg-btn primary" type="button">✨ 生成类型</button>
+      <button id="tg-copy" class="tg-btn" type="button">📋 复制代码</button>
+    </div>
+    <div class="tg-btn-row">
+      <button id="tg-download-ts" class="tg-btn" type="button">⬇️ 下载 .ts</button>
+      <button id="tg-download-schema" class="tg-btn" type="button">⬇️ 下载 Schema JSON</button>
+    </div>
+    <div class="tg-btn-row">
+      <button id="tg-download-html" class="tg-btn" type="button">⬇️ 导出 HTML 报告</button>
+      <button id="tg-clear" class="tg-btn ghost" type="button">清空</button>
+    </div>
+
+    <!-- 历史 -->
+    <details class="tg-section">
+      <summary>🕘 历史记录（<span id="tg-history-count">0</span>）</summary>
+      <div id="tg-history" class="tg-history-list"></div>
+      <button id="tg-history-clear" class="tg-btn ghost" style="margin-top:6px;" type="button">清空历史</button>
+    </details>
+
+    <div class="tg-stats" id="tg-stats">等待输入 JSON</div>
+  </aside>
+
+  <section class="tg-main">
+
+    <!-- 工具条 -->
+    <div class="tg-toolbar">
+      <button class="tg-tab-btn active" data-pane="input" type="button">✏️ JSON 输入</button>
+      <button class="tg-tab-btn" data-pane="code" type="button">🧾 生成代码</button>
+      <button class="tg-tab-btn" data-pane="fields" type="button">🌲 字段树</button>
+      <button class="tg-tab-btn" data-pane="schema" type="button">📊 JSON Schema</button>
+      <div class="tg-toolbar-spacer"></div>
+      <button id="tg-paste-btn" class="tg-mini-btn" type="button">📋 从剪贴板读取</button>
+      <label class="tg-mini-btn upload-btn">
+        📂 导入 JSON
+        <input type="file" id="tg-file-input" accept=".json,.txt,application/json" hidden>
+      </label>
+    </div>
+
+    <!-- 输入区 -->
+    <div class="tg-pane active" id="tg-pane-input">
+      <textarea id="tg-input" class="tg-input-area" spellcheck="false" placeholder='粘贴 JSON，例如：&#10;{&#10;  "id": 1,&#10;  "name": "张三",&#10;  "tags": ["vip", "new"],&#10;  "address": { "city": "上海", "zip": "200000" }&#10;}'></textarea>
+      <div class="tg-input-hint">
+        💡 支持多份 JSON 样本（用 <code>---</code> 分隔）自动合并类型；支持自动修复尾部逗号、单引号、注释等常见非标准 JSON。
+      </div>
+      <div class="tg-input-error" id="tg-input-error" hidden></div>
+    </div>
+
+    <!-- 代码输出区 -->
+    <div class="tg-pane" id="tg-pane-code">
+      <div class="tg-code-toolbar">
+        <span id="tg-code-status" class="tg-code-status">就绪</span>
+        <div class="tg-code-toolbar-spacer"></div>
+        <span id="tg-code-stats" class="tg-code-stats"></span>
+      </div>
+      <pre class="tg-code-output"><code id="tg-code-inner" class="hljs language-typescript"></code></pre>
+    </div>
+
+    <!-- 字段树 -->
+    <div class="tg-pane" id="tg-pane-fields">
+      <div id="tg-fields-tree" class="tg-fields-tree">
+        <div class="tg-empty-small">生成后显示字段结构树</div>
+      </div>
+    </div>
+
+    <!-- JSON Schema -->
+    <div class="tg-pane" id="tg-pane-schema">
+      <pre class="tg-code-output"><code id="tg-schema-inner" class="hljs language-json"></code></pre>
+    </div>
+
+  </section>
+
+</main>
+
+<div class="tg-toast" id="tg-toast"></div>
+
+<script src="../../js/libs/highlight.min.js"></script>
+<script src="../../js/libs/prettier/typescript.min.js"></script>
+<script src="../../js/libs/FileSaver.min.js"></script>
+<script src="../../js/type-generator.js"></script>
+<script src="../../js/traffic-guard.js"></script>
+</body>
+</html>

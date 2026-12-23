@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>元标签生成工具 - 工具站</title>
+<link rel="stylesheet" href="../../css/global.css">
+<link rel="stylesheet" href="../../css/meta-tags-generator.css">
+</head>
+<body>
+
+<div class="tool-page-header theme-header" data-hdr-styled="1" style="position:static!important;display:block!important;padding:8px 16px!important;margin:0 0 8px 0!important;min-height:0!important;text-align:left!important;box-sizing:border-box!important;">
+<!-- __THEME_INJECT_BEGIN__ -->
+<link rel="stylesheet" href="../../css/theme.css">
+<div class="theme-actions" data-act-styled="1" style="position:static!important;top:auto!important;left:auto!important;right:auto!important;z-index:auto!important;width:100%!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:8px 16px!important;margin:0!important;min-height:32px!important;box-sizing:border-box!important;">
+    <a class="cs-icon-btn" id="btn-back-home" href="../../index.html" title="返回首页" aria-label="返回首页" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:15px!important;border-radius:8px!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;">↩️</a>
+    <button class="cs-icon-btn" id="btn-theme" type="button" title="切换主题" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:0!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;"></button>
+  </div>
+<script src="../../js/theme.js"></script>
+<!-- __THEME_INJECT_END__ -->
+</div>
+
+<main class="mt-wrap">
+
+  <aside class="mt-panel">
+    <h1 class="mt-title">🔖 元标签生成工具</h1>
+    <p class="mt-sub">SEO · Open Graph · Twitter Card · JSON-LD</p>
+
+    <!-- 模板 -->
+    <div class="mt-section">
+      <div class="mt-section-title">📑 页面模板</div>
+      <div class="mt-tpl-grid" id="mt-tpl-grid">
+        <button class="mt-tpl-btn active" data-tpl="home">官网首页</button>
+        <button class="mt-tpl-btn" data-tpl="blog">博客文章</button>
+        <button class="mt-tpl-btn" data-tpl="product">电商商品</button>
+        <button class="mt-tpl-btn" data-tpl="org">企业组织</button>
+        <button class="mt-tpl-btn" data-tpl="faq">FAQ 问答</button>
+        <button class="mt-tpl-btn" data-tpl="job">招聘页面</button>
+        <button class="mt-tpl-btn" data-tpl="event">活动页</button>
+        <button class="mt-tpl-btn" data-tpl="article">技术文章</button>
+      </div>
+    </div>
+
+    <!-- 基础信息 -->
+    <details class="mt-section" open>
+      <summary>📝 基础信息</summary>
+      <div class="mt-form-row">
+        <label>页面标题（title）</label>
+        <input type="text" id="mt-title" class="mt-input" placeholder="例如：星辰科技 - 打造下一代云服务">
+        <div class="mt-len-hint" id="mt-title-len"></div>
+      </div>
+      <div class="mt-form-row">
+        <label>描述（description）</label>
+        <textarea id="mt-desc" class="mt-textarea" rows="3" placeholder="120~160 字符最佳"></textarea>
+        <div class="mt-len-hint" id="mt-desc-len"></div>
+      </div>
+      <div class="mt-form-row">
+        <label>关键词（keywords，逗号分隔）</label>
+        <input type="text" id="mt-keywords" class="mt-input" placeholder="云服务, SaaS, 企业, AI">
+      </div>
+      <div class="mt-form-row-2">
+        <div><label>作者（author）</label><input type="text" id="mt-author" class="mt-input" placeholder="星辰科技"></div>
+        <div><label>语言（lang）</label><input type="text" id="mt-lang" class="mt-input" value="zh-CN"></div>
+      </div>
+      <div class="mt-form-row">
+        <label>页面 URL</label>
+        <input type="text" id="mt-url" class="mt-input" placeholder="https://example.com/">
+      </div>
+      <div class="mt-form-row">
+        <label>Canonical URL（留空则用页面 URL）</label>
+        <input type="text" id="mt-canonical" class="mt-input" placeholder="https://example.com/canonical">
+      </div>
+      <div class="mt-form-row-2">
+        <div><label>Theme Color</label><input type="color" id="mt-theme-color" value="#0f172a"></div>
+        <div><label>Favicon URL</label><input type="text" id="mt-favicon" class="mt-input" placeholder="/favicon.ico"></div>
+      </div>
+      <div class="mt-form-row">
+        <label>Apple Touch Icon URL</label>
+        <input type="text" id="mt-apple-icon" class="mt-input" placeholder="/apple-touch-icon.png">
+      </div>
+    </details>
+
+    <!-- Robots -->
+    <details class="mt-section">
+      <summary>🤖 Robots 与抓取</summary>
+      <div class="mt-form-row-2">
+        <div>
+          <label>索引</label>
+          <select id="mt-robots-index" class="mt-select">
+            <option value="index" selected>允许索引 index</option>
+            <option value="noindex">禁止索引 noindex</option>
+          </select>
+        </div>
+        <div>
+          <label>链接追踪</label>
+          <select id="mt-robots-follow" class="mt-select">
+            <option value="follow" selected>允许追踪 follow</option>
+            <option value="nofollow">禁止追踪 nofollow</option>
+          </select>
+        </div>
+      </div>
+      <div class="mt-checks">
+        <label class="mt-check"><input type="checkbox" id="mt-robots-noarchive"> 不缓存 noarchive</label>
+        <label class="mt-check"><input type="checkbox" id="mt-robots-nosnippet"> 不显示摘要 nosnippet</label>
+        <label class="mt-check"><input type="checkbox" id="mt-robots-noodp"> 不使用 DMOZ noodp</label>
+        <label class="mt-check"><input type="checkbox" id="mt-robots-noimageindex"> 不索引图片 noimageindex</label>
+      </div>
+    </details>
+
+    <!-- Open Graph -->
+    <details class="mt-section" open>
+      <summary>📘 Open Graph（Facebook / 微信 / LinkedIn）</summary>
+      <div class="mt-form-row-2">
+        <div>
+          <label>og:type</label>
+          <select id="mt-og-type" class="mt-select">
+            <option value="website" selected>website 网站</option>
+            <option value="article">article 文章</option>
+            <option value="product">product 商品</option>
+            <option value="profile">profile 个人</option>
+            <option value="video.movie">video.movie 视频</option>
+            <option value="music.song">music.song 音乐</option>
+            <option value="book">book 书籍</option>
+          </select>
+        </div>
+        <div><label>og:site_name</label><input type="text" id="mt-og-site-name" class="mt-input" placeholder="星辰科技"></div>
+      </div>
+      <div class="mt-form-row-2">
+        <div><label>og:locale</label><input type="text" id="mt-og-locale" class="mt-input" value="zh_CN"></div>
+        <div><label>og:locale:alternate</label><input type="text" id="mt-og-locale-alt" class="mt-input" placeholder="en_US"></div>
+      </div>
+      <div class="mt-form-row">
+        <label>og:image URL（分享卡片主图）</label>
+        <div class="mt-image-row">
+          <input type="text" id="mt-og-image" class="mt-input" placeholder="https://example.com/og.jpg">
+          <label class="mt-mini-btn upload-btn">📁 上传<input type="file" id="mt-og-image-file" accept="image/*" hidden></label>
+        </div>
+        <div class="mt-image-hint">推荐 1200×630（比例 1.91:1），≤5MB</div>
+      </div>
+      <div class="mt-form-row-2">
+        <div><label>og:image:width</label><input type="number" id="mt-og-image-w" class="mt-input" value="1200" min="0" max="9999"></div>
+        <div><label>og:image:height</label><input type="number" id="mt-og-image-h" class="mt-input" value="630" min="0" max="9999"></div>
+      </div>
+      <div class="mt-form-row">
+        <label>og:image:alt</label>
+        <input type="text" id="mt-og-image-alt" class="mt-input" placeholder="分享图描述">
+      </div>
+      <div class="mt-form-row">
+        <label>og:video URL（可选）</label>
+        <input type="text" id="mt-og-video" class="mt-input" placeholder="https://example.com/video.mp4">
+      </div>
+    </details>
+
+    <!-- Twitter -->
+    <details class="mt-section">
+      <summary>🐦 Twitter Card</summary>
+      <div class="mt-form-row">
+        <label>card 类型</label>
+        <select id="mt-tw-card" class="mt-select">
+          <option value="summary_large_image" selected>summary_large_image 大图</option>
+          <option value="summary">summary 小图</option>
+          <option value="player">player 视频播放</option>
+        </select>
+      </div>
+      <div class="mt-form-row-2">
+        <div><label>twitter:site（@账号）</label><input type="text" id="mt-tw-site" class="mt-input" placeholder="@yoursite"></div>
+        <div><label>twitter:creator</label><input type="text" id="mt-tw-creator" class="mt-input" placeholder="@author"></div>
+      </div>
+      <div class="mt-form-row">
+        <label>twitter:image（留空则复用 og:image）</label>
+        <input type="text" id="mt-tw-image" class="mt-input" placeholder="https://example.com/twitter.jpg">
+      </div>
+    </details>
+
+    <!-- 高级 SEO -->
+    <details class="mt-section">
+      <summary>⚙️ 高级 SEO 选项</summary>
+      <div class="mt-form-row">
+        <label>hreflang（格式：语言,URL；每行一条）</label>
+        <textarea id="mt-hreflang" class="mt-textarea" rows="3" placeholder="zh-CN,https://example.com/zh&#10;en,https://example.com/en"></textarea>
+      </div>
+      <div class="mt-form-row-2">
+        <div><label>上一页 prev URL</label><input type="text" id="mt-prev" class="mt-input"></div>
+        <div><label>下一页 next URL</label><input type="text" id="mt-next" class="mt-input"></div>
+      </div>
+      <div class="mt-form-row-2">
+        <div><label>amphtml URL</label><input type="text" id="mt-amp" class="mt-input"></div>
+        <div><label>manifest URL</label><input type="text" id="mt-manifest" class="mt-input" placeholder="/manifest.json"></div>
+      </div>
+      <div class="mt-form-row">
+        <label>referrer 策略</label>
+        <select id="mt-referrer" class="mt-select">
+          <option value="" selected>不输出</option>
+          <option value="no-referrer">no-referrer</option>
+          <option value="origin">origin</option>
+          <option value="no-referrer-when-downgrade">no-referrer-when-downgrade</option>
+          <option value="origin-when-cross-origin">origin-when-cross-origin</option>
+          <option value="same-origin">same-origin</option>
+          <option value="strict-origin-when-cross-origin">strict-origin-when-cross-origin</option>
+          <option value="unsafe-url">unsafe-url</option>
+        </select>
+      </div>
+    </details>
+
+    <!-- JSON-LD -->
+    <details class="mt-section" open>
+      <summary>📊 JSON-LD 结构化数据</summary>
+      <div class="mt-form-row">
+        <label>结构化数据类型</label>
+        <select id="mt-ld-type" class="mt-select">
+          <option value="none">不生成</option>
+          <option value="website" selected>WebSite 网站</option>
+          <option value="organization">Organization 组织</option>
+          <option value="article">Article 文章</option>
+          <option value="product">Product 商品</option>
+          <option value="faq">FAQPage 问答</option>
+          <option value="job">JobPosting 招聘</option>
+          <option value="event">Event 活动</option>
+        </select>
+      </div>
+
+      <div class="mt-ld-fields" id="mt-ld-fields-website">
+        <div class="mt-form-row"><label>网站名称</label><input type="text" id="mt-ld-site-name" class="mt-input" placeholder="星辰科技"></div>
+        <div class="mt-form-row"><label>站点 URL</label><input type="text" id="mt-ld-site-url" class="mt-input" placeholder="https://example.com"></div>
+        <div class="mt-form-row"><label>搜索 URL 模板（可选）</label><input type="text" id="mt-ld-search-url" class="mt-input" placeholder="https://example.com/search?q={search_term_string}"></div>
+      </div>
+
+      <div class="mt-ld-fields" id="mt-ld-fields-organization" style="display:none;">
+        <div class="mt-form-row"><label>组织名称</label><input type="text" id="mt-ld-org-name" class="mt-input"></div>
+        <div class="mt-form-row"><label>URL</label><input type="text" id="mt-ld-org-url" class="mt-input"></div>
+        <div class="mt-form-row"><label>Logo URL</label><input type="text" id="mt-ld-org-logo" class="mt-input" placeholder="https://example.com/logo.png"></div>
+        <div class="mt-form-row"><label>社媒链接（每行一个）</label><textarea id="mt-ld-org-sameas" class="mt-textarea" rows="2"></textarea></div>
+      </div>
+
+      <div class="mt-ld-fields" id="mt-ld-fields-article" style="display:none;">
+        <div class="mt-form-row"><label>文章标题 headline</label><input type="text" id="mt-ld-art-headline" class="mt-input"></div>
+        <div class="mt-form-row"><label>主图 URL</label><input type="text" id="mt-ld-art-image" class="mt-input"></div>
+        <div class="mt-form-row-2">
+          <div><label>作者</label><input type="text" id="mt-ld-art-author" class="mt-input"></div>
+          <div><label>发布者</label><input type="text" id="mt-ld-art-publisher" class="mt-input"></div>
+        </div>
+        <div class="mt-form-row-2">
+          <div><label>发布日期</label><input type="date" id="mt-ld-art-date" class="mt-input"></div>
+          <div><label>修改日期</label><input type="date" id="mt-ld-art-mod" class="mt-input"></div>
+        </div>
+      </div>
+
+      <div class="mt-ld-fields" id="mt-ld-fields-product" style="display:none;">
+        <div class="mt-form-row"><label>商品名称</label><input type="text" id="mt-ld-prod-name" class="mt-input"></div>
+        <div class="mt-form-row"><label>图片 URL</label><input type="text" id="mt-ld-prod-image" class="mt-input"></div>
+        <div class="mt-form-row"><label>描述</label><textarea id="mt-ld-prod-desc" class="mt-textarea" rows="2"></textarea></div>
+        <div class="mt-form-row-2">
+          <div><label>SKU</label><input type="text" id="mt-ld-prod-sku" class="mt-input"></div>
+          <div><label>品牌</label><input type="text" id="mt-ld-prod-brand" class="mt-input"></div>
+        </div>
+        <div class="mt-form-row-2">
+          <div><label>价格</label><input type="text" id="mt-ld-prod-price" class="mt-input"></div>
+          <div><label>货币</label><input type="text" id="mt-ld-prod-currency" class="mt-input" value="CNY"></div>
+        </div>
+        <div class="mt-form-row">
+          <label>库存状态</label>
+          <select id="mt-ld-prod-avail" class="mt-select">
+            <option value="https://schema.org/InStock" selected>InStock 有货</option>
+            <option value="https://schema.org/OutOfStock">OutOfStock 缺货</option>
+            <option value="https://schema.org/PreOrder">PreOrder 预订</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="mt-ld-fields" id="mt-ld-fields-faq" style="display:none;">
+        <div class="mt-form-row">
+          <label>问答列表（每行一条：问题 | 答案）</label>
+          <textarea id="mt-ld-faq-list" class="mt-textarea" rows="5" placeholder="产品支持哪些付款方式？ | 支持微信、支付宝、银联"></textarea>
+        </div>
+      </div>
+
+      <div class="mt-ld-fields" id="mt-ld-fields-job" style="display:none;">
+        <div class="mt-form-row"><label>职位名称</label><input type="text" id="mt-ld-job-title" class="mt-input"></div>
+        <div class="mt-form-row"><label>公司名</label><input type="text" id="mt-ld-job-org" class="mt-input"></div>
+        <div class="mt-form-row"><label>工作地点</label><input type="text" id="mt-ld-job-loc" class="mt-input"></div>
+        <div class="mt-form-row"><label>职位描述</label><textarea id="mt-ld-job-desc" class="mt-textarea" rows="2"></textarea></div>
+      </div>
+
+      <div class="mt-ld-fields" id="mt-ld-fields-event" style="display:none;">
+        <div class="mt-form-row"><label>活动名称</label><input type="text" id="mt-ld-ev-name" class="mt-input"></div>
+        <div class="mt-form-row"><label>活动地点</label><input type="text" id="mt-ld-ev-loc" class="mt-input"></div>
+        <div class="mt-form-row-2">
+          <div><label>开始时间</label><input type="text" id="mt-ld-ev-start" class="mt-input" placeholder="2024-12-25T19:00"></div>
+          <div><label>结束时间</label><input type="text" id="mt-ld-ev-end" class="mt-input" placeholder="2024-12-25T22:00"></div>
+        </div>
+      </div>
+    </details>
+
+    <!-- 导出 -->
+    <details class="mt-section" open>
+      <summary>📤 导出</summary>
+      <div class="mt-btn-row">
+        <button id="mt-copy-html" class="mt-btn primary" type="button">📋 复制 HTML</button>
+        <button id="mt-copy-ld" class="mt-btn" type="button">📋 复制 JSON-LD</button>
+      </div>
+      <div class="mt-btn-row">
+        <button id="mt-dl-html" class="mt-btn" type="button">⬇️ 下载 .html</button>
+        <button id="mt-dl-json" class="mt-btn" type="button">⬇️ 下载 .json</button>
+      </div>
+      <div class="mt-btn-row">
+        <button id="mt-dl-preview" class="mt-btn primary" type="button">⬇️ 独立预览 HTML</button>
+      </div>
+      <div class="mt-btn-row">
+        <button id="mt-sample" class="mt-btn ghost" type="button">载入示例</button>
+        <button id="mt-clear" class="mt-btn ghost" type="button">清空</button>
+      </div>
+    </details>
+
+    <!-- 批量 -->
+    <details class="mt-section">
+      <summary>📦 批量生成</summary>
+      <p class="mt-hint">每行一套：<code>url,title,description,image</code></p>
+      <textarea id="mt-batch-csv" class="mt-textarea" rows="4" placeholder="url,title,description,image"></textarea>
+      <div class="mt-btn-row">
+        <button id="mt-batch-fill" class="mt-btn ghost" type="button">填入示例</button>
+        <button id="mt-batch-gen" class="mt-btn primary" type="button">📦 生成 ZIP</button>
+      </div>
+    </details>
+
+    <div class="mt-stats" id="mt-stats">就绪</div>
+  </aside>
+
+  <section class="mt-main">
+
+    <!-- 顶部工具条 -->
+    <div class="mt-toolbar">
+      <button class="mt-tab-btn active" data-tab="code" type="button">📋 HTML 代码</button>
+      <button class="mt-tab-btn" data-tab="google" type="button">🔍 Google 搜索预览</button>
+      <button class="mt-tab-btn" data-tab="og" type="button">📘 Facebook / OG 卡片</button>
+      <button class="mt-tab-btn" data-tab="twitter" type="button">🐦 Twitter 卡片</button>
+      <button class="mt-tab-btn" data-tab="jsonld" type="button">📊 JSON-LD</button>
+      <div class="mt-toolbar-spacer"></div>
+      <span class="mt-toolbar-info" id="mt-toolbar-info"></span>
+    </div>
+
+    <!-- 代码预览 -->
+    <div class="mt-pane active" id="mt-pane-code">
+      <div class="mt-code-wrap">
+        <pre id="mt-code-output" class="mt-code-output"><code id="mt-code-inner"></code></pre>
+      </div>
+    </div>
+
+    <!-- Google 预览 -->
+    <div class="mt-pane" id="mt-pane-google">
+      <div class="mt-preview-stage">
+        <div class="mt-google-card">
+          <div class="mt-google-url" id="mt-google-url">example.com</div>
+          <div class="mt-google-title" id="mt-google-title">页面标题</div>
+          <div class="mt-google-desc" id="mt-google-desc">页面描述</div>
+        </div>
+        <div class="mt-preview-note">※ 模拟 Google 搜索结果样式，实际显示受长度、权重等影响</div>
+      </div>
+    </div>
+
+    <!-- OG 预览 -->
+    <div class="mt-pane" id="mt-pane-og">
+      <div class="mt-preview-stage">
+        <div class="mt-og-card">
+          <div class="mt-og-image-wrap">
+            <img id="mt-og-img" alt="og image" class="mt-og-img">
+            <div class="mt-og-img-empty" id="mt-og-img-empty">无图片</div>
+          </div>
+          <div class="mt-og-info">
+            <div class="mt-og-domain" id="mt-og-domain">example.com</div>
+            <div class="mt-og-title" id="mt-og-title">页面标题</div>
+            <div class="mt-og-desc" id="mt-og-desc">页面描述</div>
+          </div>
+        </div>
+        <div class="mt-preview-note">※ 模拟 Facebook / 微信分享卡片样式（1.91:1 比例）</div>
+      </div>
+    </div>
+
+    <!-- Twitter 预览 -->
+    <div class="mt-pane" id="mt-pane-twitter">
+      <div class="mt-preview-stage">
+        <div class="mt-tw-card" id="mt-tw-card">
+          <div class="mt-tw-image-wrap">
+            <img id="mt-tw-img" alt="twitter image" class="mt-tw-img">
+            <div class="mt-tw-img-empty" id="mt-tw-img-empty">无图片</div>
+          </div>
+          <div class="mt-tw-info">
+            <div class="mt-tw-domain" id="mt-tw-domain">example.com</div>
+            <div class="mt-tw-title" id="mt-tw-title">页面标题</div>
+            <div class="mt-tw-desc" id="mt-tw-desc">页面描述</div>
+          </div>
+        </div>
+        <div class="mt-preview-note">※ 模拟 Twitter Card 样式（large image / summary）</div>
+      </div>
+    </div>
+
+    <!-- JSON-LD 预览 -->
+    <div class="mt-pane" id="mt-pane-jsonld">
+      <div class="mt-code-wrap">
+        <pre id="mt-ld-output" class="mt-code-output"><code id="mt-ld-inner"></code></pre>
+      </div>
+    </div>
+
+  </section>
+
+</main>
+
+<div class="mt-toast" id="mt-toast"></div>
+
+<script src="../../js/libs/papaparse.min.js"></script>
+<script src="../../js/libs/jszip.min.js"></script>
+<script src="../../js/libs/FileSaver.min.js"></script>
+<script src="../../js/meta-tags-generator.js"></script>
+<script src="../../js/traffic-guard.js"></script>
+</body>
+</html>

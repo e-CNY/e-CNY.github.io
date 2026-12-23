@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数据脱敏处理器 - 工具站</title>
+<link rel="stylesheet" href="../../css/global.css">
+<link rel="stylesheet" href="../../css/data-masker.css">
+</head>
+<body>
+
+<div class="tool-page-header theme-header" data-hdr-styled="1" style="position:static!important;display:block!important;padding:8px 16px!important;margin:0 0 8px 0!important;min-height:0!important;text-align:left!important;box-sizing:border-box!important;">
+<!-- __THEME_INJECT_BEGIN__ -->
+<link rel="stylesheet" href="../../css/theme.css">
+<div class="theme-actions" data-act-styled="1" style="position:static!important;top:auto!important;left:auto!important;right:auto!important;z-index:auto!important;width:100%!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:8px 16px!important;margin:0!important;min-height:32px!important;box-sizing:border-box!important;">
+    <a class="cs-icon-btn" id="btn-back-home" href="../../index.html" title="返回首页" aria-label="返回首页" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:15px!important;border-radius:8px!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;">↩️</a>
+    <button class="cs-icon-btn" id="btn-theme" type="button" title="切换主题" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:0!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;"></button>
+  </div>
+<script src="../../js/theme.js"></script>
+<!-- __THEME_INJECT_END__ -->
+</div>
+
+<main class="dm-wrap">
+
+  <aside class="dm-panel">
+    <h1 class="dm-title">🎭 数据脱敏处理器</h1>
+    <p class="dm-sub">自动识别敏感字段 · 批量脱敏 · 隐私合规</p>
+
+    <!-- 预设模板 -->
+    <div class="dm-section">
+      <div class="dm-section-title">📑 预设模板</div>
+      <div class="dm-tpl-grid" id="dm-tpl-grid">
+        <button class="dm-tpl-btn active" data-tpl="users">用户列表</button>
+        <button class="dm-tpl-btn" data-tpl="orders">订单数据</button>
+        <button class="dm-tpl-btn" data-tpl="employees">员工名单</button>
+        <button class="dm-tpl-btn" data-tpl="customers">客服记录</button>
+        <button class="dm-tpl-btn" data-tpl="logs">日志文本</button>
+        <button class="dm-tpl-btn" data-tpl="apiJson">JSON 接口</button>
+      </div>
+    </div>
+
+    <!-- 全局选项 -->
+    <details class="dm-section" open>
+      <summary>⚙️ 全局脱敏选项</summary>
+      <div class="dm-form-row">
+        <label>默认脱敏策略</label>
+        <select id="dm-default-strategy" class="dm-select">
+          <option value="mask" selected>掩码（保留前后）</option>
+          <option value="replace">全替换为 ***</option>
+          <option value="hash">哈希（不可逆）</option>
+          <option value="fake">生成假数据</option>
+          <option value="random">同格式随机</option>
+          <option value="delete">删除（清空）</option>
+          <option value="keep">不脱敏（保持原样）</option>
+        </select>
+      </div>
+      <div class="dm-form-row-2">
+        <div><label>保留前 N 位</label><input type="number" id="dm-keep-front" class="dm-input" value="3" min="0" max="20"></div>
+        <div><label>保留后 N 位</label><input type="number" id="dm-keep-back" class="dm-input" value="4" min="0" max="20"></div>
+      </div>
+      <div class="dm-form-row-2">
+        <div><label>掩码字符</label><input type="text" id="dm-mask-char" class="dm-input" value="*" maxlength="1"></div>
+        <div>
+          <label>掩码长度</label>
+          <select id="dm-mask-len" class="dm-select">
+            <option value="keep" selected>保持原长度</option>
+            <option value="3">固定 3 个</option>
+            <option value="6">固定 6 个</option>
+          </select>
+        </div>
+      </div>
+      <div class="dm-form-row-2">
+        <div><label>哈希算法</label>
+          <select id="dm-hash-algo" class="dm-select">
+            <option value="md5" selected>MD5</option>
+            <option value="sha1">SHA-1</option>
+            <option value="sha256">SHA-256</option>
+          </select>
+        </div>
+        <div><label>全替换文本</label><input type="text" id="dm-replace-text" class="dm-input" value="***"></div>
+      </div>
+      <div class="dm-form-row">
+        <label>哈希盐值（可选，用于稳定映射）</label>
+        <input type="text" id="dm-hash-salt" class="dm-input" placeholder="例如：my-project-2024">
+      </div>
+      <div class="dm-checks">
+        <label class="dm-check"><input type="checkbox" id="dm-auto-detect" checked> 自动识别敏感字段类型</label>
+        <label class="dm-check"><input type="checkbox" id="dm-consistent-fake" checked> 假数据保持一致性（同值同结果）</label>
+      </div>
+    </details>
+
+    <!-- 字段级规则 -->
+    <details class="dm-section" id="dm-field-rules-section" open>
+      <summary>🎯 字段级规则（<span id="dm-field-count">0</span> 列）</summary>
+      <div id="dm-field-rules" class="dm-field-rules">
+        <div class="dm-empty-small">识别到表格后在此显示字段规则</div>
+      </div>
+    </details>
+
+    <!-- 自定义正则 -->
+    <details class="dm-section">
+      <summary>🔧 自定义正则规则</summary>
+      <p class="dm-hint">每行一条：<code>正则 => 替换文本</code><br>替换文本可用 <code>$1</code> 表示捕获组、<code>{hash}</code> 表示对匹配内容做哈希</p>
+      <textarea id="dm-custom-regex" class="dm-textarea" rows="4" placeholder="订单号\d+ => [订单号已隐藏]&#10;token=[a-zA-Z0-9]+ => token={hash}"></textarea>
+    </details>
+
+    <!-- 操作 -->
+    <div class="dm-btn-row">
+      <button id="dm-process" class="dm-btn primary" type="button">✨ 开始脱敏</button>
+      <button id="dm-copy" class="dm-btn" type="button">📋 复制结果</button>
+    </div>
+    <div class="dm-btn-row">
+      <button id="dm-dl-csv" class="dm-btn" type="button">⬇️ CSV</button>
+      <button id="dm-dl-json" class="dm-btn" type="button">⬇️ JSON</button>
+      <button id="dm-dl-xlsx" class="dm-btn" type="button">⬇️ XLSX</button>
+    </div>
+    <div class="dm-btn-row">
+      <button id="dm-dl-html" class="dm-btn" type="button">⬇️ HTML 报告</button>
+      <button id="dm-clear" class="dm-btn ghost" type="button">清空</button>
+    </div>
+
+    <!-- 历史 -->
+    <details class="dm-section">
+      <summary>🕘 历史（<span id="dm-history-count">0</span>）</summary>
+      <div id="dm-history-list" class="dm-history-list"></div>
+      <button id="dm-history-clear" class="dm-btn ghost" style="margin-top:6px;" type="button">清空历史</button>
+    </details>
+
+    <div class="dm-stats" id="dm-stats">等待输入</div>
+  </aside>
+
+  <section class="dm-main">
+
+    <div class="dm-toolbar">
+      <button class="dm-tab-btn active" data-tab="input" type="button">✏️ 输入</button>
+      <button class="dm-tab-btn" data-tab="compare" type="button">🔍 对比</button>
+      <button class="dm-tab-btn" data-tab="stats" type="button">📊 统计</button>
+      <div class="dm-toolbar-spacer"></div>
+      <span class="dm-toolbar-info" id="dm-toolbar-info">就绪</span>
+    </div>
+
+    <!-- 输入 -->
+    <div class="dm-pane active" id="dm-pane-input">
+      <div class="dm-input-toolbar">
+        <label class="dm-label-inline">输入模式</label>
+        <select id="dm-input-mode" class="dm-select-sm">
+          <option value="auto" selected>自动识别</option>
+          <option value="csv">CSV / TSV 表格</option>
+          <option value="json">JSON</option>
+          <option value="text">纯文本</option>
+        </select>
+        <label class="dm-mini-btn upload-btn">
+          📂 导入文件
+          <input type="file" id="dm-file-input" accept=".csv,.tsv,.txt,.json,.xlsx,.xls" hidden>
+        </label>
+        <span class="dm-input-hint" id="dm-input-hint">支持文本 / CSV / JSON / XLSX，可拖入文件</span>
+      </div>
+      <textarea id="dm-input" class="dm-input-area" spellcheck="false" placeholder="粘贴文本 / CSV / JSON，或拖入文件…&#10;&#10;CSV 示例：&#10;姓名,手机号,邮箱,身份证号&#10;张三,13800138000,zhangsan@example.com,11010519491231002X&#10;李四,13900139000,lisi@example.com,110105194912310033"></textarea>
+      <div class="dm-input-error" id="dm-input-error" hidden></div>
+    </div>
+
+    <!-- 对比 -->
+    <div class="dm-pane" id="dm-pane-compare">
+      <div class="dm-compare-empty" id="dm-compare-empty">
+        还没有脱敏结果，点击左侧「✨ 开始脱敏」
+      </div>
+      <div class="dm-compare-wrap" id="dm-compare-wrap" hidden></div>
+    </div>
+
+    <!-- 统计 -->
+    <div class="dm-pane" id="dm-pane-stats">
+      <div class="dm-stats-empty" id="dm-stats-empty">还没有统计数据</div>
+      <div class="dm-stats-grid" id="dm-stats-grid" hidden></div>
+    </div>
+
+  </section>
+
+</main>
+
+<div class="dm-toast" id="dm-toast"></div>
+
+<script src="../../js/libs/papaparse.min.js"></script>
+<script src="../../js/libs/xlsx.full.min.js"></script>
+<script src="../../js/libs/crypto-js.min.js"></script>
+<script src="../../js/libs/FileSaver.min.js"></script>
+<script src="../../js/data-masker.js"></script>
+<script src="../../js/traffic-guard.js"></script>
+</body>
+</html>

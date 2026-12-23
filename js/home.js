@@ -105,7 +105,10 @@
     { name: '三维模型查看器', emoji: '🧊', desc: '100.3D模型 STL OBJ 材质灯光 线框 旋转截图', href: 'tools/model-viewer/index.html', category: '设计' },
     { name: '图片差异对比器', emoji: '🪞', desc: '101.双图对比 差异高亮 卷帘滑动 叠加闪烁 阈值调节 导出', href: 'tools/image-diff/index.html', category: '图像' },
     { name: '荣誉证书生成器', emoji: '🏅', desc: '102.荣誉证书 奖状模板 印章签名 批量生成 高清导出', href: 'tools/certificate-maker/index.html', category: '办公' },
-    { name: '幻灯片生成工具', emoji: '🖥️', desc: '103.Markdown幻灯片 多主题 转场动画 全屏演示 导出HTML', href: 'tools/slides-maker/index.html', category: '办公' }
+    { name: '幻灯片生成工具', emoji: '🖥️', desc: '103.Markdown幻灯片 多主题 转场动画 全屏演示 导出HTML', href: 'tools/slides-maker/index.html', category: '办公' },
+    { name: '元标签生成工具', emoji: '🔖', desc: '104.SEO元标签 OG卡片 Twitter卡片 结构化数据 代码生成', href: 'tools/meta-tags-generator/index.html', category: '开发' },
+    { name: '类型声明生成器', emoji: '🧬', desc: '105.JSON转TypeScript 接口生成 嵌套数组 可选只读 复制下载', href: 'tools/type-generator/index.html', category: '开发' },
+    { name: '数据脱敏处理器', emoji: '🎭', desc: '106.数据脱敏 手机身份证 邮箱银行卡 批量CSV 规则自定义', href: 'tools/data-masker/index.html', category: '数据' }
   ];
 
   /* ================= 路径处理 ================= */
