@@ -236,10 +236,10 @@
   </head>
   <body>
     <outline text="科技资讯" title="科技资讯">
-      <outline type="rss" text="36氪" title="36氪" xmlUrl="https://36kr.com/feed" htmlUrl="https://36kr.com"/>
-      <outline type="rss" text="少数派" title="少数派" xmlUrl="https://sspai.com/feed" htmlUrl="https://sspai.com"/>
+      <outline type="rss" text="36氪" title="36氪" xmlUrl="https://example.com/feed/36kr" htmlUrl="https://example.com/36kr"/>
+      <outline type="rss" text="少数派" title="少数派" xmlUrl="https://example.com/feed/sspai" htmlUrl="https://example.com/sspai"/>
     </outline>
-    <outline type="rss" text="阮一峰的网络日志" title="阮一峰的网络日志" xmlUrl="http://www.ruanyifeng.com/blog/atom.xml" htmlUrl="http://www.ruanyifeng.com/blog/"/>
+    <outline type="rss" text="阮一峰的网络日志" title="阮一峰的网络日志" xmlUrl="https://example.com/feed/ruanyifeng" htmlUrl="https://example.com/ruanyifeng"/>
   </body>
 </opml>`;
     document.getElementById('btn-opml').click();

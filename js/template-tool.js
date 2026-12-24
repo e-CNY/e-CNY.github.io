@@ -318,6 +318,7 @@
       }, null, 2);
     }
     else if (type === 'partial') {
+      // 头像改为「空白占位」：不加载任何外部图片，用一个本地灰色圆形占位符
       tmplInput.value = `<h2>🧱 局部模板 (Partials) 演示</h2>
 <p>下面的用户卡片通过 <code>{{> userCard }}</code> 引用了局部模板。</p>
 
@@ -331,12 +332,12 @@
 
       dataInput.value = JSON.stringify({
         users: [
-          { name: "张三", role: "前端工程师", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=1" },
-          { name: "李四", role: "后端工程师", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=2" }
+          { name: "张三", role: "前端工程师" },
+          { name: "李四", role: "后端工程师" }
         ],
         _partials: {
           userCard: `<div style="border: 1px solid #ddd; border-radius: 8px; padding: 16px; width: 150px; text-align: center; background: #fff;">
-  <img src="{{avatar}}" style="width: 80px; height: 80px; border-radius: 50%; background: #eee;" />
+  <div style="width: 80px; height: 80px; border-radius: 50%; background: #eee; margin: 0 auto;"></div>
   <h3 style="margin: 10px 0 5px;">{{name}}</h3>
   <p style="margin: 0; color: #666; font-size: 0.85rem;">{{role}}</p>
 </div>`
