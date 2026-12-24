@@ -281,7 +281,7 @@
   var ogTitleEl     = $('mt-og-title');
   var ogDescEl      = $('mt-og-desc');
 
-  var twCardPreview = $('mt-tw-card');
+  var twCardPreview = $('mt-tw-preview');
   var twImgEl       = $('mt-tw-img');
   var twImgWrap     = document.querySelector('.mt-tw-image-wrap');
   var twDomainEl    = $('mt-tw-domain');
