@@ -71,7 +71,7 @@
       profile: {
         avatar: 'https://example.com/avatar.png',
         bio: '热爱技术，专注前端开发',
-        website: 'https://zhangsan.dev'
+        website: 'https://www.example.com'
       },
       address: {
         province: '上海',

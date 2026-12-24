@@ -127,8 +127,8 @@
     slogan: '让科技更有温度',
     mobile: '138 0013 8000',
     tel: '021-8888 8888',
-    email: 'zhangsan@starlight-tech.com',
-    website: 'https://www.starlight-tech.com',
+    email: 'zhangsan@example.com',
+    website: 'https://www.example.com',
     address: '上海市浦东新区张江高科技园区 88 号',
     showAvatar: true,
     avatarUrl: '',
@@ -850,8 +850,8 @@
     slogan: '让科技更有温度',
     mobile: '138 0013 8000',
     tel: '021-8888 8888',
-    email: 'zhangsan@starlight-tech.com',
-    website: 'https://www.starlight-tech.com',
+    email: 'zhangsan@example.com',
+    website: 'https://www.example.com',
     address: '上海市浦东新区张江高科技园区 88 号',
     showAvatar: true,
     avatarUrl: '',
@@ -879,7 +879,7 @@
     SOCIAL_NETWORKS.forEach(function (net) {
       state.socials[net.id] = { enabled: false, value: '' };
     });
-    state.socials.linkedin = { enabled: true, value: 'https://linkedin.com/in/zhangsan' };
+    state.socials.linkedin = { enabled: true, value: 'https://www.example.com/in/zhangsan' };
     state.socials.github = { enabled: true, value: 'github.com/zhangsan' };
     state.socials.wechat = { enabled: true, value: 'zhangsan_wx' };
     syncUIFromState();
@@ -1057,7 +1057,7 @@
 
   if (!loadDraft()) {
     // 默认示例社交链接
-    state.socials.linkedin = { enabled: true, value: 'https://linkedin.com/in/zhangsan' };
+    state.socials.linkedin = { enabled: true, value: 'https://www.example.com/in/zhangsan' };
     state.socials.github = { enabled: true, value: 'github.com/zhangsan' };
   }
 
