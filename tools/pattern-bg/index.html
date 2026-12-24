@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>图案背景生成器 - 工具站</title>
+<link rel="stylesheet" href="../../css/global.css">
+<link rel="stylesheet" href="../../css/pattern-bg.css">
+</head>
+<body>
+
+<div class="tool-page-header theme-header" data-hdr-styled="1" style="position:static!important;display:block!important;padding:8px 16px!important;margin:0 0 8px 0!important;min-height:0!important;text-align:left!important;box-sizing:border-box!important;">
+<!-- __THEME_INJECT_BEGIN__ -->
+<link rel="stylesheet" href="../../css/theme.css">
+<div class="theme-actions" data-act-styled="1" style="position:static!important;top:auto!important;left:auto!important;right:auto!important;z-index:auto!important;width:100%!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:8px 16px!important;margin:0!important;min-height:32px!important;box-sizing:border-box!important;">
+    <a class="cs-icon-btn" id="btn-back-home" href="../../index.html" title="返回首页" aria-label="返回首页" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:15px!important;border-radius:8px!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;">↩️</a>
+    <button class="cs-icon-btn" id="btn-theme" type="button" title="切换主题" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:0!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;"></button>
+  </div>
+<script src="../../js/theme.js"></script>
+<!-- __THEME_INJECT_END__ -->
+</div>
+
+<main class="pt-wrap">
+
+  <aside class="pt-panel">
+    <h1 class="pt-title">🌄 图案背景生成器</h1>
+    <p class="pt-sub">50 种无缝 SVG 平铺图案 · 一键导出 CSS / SVG</p>
+
+    <!-- 图案选择 -->
+    <div class="pt-section">
+      <div class="pt-section-title">🎨 图案类型（<span id="pt-pat-count">50</span>）</div>
+      <div class="pt-cat-grid" id="pt-cat-grid">
+        <button class="pt-cat-btn active" data-cat="all">全部</button>
+        <button class="pt-cat-btn" data-cat="基础">基础</button>
+        <button class="pt-cat-btn" data-cat="条纹">条纹</button>
+        <button class="pt-cat-btn" data-cat="几何">几何</button>
+        <button class="pt-cat-btn" data-cat="符号">符号</button>
+        <button class="pt-cat-btn" data-cat="装饰">装饰</button>
+      </div>
+      <input type="search" id="pt-search" class="pt-search" placeholder="搜索图案名称…" autocomplete="off">
+      <div class="pt-pat-grid" id="pt-pat-grid"></div>
+    </div>
+
+    <!-- 参数 -->
+    <details class="pt-section" open>
+      <summary>⚙️ 图案参数</summary>
+      <div class="pt-param-row">
+        <span class="pt-param-name">尺寸</span>
+        <input type="range" id="pt-size" min="12" max="160" value="48" step="2">
+        <span class="pt-param-val" id="pt-size-val">48</span>
+      </div>
+      <div class="pt-param-row">
+        <span class="pt-param-name">线条粗细</span>
+        <input type="range" id="pt-thickness" min="1" max="20" value="3" step="0.5">
+        <span class="pt-param-val" id="pt-thickness-val">3</span>
+      </div>
+      <div class="pt-param-row">
+        <span class="pt-param-name">填充密度</span>
+        <input type="range" id="pt-density" min="20" max="95" value="60" step="5">
+        <span class="pt-param-val" id="pt-density-val">60%</span>
+      </div>
+      <div class="pt-param-row">
+        <span class="pt-param-name">旋转角度</span>
+        <input type="range" id="pt-rotate" min="0" max="360" value="0" step="5">
+        <span class="pt-param-val" id="pt-rotate-val">0°</span>
+      </div>
+      <div class="pt-param-row">
+        <span class="pt-param-name">图案透明度</span>
+        <input type="range" id="pt-opacity" min="10" max="100" value="100" step="5">
+        <span class="pt-param-val" id="pt-opacity-val">100%</span>
+      </div>
+      <div class="pt-param-row">
+        <span class="pt-param-name">前景色</span>
+        <input type="color" id="pt-fg" value="#8a5a2b">
+        <span class="pt-color-code" id="pt-fg-val">#8a5a2b</span>
+      </div>
+      <div class="pt-param-row">
+        <span class="pt-param-name">背景色</span>
+        <input type="color" id="pt-bg" value="#fdf8ec">
+        <span class="pt-color-code" id="pt-bg-val">#fdf8ec</span>
+      </div>
+      <label class="pt-check"><input type="checkbox" id="pt-transparent"> 透明背景</label>
+    </details>
+
+    <!-- 预设主题 -->
+    <details class="pt-section">
+      <summary>🎭 主题预设</summary>
+      <div class="pt-preset-grid" id="pt-preset-grid"></div>
+    </details>
+
+    <!-- 操作 -->
+    <div class="pt-btn-row">
+      <button id="pt-random" class="pt-btn" type="button">🎲 随机生成</button>
+      <button id="pt-reset" class="pt-btn ghost" type="button">↺ 重置</button>
+    </div>
+
+    <!-- 历史 -->
+    <details class="pt-section">
+      <summary>🕘 历史记录（<span id="pt-history-count">0</span>）</summary>
+      <div id="pt-history-list" class="pt-history-list"></div>
+      <button id="pt-history-clear" class="pt-btn ghost" style="margin-top:6px;" type="button">清空历史</button>
+    </details>
+
+    <div class="pt-stats" id="pt-stats">就绪</div>
+  </aside>
+
+  <section class="pt-main">
+
+    <!-- 预览工具栏 -->
+    <div class="pt-toolbar">
+      <span class="pt-toolbar-label">场景预览</span>
+      <select id="pt-scene" class="pt-select">
+        <option value="none" selected>纯图案</option>
+        <option value="card">卡片背景</option>
+        <option value="button">按钮背景</option>
+        <option value="header">页眉横幅</option>
+        <option value="phone">手机壁纸</option>
+        <option value="web">网页背景</option>
+      </select>
+      <div class="pt-toolbar-spacer"></div>
+      <div class="pt-zoom-group">
+        <button id="pt-zoom-out" class="pt-mini-btn" type="button" title="缩小">➖</button>
+        <span id="pt-zoom-label" class="pt-zoom-label">100%</span>
+        <button id="pt-zoom-in" class="pt-mini-btn" type="button" title="放大">➕</button>
+        <button id="pt-zoom-100" class="pt-mini-btn" type="button" title="恢复 100%">100%</button>
+      </div>
+      <select id="pt-checker" class="pt-select">
+        <option value="checker" selected>透明棋盘底</option>
+        <option value="white">白色底</option>
+        <option value="black">黑色底</option>
+      </select>
+    </div>
+
+    <!-- 预览舞台 -->
+    <div class="pt-stage" id="pt-stage" data-scene="none" data-checker="checker">
+      <svg id="pt-pattern-svg" class="pt-pattern-svg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice" viewBox="0 0 640 420">
+        <defs id="pt-defs"></defs>
+        <rect width="100%" height="100%" fill="url(#pt-pat)"/>
+      </svg>
+      <div class="pt-scene" id="pt-scene"></div>
+    </div>
+
+    <!-- 代码与导出 -->
+    <div class="pt-code-section">
+      <div class="pt-code-toolbar">
+        <button class="pt-code-tab active" data-tab="pattern" type="button">SVG Pattern</button>
+        <button class="pt-code-tab" data-tab="css" type="button">CSS 代码</button>
+        <button class="pt-code-tab" data-tab="datauri" type="button">Data URI</button>
+        <button class="pt-code-tab" data-tab="svg" type="button">完整 SVG</button>
+        <div class="pt-code-spacer"></div>
+        <button id="pt-copy-code" class="pt-mini-btn primary" type="button">📋 复制当前代码</button>
+      </div>
+      <pre class="pt-code-output"><code id="pt-code-inner"></code></pre>
+    </div>
+
+    <!-- 导出操作栏 -->
+    <div class="pt-export-bar">
+      <span class="pt-export-label">导出：</span>
+      <button id="pt-dl-svg" class="pt-btn primary" type="button">⬇️ SVG 文件</button>
+      <select id="pt-png-size" class="pt-select">
+        <option value="512">PNG 512×512</option>
+        <option value="1024" selected>PNG 1024×1024</option>
+        <option value="2048">PNG 2048×2048</option>
+      </select>
+      <button id="pt-dl-png" class="pt-btn primary" type="button">⬇️ PNG 平铺图</button>
+      <button id="pt-dl-css" class="pt-btn" type="button">⬇️ CSS 片段</button>
+      <button id="pt-dl-html" class="pt-btn" type="button">⬇️ HTML 示例页</button>
+      <button id="pt-copy-datauri" class="pt-btn ghost" type="button">📋 复制 Data URI</button>
+    </div>
+
+  </section>
+
+</main>
+
+<div class="pt-toast" id="pt-toast"></div>
+
+<script src="../../js/libs/highlight.min.js"></script>
+<script src="../../js/libs/FileSaver.min.js"></script>
+<script src="../../js/pattern-bg.js"></script>
+<script src="../../js/traffic-guard.js"></script>
+</body>
+</html>
