@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>课程表生成工具 - 工具站</title>
+<link rel="stylesheet" href="../../css/global.css">
+<link rel="stylesheet" href="../../css/timetable-maker.css">
+</head>
+<body>
+
+<div class="tool-page-header theme-header" data-hdr-styled="1" style="position:static!important;display:block!important;padding:8px 16px!important;margin:0 0 8px 0!important;min-height:0!important;text-align:left!important;box-sizing:border-box!important;">
+<!-- __THEME_INJECT_BEGIN__ -->
+<link rel="stylesheet" href="../../css/theme.css">
+<div class="theme-actions" data-act-styled="1" style="position:static!important;top:auto!important;left:auto!important;right:auto!important;z-index:auto!important;width:100%!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:8px 16px!important;margin:0!important;min-height:32px!important;box-sizing:border-box!important;">
+    <a class="cs-icon-btn" id="btn-back-home" href="../../index.html" title="返回首页" aria-label="返回首页" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:15px!important;border-radius:8px!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;">↩️</a>
+    <button class="cs-icon-btn" id="btn-theme" type="button" title="切换主题" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:0!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;"></button>
+  </div>
+<script src="../../js/theme.js"></script>
+<!-- __THEME_INJECT_END__ -->
+</div>
+
+<main class="tt-wrap">
+
+  <aside class="tt-panel">
+    <h1 class="tt-title">🏫 课程表生成工具</h1>
+    <p class="tt-sub">网格编辑 · 单双周 · 自动配色 · 导出 PDF/PNG</p>
+
+    <!-- 基本信息 -->
+    <details class="tt-section" open>
+      <summary>📝 标题信息</summary>
+      <div class="tt-form-row">
+        <label>课表标题</label>
+        <input type="text" id="tt-title-input" class="tt-input" value="高一（3）班 课程表">
+      </div>
+      <div class="tt-form-row">
+        <label>副标题（学期/姓名等）</label>
+        <input type="text" id="tt-subtitle-input" class="tt-input" value="2024-2025 学年第一学期">
+      </div>
+    </details>
+
+    <!-- 结构与节次 -->
+    <details class="tt-section" open>
+      <summary>📐 课表结构</summary>
+      <div class="tt-form-row-2">
+        <div>
+          <label>星期范围</label>
+          <select id="tt-days" class="tt-select">
+            <option value="5" selected>周一 ~ 周五</option>
+            <option value="6">周一 ~ 周六</option>
+            <option value="7">周一 ~ 周日</option>
+          </select>
+        </div>
+        <div>
+          <label>每天节数</label>
+          <input type="number" id="tt-periods" class="tt-input" value="8" min="4" max="12">
+        </div>
+      </div>
+      <div class="tt-form-row">
+        <label>节次时间（每行一节，如 08:00-08:45）</label>
+        <textarea id="tt-times" class="tt-textarea" rows="6" spellcheck="false"></textarea>
+      </div>
+    </details>
+
+    <!-- 主题 -->
+    <details class="tt-section" open>
+      <summary>🎨 主题与配色</summary>
+      <div class="tt-preset-grid" id="tt-preset-grid"></div>
+      <label class="tt-check"><input type="checkbox" id="tt-use-auto-color" checked> 按课程名自动配色</label>
+    </details>
+
+    <!-- 显示设置 -->
+    <details class="tt-section" open>
+      <summary>👁️ 显示设置</summary>
+      <div class="tt-checks">
+        <label class="tt-check"><input type="checkbox" id="tt-show-time" checked> 显示节次时间</label>
+        <label class="tt-check"><input type="checkbox" id="tt-show-teacher" checked> 显示老师</label>
+        <label class="tt-check"><input type="checkbox" id="tt-show-room" checked> 显示教室</label>
+        <label class="tt-check"><input type="checkbox" id="tt-show-week" checked> 显示单双周角标</label>
+        <label class="tt-check"><input type="checkbox" id="tt-show-grid" checked> 显示网格线</label>
+      </div>
+      <div class="tt-param-row">
+        <span class="tt-param-name">圆角</span>
+        <input type="range" id="tt-radius" min="0" max="24" value="10" step="1">
+        <span class="tt-param-val" id="tt-radius-val">10</span>
+      </div>
+      <div class="tt-param-row">
+        <span class="tt-param-name">字号</span>
+        <input type="range" id="tt-font-scale" min="80" max="140" value="100" step="5">
+        <span class="tt-param-val" id="tt-font-scale-val">100%</span>
+      </div>
+      <div class="tt-form-row">
+        <label>纸张宽度</label>
+        <select id="tt-paper-width" class="tt-select">
+          <option value="860">紧凑 860px</option>
+          <option value="980" selected>标准 980px</option>
+          <option value="1120">宽屏 1120px</option>
+        </select>
+      </div>
+    </details>
+
+    <!-- 批量录入 -->
+    <details class="tt-section">
+      <summary>📥 批量录入课程</summary>
+      <p class="tt-hint">每行：<code>周一 1 语文 王老师 101 全</code><br>末尾周次可省略（全周），可选 <code>单</code> / <code>双</code>。</p>
+      <textarea id="tt-batch" class="tt-textarea" rows="5" spellcheck="false" placeholder="周一 1 语文 王老师 101&#10;周二 2 数学 张老师 102 单"></textarea>
+      <div class="tt-btn-row">
+        <button id="tt-apply-batch" class="tt-btn primary" type="button">📥 解析并填充</button>
+        <button id="tt-sample" class="tt-btn" type="button">载入示例</button>
+      </div>
+      <div class="tt-btn-row">
+        <button id="tt-clear-all" class="tt-btn ghost" type="button">清空全部课程</button>
+      </div>
+    </details>
+
+    <!-- 工程管理 -->
+    <details class="tt-section">
+      <summary>💾 工程与历史</summary>
+      <div class="tt-btn-row">
+        <button id="tt-save-json" class="tt-btn" type="button">保存 JSON</button>
+        <label class="tt-btn upload-btn">
+          载入 JSON
+          <input type="file" id="tt-load-json-file" accept=".json,application/json" hidden>
+        </label>
+      </div>
+      <div class="tt-btn-row">
+        <button id="tt-save-history" class="tt-btn" type="button">存入历史</button>
+        <button id="tt-history-clear" class="tt-btn ghost" type="button">清空历史</button>
+      </div>
+      <div id="tt-history-list" class="tt-history-list"></div>
+    </details>
+
+    <!-- 导出 -->
+    <details class="tt-section" open>
+      <summary>📤 导出与打印</summary>
+      <div class="tt-form-row">
+        <label>PNG 倍率</label>
+        <select id="tt-png-scale" class="tt-select">
+          <option value="1">1× 标准</option>
+          <option value="2" selected>2× 高清</option>
+          <option value="3">3× 超清</option>
+        </select>
+      </div>
+      <div class="tt-btn-row">
+        <button id="tt-export-png" class="tt-btn primary" type="button">📷 导出 PNG</button>
+        <button id="tt-export-pdf" class="tt-btn primary" type="button">📄 导出 PDF</button>
+      </div>
+      <div class="tt-btn-row">
+        <button id="tt-print" class="tt-btn" type="button">🖨️ 打印</button>
+        <button id="tt-export-html" class="tt-btn" type="button">⬇️ 独立 HTML</button>
+      </div>
+      <div class="tt-btn-row">
+        <button id="tt-export-csv" class="tt-btn" type="button">📊 导出 CSV</button>
+      </div>
+    </details>
+
+    <!-- 撤销重做 -->
+    <div class="tt-btn-row">
+      <button id="tt-undo" class="tt-btn" type="button" disabled>↩️ 撤销</button>
+      <button id="tt-redo" class="tt-btn" type="button" disabled>↪️ 重做</button>
+    </div>
+
+    <div class="tt-stats" id="tt-stats">就绪</div>
+  </aside>
+
+  <section class="tt-main">
+    <div class="tt-toolbar">
+      <span class="tt-toolbar-info" id="tt-toolbar-info">点击任意单元格编辑课程</span>
+      <div class="tt-toolbar-spacer"></div>
+      <span class="tt-toolbar-hint">右键清空单元格</span>
+    </div>
+    <div class="tt-preview" id="tt-preview">
+      <div class="tt-paper" id="tt-paper"></div>
+    </div>
+  </section>
+
+</main>
+
+<!-- 单元格编辑弹窗 -->
+<div class="tt-modal" id="tt-modal" hidden>
+  <div class="tt-modal-inner">
+    <div class="tt-modal-head">
+      <span id="tt-modal-title">编辑课程</span>
+      <button id="tt-m-cancel" class="tt-mini-btn" type="button">✕</button>
+    </div>
+    <div class="tt-modal-body">
+      <div class="tt-form-row">
+        <label>课程名称</label>
+        <input type="text" id="tt-m-course" class="tt-input" placeholder="例如：语文">
+      </div>
+      <div class="tt-form-row-2">
+        <div>
+          <label>老师</label>
+          <input type="text" id="tt-m-teacher" class="tt-input" placeholder="例如：王老师">
+        </div>
+        <div>
+          <label>教室</label>
+          <input type="text" id="tt-m-room" class="tt-input" placeholder="例如：101">
+        </div>
+      </div>
+      <div class="tt-form-row">
+        <label>周次</label>
+        <select id="tt-m-week" class="tt-select">
+          <option value="all" selected>全周</option>
+          <option value="odd">单周</option>
+          <option value="even">双周</option>
+        </select>
+      </div>
+      <label class="tt-check"><input type="checkbox" id="tt-m-color-enable"> 自定义单元格颜色</label>
+      <div class="tt-form-row" id="tt-m-color-row" style="display:none;">
+        <input type="color" id="tt-m-color" value="#3b82f6">
+      </div>
+    </div>
+    <div class="tt-modal-foot">
+      <button id="tt-m-clear" class="tt-btn ghost" type="button">清空单元格</button>
+      <button id="tt-m-save" class="tt-btn primary" type="button">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="tt-toast" id="tt-toast"></div>
+
+<script src="../../js/libs/html2canvas.min.js"></script>
+<script src="../../js/libs/jspdf.umd.min.js"></script>
+<script src="../../js/libs/FileSaver.min.js"></script>
+<script src="../../js/libs/papaparse.min.js"></script>
+<script src="../../js/timetable-maker.js"></script>
+<script src="../../js/traffic-guard.js"></script>
+</body>
+</html>

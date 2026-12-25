@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>烟花特效生成器 - 工具站</title>
+<link rel="stylesheet" href="../../css/global.css">
+<link rel="stylesheet" href="../../css/fireworks.css">
+</head>
+<body>
+
+<div class="tool-page-header theme-header" data-hdr-styled="1" style="position:static!important;display:block!important;padding:8px 16px!important;margin:0 0 8px 0!important;min-height:0!important;text-align:left!important;box-sizing:border-box!important;">
+<!-- __THEME_INJECT_BEGIN__ -->
+<link rel="stylesheet" href="../../css/theme.css">
+<div class="theme-actions" data-act-styled="1" style="position:static!important;top:auto!important;left:auto!important;right:auto!important;z-index:auto!important;width:100%!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:8px 16px!important;margin:0!important;min-height:32px!important;box-sizing:border-box!important;">
+    <a class="cs-icon-btn" id="btn-back-home" href="../../index.html" title="返回首页" aria-label="返回首页" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:15px!important;border-radius:8px!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;">↩️</a>
+    <button class="cs-icon-btn" id="btn-theme" type="button" title="切换主题" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:0!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;"></button>
+  </div>
+<script src="../../js/theme.js"></script>
+<!-- __THEME_INJECT_END__ -->
+</div>
+
+<main class="fw-wrap">
+
+  <aside class="fw-panel" id="fw-panel">
+    <h1 class="fw-title">🎆 烟花特效生成器</h1>
+    <p class="fw-sub">26 种花型 · 点击燃放 · 文字烟花 · 录屏导出</p>
+
+    <!-- 预设场景 -->
+    <div class="fw-section">
+      <div class="fw-section-title">🎉 预设场景</div>
+      <div class="fw-scene-grid" id="fw-scene-grid">
+        <button class="fw-scene-btn active" data-scene="birthday">🎂 生日</button>
+        <button class="fw-scene-btn" data-scene="newyear">🎊 新年</button>
+        <button class="fw-scene-btn" data-scene="valentine">💗 情人节</button>
+        <button class="fw-scene-btn" data-scene="national">🇨🇳 国庆</button>
+        <button class="fw-scene-btn" data-scene="propose">💍 求婚</button>
+        <button class="fw-scene-btn" data-scene="minimal">🌙 极简夜</button>
+      </div>
+    </div>
+
+    <!-- 花型选择 -->
+    <details class="fw-section" open>
+      <summary>✨ 烟花花型（<span id="fw-pat-count">26</span>）</summary>
+      <div class="fw-pat-toolbar">
+        <button id="fw-pat-all" class="fw-mini-btn" type="button">全选</button>
+        <button id="fw-pat-none" class="fw-mini-btn" type="button">清空</button>
+        <span class="fw-pat-hint">不勾选 = 随机花型</span>
+      </div>
+      <div class="fw-pat-grid" id="fw-pat-grid"></div>
+    </details>
+
+    <!-- 燃放设置 -->
+    <details class="fw-section" open>
+      <summary>🚀 燃放设置</summary>
+      <label class="fw-check"><input type="checkbox" id="fw-auto" checked> 自动燃放</label>
+      <div class="fw-param-row">
+        <span class="fw-param-name">间隔</span>
+        <input type="range" id="fw-interval" min="0.2" max="3" value="0.8" step="0.1">
+        <span class="fw-param-val" id="fw-interval-val">0.8s</span>
+      </div>
+      <div class="fw-param-row">
+        <span class="fw-param-name">数量</span>
+        <input type="range" id="fw-amount" min="1" max="6" value="1" step="1">
+        <span class="fw-param-val" id="fw-amount-val">1</span>
+      </div>
+      <div class="fw-param-row">
+        <span class="fw-param-name">粒子数</span>
+        <input type="range" id="fw-particles" min="40" max="360" value="160" step="20">
+        <span class="fw-param-val" id="fw-particles-val">160</span>
+      </div>
+      <div class="fw-param-row">
+        <span class="fw-param-name">爆炸半径</span>
+        <input type="range" id="fw-radius" min="40" max="260" value="140" step="10">
+        <span class="fw-param-val" id="fw-radius-val">140</span>
+      </div>
+      <div class="fw-param-row">
+        <span class="fw-param-name">寿命</span>
+        <input type="range" id="fw-life" min="0.6" max="3" value="1.4" step="0.1">
+        <span class="fw-param-val" id="fw-life-val">1.4s</span>
+      </div>
+      <div class="fw-param-row">
+        <span class="fw-param-name">重力</span>
+        <input type="range" id="fw-gravity" min="0" max="400" value="160" step="10">
+        <span class="fw-param-val" id="fw-gravity-val">160</span>
+      </div>
+      <div class="fw-param-row">
+        <span class="fw-param-name">粒子大小</span>
+        <input type="range" id="fw-size" min="1" max="5" value="2" step="0.5">
+        <span class="fw-param-val" id="fw-size-val">2</span>
+      </div>
+      <label class="fw-check"><input type="checkbox" id="fw-rocket" checked> 火箭升空</label>
+      <label class="fw-check"><input type="checkbox" id="fw-twinkle" checked> 粒子闪烁</label>
+      <label class="fw-check"><input type="checkbox" id="fw-sub-burst"> 二次爆炸</label>
+    </details>
+
+    <!-- 颜色 -->
+    <details class="fw-section" open>
+      <summary>🎨 颜色模式</summary>
+      <select id="fw-color-mode" class="fw-select">
+        <option value="rainbow" selected>彩虹随机</option>
+        <option value="single">单色</option>
+        <option value="dual">双色</option>
+        <option value="gradient">角度渐变</option>
+      </select>
+      <div class="fw-form-row-2" id="fw-color-row" style="display:none;">
+        <div><label>主色</label><input type="color" id="fw-color-1" value="#ff4d6d"></div>
+        <div><label>副色</label><input type="color" id="fw-color-2" value="#ffd166"></div>
+      </div>
+    </details>
+
+    <!-- 文字烟花 -->
+    <details class="fw-section">
+      <summary>🔤 文字烟花</summary>
+      <div class="fw-form-row">
+        <label>文字内容（选“文字烟花”花型时生效）</label>
+        <input type="text" id="fw-text" class="fw-input" value="生日快乐" maxlength="12">
+      </div>
+      <div class="fw-form-row-2">
+        <div><label>字号(px)</label><input type="number" id="fw-text-size" class="fw-input" value="72" min="24" max="160"></div>
+        <div>
+          <label>字体</label>
+          <select id="fw-text-font" class="fw-select">
+            <option value="bold 900px 'Microsoft YaHei','PingFang SC',sans-serif" selected>粗黑体</option>
+            <option value="bold 900px 'SimHei',sans-serif">黑体</option>
+            <option value="bold 900px 'SimSun',serif">宋体</option>
+            <option value="bold 900px Georgia,serif">Georgia</option>
+          </select>
+        </div>
+      </div>
+    </details>
+
+    <!-- 特效 -->
+    <details class="fw-section" open>
+      <summary>🌟 特效</summary>
+      <div class="fw-checks">
+        <label class="fw-check"><input type="checkbox" id="fw-trail" checked> 拖尾残影</label>
+        <label class="fw-check"><input type="checkbox" id="fw-glow" checked> 发光叠加</label>
+        <label class="fw-check"><input type="checkbox" id="fw-stars" checked> 星空背景</label>
+        <label class="fw-check"><input type="checkbox" id="fw-moon" checked> 月亮</label>
+        <label class="fw-check"><input type="checkbox" id="fw-reflection"> 地面倒影</label>
+        <label class="fw-check"><input type="checkbox" id="fw-smoke"> 爆炸烟雾</label>
+        <label class="fw-check"><input type="checkbox" id="fw-sound"> 音效</label>
+      </div>
+      <div class="fw-param-row">
+        <span class="fw-param-name">音量</span>
+        <input type="range" id="fw-volume" min="0" max="100" value="60" step="5">
+        <span class="fw-param-val" id="fw-volume-val">60%</span>
+      </div>
+      <div class="fw-form-row">
+        <label>背景</label>
+        <select id="fw-bg" class="fw-select">
+          <option value="night" selected>深蓝夜空</option>
+          <option value="dark">纯黑</option>
+          <option value="purple">暗紫夜空</option>
+          <option value="dawn">黎明蓝</option>
+          <option value="custom">自定义</option>
+        </select>
+      </div>
+      <div class="fw-form-row" id="fw-bg-custom-row" style="display:none;">
+        <label>自定义背景色</label>
+        <input type="color" id="fw-bg-custom" value="#0b1226">
+      </div>
+    </details>
+
+    <!-- 操作 -->
+    <div class="fw-btn-row">
+      <button id="fw-pause" class="fw-btn" type="button">⏸️ 暂停</button>
+      <button id="fw-clear" class="fw-btn ghost" type="button">🗑️ 清空</button>
+    </div>
+    <div class="fw-btn-row">
+      <button id="fw-burst" class="fw-btn primary" type="button">💥 随机燃放</button>
+      <button id="fw-fullscreen" class="fw-btn" type="button">⛶ 全屏</button>
+    </div>
+    <div class="fw-btn-row">
+      <button id="fw-hide-ui" class="fw-btn ghost" type="button">👁️ 隐藏界面</button>
+    </div>
+
+    <!-- 导出 -->
+    <details class="fw-section" open>
+      <summary>📤 导出</summary>
+      <div class="fw-btn-row">
+        <button id="fw-screenshot" class="fw-btn primary" type="button">📷 截图 PNG</button>
+        <button id="fw-record" class="fw-btn" type="button">🎥 录 5s WebM</button>
+      </div>
+      <div class="fw-btn-row">
+        <button id="fw-gif" class="fw-btn" type="button">🎞️ 录 GIF (3s)</button>
+        <button id="fw-export-html" class="fw-btn" type="button">⬇️ 独立 HTML</button>
+      </div>
+    </details>
+
+    <div class="fw-stats" id="fw-stats">就绪</div>
+  </aside>
+
+  <section class="fw-main" id="fw-main">
+    <div class="fw-canvas-wrap" id="fw-canvas-wrap">
+      <canvas id="fw-bg-canvas" class="fw-bg-canvas"></canvas>
+      <canvas id="fw-canvas" class="fw-canvas"></canvas>
+      <div class="fw-hud" id="fw-hud">
+        <span class="fw-hud-item" id="fw-hud-fps">FPS 60</span>
+        <span class="fw-hud-item" id="fw-hud-particles">粒子 0</span>
+        <span class="fw-hud-item" id="fw-hud-bursts">已燃放 0</span>
+        <span class="fw-hud-spacer"></span>
+        <button id="fw-hud-show-ui" class="fw-hud-btn" type="button" hidden>👁️ 显示界面</button>
+      </div>
+      <div class="fw-tip" id="fw-tip">点击画布任意位置燃放烟花 · 按住拖动连发</div>
+    </div>
+  </section>
+
+</main>
+
+<div class="fw-toast" id="fw-toast"></div>
+
+<script src="../../js/libs/gifshot.min.js"></script>
+<script src="../../js/libs/FileSaver.min.js"></script>
+<script src="../../js/fireworks.js"></script>
+<script src="../../js/traffic-guard.js"></script>
+</body>
+</html>

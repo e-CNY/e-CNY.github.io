@@ -110,7 +110,9 @@
     { name: '类型声明生成器', emoji: '🧬', desc: '105.JSON转TypeScript 接口生成 嵌套数组 可选只读 复制下载', href: 'tools/type-generator/index.html', category: '开发' },
     { name: '数据脱敏处理器', emoji: '🎭', desc: '106.数据脱敏 手机身份证 邮箱银行卡 批量CSV 规则自定义', href: 'tools/data-masker/index.html', category: '数据' },
     { name: '图案背景生成器', emoji: '🌄', desc: '107.SVG平铺图案 无缝背景 几何花纹 CSS代码 矢量导出', href: 'tools/pattern-bg/index.html', category: '设计' },
-    { name: '邮件签名生成器', emoji: '📧', desc: '108.邮件签名 HTML模板 名片排版 社交链接 一键复制', href: 'tools/email-signature/index.html', category: '办公' }
+    { name: '邮件签名生成器', emoji: '📧', desc: '108.邮件签名 HTML模板 名片排版 社交链接 一键复制', href: 'tools/email-signature/index.html', category: '办公' },
+    { name: '烟花特效生成器', emoji: '🎆', desc: '109.烟花特效 粒子动画 文字烟花 点击燃放 录屏导出', href: 'tools/fireworks/index.html', category: '趣味' },
+    { name: '课程表生成工具', emoji: '🏫', desc: '110.课程表 节次时间 单双周 自动配色 导出PDF PNG', href: 'tools/timetable-maker/index.html', category: '办公' }
   ];
 
   /* ================= 路径处理 ================= */
