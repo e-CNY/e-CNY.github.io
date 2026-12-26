@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数据路径查询器 - 工具站</title>
+<link rel="stylesheet" href="../../css/global.css">
+<link rel="stylesheet" href="../../css/jsonpath-query.css">
+</head>
+<body>
+
+<div class="tool-page-header theme-header" data-hdr-styled="1" style="position:static!important;display:block!important;padding:8px 16px!important;margin:0 0 8px 0!important;min-height:0!important;text-align:left!important;box-sizing:border-box!important;">
+<!-- __THEME_INJECT_BEGIN__ -->
+<link rel="stylesheet" href="../../css/theme.css">
+<div class="theme-actions" data-act-styled="1" style="position:static!important;top:auto!important;left:auto!important;right:auto!important;z-index:auto!important;width:100%!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:8px 16px!important;margin:0!important;min-height:32px!important;box-sizing:border-box!important;">
+    <a class="cs-icon-btn" id="btn-back-home" href="../../index.html" title="返回首页" aria-label="返回首页" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:15px!important;border-radius:8px!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;">↩️</a>
+    <button class="cs-icon-btn" id="btn-theme" type="button" title="切换主题" style="display:inline-flex!important;align-items:center!important;justify-content:center!important;height:30px!important;line-height:1!important;padding:0 10px!important;font-size:0!important;box-sizing:border-box!important;text-decoration:none!important;vertical-align:middle!important;white-space:nowrap!important;margin: -30px;flex:0 0 auto!important;"></button>
+  </div>
+<script src="../../js/theme.js"></script>
+<!-- __THEME_INJECT_END__ -->
+</div>
+
+<main class="jp-wrap">
+
+  <aside class="jp-panel">
+    <h1 class="jp-title">🔎 数据路径查询器</h1>
+    <p class="jp-sub">JSONPath · JMESPath · 实时查询与路径导出</p>
+
+    <!-- 引擎与表达式 -->
+    <div class="jp-section" open>
+      <div class="jp-section-title">🧭 查询引擎</div>
+      <div class="jp-engine-grid" id="jp-engine-grid">
+        <button class="jp-engine-btn active" data-engine="jsonpath" type="button">JSONPath</button>
+        <button class="jp-engine-btn" data-engine="jmespath" type="button">JMESPath</button>
+      </div>
+    </div>
+
+    <div class="jp-section">
+      <div class="jp-section-title">🔍 查询表达式</div>
+      <div class="jp-query-row">
+        <input type="text" id="jp-query" class="jp-input jp-query-input" value="$.store.book[*].author" spellcheck="false" autocomplete="off" placeholder="例如：$.store.book[*].author">
+        <button id="jp-run" class="jp-btn primary jp-run-btn" type="button">查询</button>
+      </div>
+      <div class="jp-query-hint" id="jp-query-hint">JSONPath 语法，支持 `$..` 递归、`[*]` 数组通配、`[?(@.price<10)]` 过滤。</div>
+    </div>
+
+    <!-- 常用模板 -->
+    <details class="jp-section" open>
+      <summary>📚 常用表达式模板</summary>
+      <div class="jp-template-box">
+        <div class="jp-tpl-toolbar">
+          <input id="jp-template-search" class="jp-input jp-tpl-search" type="search" placeholder="搜索模板..." autocomplete="off">
+          <button id="jp-save-template" class="jp-mini-btn" type="button">＋ 收藏当前</button>
+        </div>
+        <div class="jp-tpl-filter" id="jp-template-filter">
+          <button class="jp-chip active" data-filter="all" type="button">全部</button>
+          <button class="jp-chip" data-filter="builtin" type="button">内置</button>
+          <button class="jp-chip" data-filter="custom" type="button">自定义</button>
+        </div>
+        <div class="jp-tpl-actions">
+          <button id="jp-export-templates" class="jp-mini-btn" type="button">⬇️ 导出模板</button>
+          <label class="jp-mini-btn upload-btn">⬆️ 导入模板<input type="file" id="jp-import-templates" accept=".json,application/json" hidden></label>
+        </div>
+        <div id="jp-templates" class="jp-template-list"></div>
+      </div>
+    </details>
+
+    <!-- 高级选项 -->
+    <details class="jp-section">
+      <summary>⚙️ 高级选项</summary>
+      <div class="jp-checks">
+        <label class="jp-check"><input type="checkbox" id="jp-unique"> 结果去重</label>
+        <label class="jp-check"><input type="checkbox" id="jp-sort-keys"> 键名排序</label>
+      </div>
+      <div class="jp-form-row-2">
+        <div>
+          <label>最大结果条数</label>
+          <input type="number" id="jp-max-results" class="jp-input" value="500" min="1" max="10000">
+        </div>
+        <div>
+          <label>缩进</label>
+          <select id="jp-indent" class="jp-select">
+            <option value="2" selected>2 空格</option>
+            <option value="4">4 空格</option>
+            <option value="0">压缩</option>
+          </select>
+        </div>
+      </div>
+    </details>
+
+    <!-- 操作 -->
+    <div class="jp-btn-row">
+      <button id="jp-copy-result" class="jp-btn primary" type="button">📋 复制结果</button>
+      <button id="jp-copy-paths" class="jp-btn" type="button">📋 复制路径</button>
+    </div>
+    <div class="jp-btn-row">
+      <button id="jp-dl-json" class="jp-btn" type="button">⬇️ 下载结果 JSON</button>
+      <button id="jp-dl-paths" class="jp-btn" type="button">⬇️ 下载路径 TXT</button>
+    </div>
+    <div class="jp-btn-row">
+      <button id="jp-copy-first" class="jp-btn ghost" type="button">📋 复制第一条</button>
+      <button id="jp-clear-json" class="jp-btn ghost" type="button">清空 JSON</button>
+    </div>
+
+    <!-- 历史 -->
+    <details class="jp-section">
+      <summary>🕘 历史记录（<span id="jp-history-count">0</span>）</summary>
+      <div id="jp-history" class="jp-history-list"></div>
+      <button id="jp-history-clear" class="jp-btn ghost" style="margin-top:6px;" type="button">清空历史</button>
+    </details>
+
+    <div class="jp-stats" id="jp-stats">等待输入</div>
+  </aside>
+
+  <section class="jp-main">
+
+    <!-- 顶部工具条 -->
+    <div class="jp-toolbar">
+      <span class="jp-toolbar-title">📄 JSON 数据</span>
+      <div class="jp-toolbar-spacer"></div>
+      <button id="jp-load-sample" class="jp-mini-btn" type="button">载入书店示例</button>
+      <button id="jp-format-json" class="jp-mini-btn" type="button">✨ 格式化 JSON</button>
+      <button id="jp-paste-json" class="jp-mini-btn" type="button">📋 从剪贴板读取</button>
+      <label class="jp-mini-btn upload-btn">
+        📂 导入文件
+        <input type="file" id="jp-file-input" accept=".json,.txt,application/json" hidden>
+      </label>
+    </div>
+
+    <!-- JSON 输入 -->
+    <div class="jp-input-wrap">
+      <textarea id="jp-json-input" class="jp-textarea" spellcheck="false" placeholder='粘贴 JSON 数据，例如：&#10;{&#10;  "store": {&#10;    "book": [&#10;      { "title": "Book A", "price": 8.95 },&#10;      { "title": "Book B", "price": 12.99 }&#10;    ]&#10;  }&#10;}'></textarea>
+      <div class="jp-input-error" id="jp-input-error" hidden></div>
+    </div>
+
+    <!-- 结果区 -->
+    <div class="jp-result-box">
+      <div class="jp-tabs">
+        <button class="jp-tab active" data-tab="json" type="button">🧾 结果 JSON</button>
+        <button class="jp-tab" data-tab="paths" type="button">🛤️ 匹配路径</button>
+        <button class="jp-tab" data-tab="raw" type="button">📋 原始值</button>
+        <div class="jp-tabs-spacer"></div>
+        <span class="jp-result-meta" id="jp-result-meta">尚未查询</span>
+      </div>
+
+      <div class="jp-tab-pane active" id="jp-pane-json">
+        <pre class="jp-output"><code id="jp-output-json" class="hljs language-json"></code></pre>
+      </div>
+
+      <div class="jp-tab-pane" id="jp-pane-paths">
+        <div id="jp-output-paths" class="jp-paths-list">
+          <div class="jp-empty-small">查询后显示匹配路径</div>
+        </div>
+      </div>
+
+      <div class="jp-tab-pane" id="jp-pane-raw">
+        <pre class="jp-output"><code id="jp-output-raw"></code></pre>
+      </div>
+    </div>
+
+  </section>
+
+</main>
+
+<div class="jp-toast" id="jp-toast"></div>
+
+<script src="../../js/libs/jsonpath.min.js"></script>
+<script src="../../js/libs/jmespath.min.js"></script>
+<script src="../../js/libs/highlight.min.js"></script>
+<script src="../../js/libs/FileSaver.min.js"></script>
+<script src="../../js/jsonpath-query.js"></script>
+<script src="../../js/traffic-guard.js"></script>
+</body>
+</html>

@@ -112,7 +112,8 @@
     { name: '图案背景生成器', emoji: '🌄', desc: '107.SVG平铺图案 无缝背景 几何花纹 CSS代码 矢量导出', href: 'tools/pattern-bg/index.html', category: '设计' },
     { name: '邮件签名生成器', emoji: '📧', desc: '108.邮件签名 HTML模板 名片排版 社交链接 一键复制', href: 'tools/email-signature/index.html', category: '办公' },
     { name: '烟花特效生成器', emoji: '🎆', desc: '109.烟花特效 粒子动画 文字烟花 点击燃放 录屏导出', href: 'tools/fireworks/index.html', category: '趣味' },
-    { name: '课程表生成工具', emoji: '🏫', desc: '110.课程表 节次时间 单双周 自动配色 导出PDF PNG', href: 'tools/timetable-maker/index.html', category: '办公' }
+    { name: '课程表生成工具', emoji: '🏫', desc: '110.课程表 节次时间 单双周 自动配色 导出PDF PNG', href: 'tools/timetable-maker/index.html', category: '办公' },
+    { name: '数据路径查询器', emoji: '🔎', desc: '111.JSONPath JMESPath 路径查询 表达式测试 结果导出', href: 'tools/jsonpath-query/index.html', category: '开发' }
   ];
 
   /* ================= 路径处理 ================= */
